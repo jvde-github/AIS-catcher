@@ -116,8 +116,12 @@ namespace Services
 			.val(ship.shipclass)
 			.val(ship.country_code)
 			.val(binary_badge)
-			.val_unless(riding, -1)
-			.beginArray();
+			.val_unless(riding, -1);
+		if (isValidCoord(ship.lat, ship.lon) && ship.last_position_signal > 0)
+			w.val((long long)(now > ship.last_position_signal ? now - ship.last_position_signal : 0));
+		else
+			w.val_null();
+		w.beginArray();
 		for (auto id : place_ids)
 		{
 			if (id == UINT32_MAX)

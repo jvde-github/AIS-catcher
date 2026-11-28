@@ -9,7 +9,7 @@ import { BINARY_CATEGORIES } from '@aiscatcher/ui/binary.js';
 import * as mapobjects from '@aiscatcher/map/mapobjects.js';
 import { createEventHistory } from '@aiscatcher/ui/events-history.js';
 import { map } from '../../map.js';
-import { redraw } from '../../fleet.js';
+import { redraw, positionDrawn } from '../../fleet.js';
 import { focus, viewed } from '../../data.js';
 import { ships, station, cardMmsi } from '../../core/store.js';
 import { config } from '../../core/config.js';
@@ -184,7 +184,7 @@ export function viewChanged(zoom) {
 export function redrawBinaryMessages() {
     objects.redraw();
     if (settings.binary_messages === 'off') return;
-    for (const mmsi in ships) objects.shipBadge(ships[mmsi].raw);
+    for (const mmsi in ships) if (positionDrawn(ships[mmsi].raw)) objects.shipBadge(ships[mmsi].raw);
     const own = ownVessel();
     if (own) objects.stationBadge(own, { name: config.station, mmsi: own.mmsi, status: 'online' });
 }

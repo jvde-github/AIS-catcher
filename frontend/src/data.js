@@ -110,7 +110,7 @@ async function fetchShipsBody() {
     const dynamicKeys = [
         "mmsi", "lat", "lon", "distance",
         "heading", "cog", "speed", "turn", "status", "age", "flags",
-        "shipclass", "country", "binary", "station", "place_ids", "stations", "stations_ago"
+        "shipclass", "country", "binary", "station", "position_age", "place_ids", "stations", "stations_ago"
     ];
 
     const staticKeys = [
@@ -159,7 +159,9 @@ async function fetchShipsBody() {
             s.stations_ago = s.stations_ago || [];
             s.place_version = ships.place_version || "";
             s.last_signal = serverTime - (s.age || 0);
+            s.last_position = s.position_age == null ? null : serverTime - s.position_age;
             delete s.age;
+            delete s.position_age;
 
             const flags = s.flags;
             s.validated = (flags & 3) == 2 ? -1 : flags & 3;

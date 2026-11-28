@@ -9,7 +9,7 @@ import LineString from 'ol/geom/LineString';
 import { settings } from './core/state.js';
 import * as filter from './core/filter.js';
 import {
-    ships as shipsDB, planes as planesDB, paths, station, markerTracks as marker_tracks,
+    ships as shipsDB, planes as planesDB, paths, station, clock, markerTracks as marker_tracks,
 } from './core/store.js';
 import { hasValidCoords } from '@aiscatcher/core/geo.js';
 import { palette as validPalette, bucketColor, speedBucket } from '@aiscatcher/core/palette.js';
@@ -31,6 +31,13 @@ export function wire(parts) {
 const TRACK_SPEED_UNKNOWN_COLOR = '#9aa0a6';
 
 export let shapeFeatures = {};
+
+export function positionDrawn(ship) {
+    if (!settings.hide_old_positions || ship.last_position == null) return true;
+    return clock - ship.last_position <= settings.old_position_minutes * 60;
+}
+
+const onMap = (entry) => filter.visible(entry) && positionDrawn(entry.raw);
 
 const getSprite = markersLib.applySprite;
 const getPlaneSprite = markersLib.applyPlaneSprite;
@@ -82,7 +89,7 @@ export function redraw() {
 
     for (let [mmsi, entry] of Object.entries(shipsDB)) {
         let ship = entry.raw;
-        if (!filter.visible(entry)) continue;
+        if (!onMap(entry)) continue;
         if (hasValidCoords(ship.lat, ship.lon)) {
             getSprite(ship)
 
@@ -169,7 +176,7 @@ export function redraw() {
 
     for (let [mmsi, entry] of Object.entries(paths)) {
 
-        if (shipsDB[mmsi] && !filter.visible(shipsDB[mmsi])) continue;
+        if (shipsDB[mmsi] && !onMap(shipsDB[mmsi])) continue;
 
         if (marker_tracks.has(Number(mmsi)) || settings.show_all_tracks) {
             const path = paths[mmsi];

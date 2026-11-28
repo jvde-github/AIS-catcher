@@ -113,6 +113,8 @@ const DEFAULT_SETTINGS = {
         show_track_on_select: false,
         show_all_tracks: false,
         show_predictor: false,
+        hide_old_positions: true,
+        old_position_minutes: 30,
         predictor_minutes: 6,
         targetcard_top_left: true,
         shipcard_active_tab: "summary",
