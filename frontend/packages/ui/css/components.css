@@ -338,6 +338,18 @@
     background-position: right 12px center;
 }
 
+@media (pointer: coarse) {
+    .input,
+    .select,
+    .search-box,
+    .sp-filter input,
+    .map-search .search-field input,
+    select,
+    textarea {
+        font-size: 16px;
+    }
+}
+
 /* keeps a toggle on the same midline as inputs in the same row */
 .toggle-slot {
     display: inline-flex;

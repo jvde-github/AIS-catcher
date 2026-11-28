@@ -87,10 +87,6 @@ body.search-open .search-scrim {
     font-size: var(--fs-md);
 }
 
-@media (pointer: coarse) {
-    .map-search .search-field input { font-size: 16px; }
-}
-
 .search-field:focus-within {
     border-color: var(--color-accent);
 }
