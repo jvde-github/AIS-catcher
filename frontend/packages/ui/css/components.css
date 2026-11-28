@@ -339,14 +339,10 @@
 }
 
 @media (pointer: coarse) {
-    .input,
-    .select,
-    .search-box,
-    .sp-filter input,
-    .map-search .search-field input,
+    input,
     select,
     textarea {
-        font-size: 16px;
+        font-size: 16px !important;
     }
 }
 
