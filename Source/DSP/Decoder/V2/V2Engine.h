@@ -44,12 +44,11 @@ namespace V2
 		float magnitude[BLOCK_SIZE];
 	};
 
-	struct FilterFL17
+	struct FilterBox6
 	{
 		CFLOAT32 buffer[32];
-		const float *taps;
 
-		explicit FilterFL17(const float *t);
+		FilterBox6();
 		void Run(const CFLOAT32 *input, CFLOAT32 *output);
 	};
 
@@ -120,7 +119,7 @@ namespace V2
 		static const int PRE = 155;	  // start-flag anchor -> burst start
 
 		FreqOffset fo;
-		FilterFL17 filter17;
+		FilterBox6 filter6;
 		PhaseTracker trk[5];
 		FMDemod fm_demod;
 		FilterFL37 filter37;

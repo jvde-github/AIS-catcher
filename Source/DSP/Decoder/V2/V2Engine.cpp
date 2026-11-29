@@ -37,13 +37,9 @@ namespace V2
 		return z.real() * z.real() + z.imag() * z.imag();
 	}
 
-	static inline CFLOAT32 dot17(const CFLOAT32 *a, const float *taps)
+	static inline CFLOAT32 box6(const CFLOAT32 *a)
 	{
-		CFLOAT32 sum(0.0f, 0.0f);
-		for (int i = 0; i < 8; i++)
-			sum += (a[i] + a[16 - i]) * taps[i];
-
-		return sum + a[8] * taps[8];
+		return (a[6] + a[7] + a[8] + a[9] + a[10] + a[11]) * (1.0f / 6.0f);
 	}
 
 	static inline float dot37(const float *a, const float *taps)
@@ -146,23 +142,23 @@ namespace V2
 		last_f = f;
 	}
 
-	FilterFL17::FilterFL17(const float *t) : taps(t)
+	FilterBox6::FilterBox6()
 	{
 		for (int i = 0; i < 32; i++)
 			buffer[i] = CFLOAT32(0.0f, 0.0f);
 	}
 
-	void FilterFL17::Run(const CFLOAT32 *input, CFLOAT32 *output)
+	void FilterBox6::Run(const CFLOAT32 *input, CFLOAT32 *output)
 	{
 		memcpy(buffer + 16, input, 16 * sizeof(CFLOAT32));
 
 		const CFLOAT32 *ptr = buffer;
 		for (int i = 0; i < 16; i++, ptr++)
-			*output++ = dot17(ptr, taps);
+			*output++ = box6(ptr);
 
 		ptr = input;
 		for (int i = 0; i <= BLOCK_SIZE - 17; i++, ptr++)
-			*output++ = dot17(ptr, taps);
+			*output++ = box6(ptr);
 
 		memcpy(buffer, input + (BLOCK_SIZE - 16), 16 * sizeof(CFLOAT32));
 	}
@@ -275,7 +271,7 @@ namespace V2
 		}
 	}
 
-	Engine::Engine() : filter17(Filters::Coherent.data()), filter37(Filters::Receiver.data())
+	Engine::Engine() : filter37(Filters::Receiver.data())
 	{
 		for (int i = 0; i < 2 * BLOCK_SIZE; i++)
 			raw[i] = CFLOAT32(0.0f, 0.0f);
@@ -446,7 +442,7 @@ namespace V2
 		CGF(raw, freq_corrected, busy);
 
 		// FM Decoder
-		filter17.Run(freq_corrected, coh_filtered);
+		filter6.Run(freq_corrected, coh_filtered);
 		fm_demod.Run(raw, fm_demodulated);
 
 		// Coherent Decoder
