@@ -341,7 +341,7 @@
 
 .busy-grid {
     display: grid;
-    grid-template-columns: 4.5em repeat(24, 1fr);
+    grid-template-columns: 4.5em repeat(24, minmax(0, 1fr));
     gap: 2px;
     margin: 4px 8px;
     color: var(--color-chart-ink);
