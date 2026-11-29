@@ -3,8 +3,7 @@
   font-variant-numeric: tabular-nums;
 }
 .st :focus-visible {outline:2px solid var(--color-accent);outline-offset:2px}
-/* zones never borrow the status colours: in the hub the palette's green and rose become indigo and
-   fuchsia, so a zone chip or route is never read as "ok" or "failed" (the viewer keeps its own) */
+/* the palette's green and rose become indigo and fuchsia here: a zone must not read as "ok" or "failed" */
 :root, html.dark {--zone-2: #4f46e5; --zone-5: #c026d3}
 .st button, .st input, .st select {font:inherit}
 .st button {color:inherit}
@@ -246,8 +245,7 @@ a.st-node__name:hover {text-decoration:underline}
 
 /* a full-width setting (engines, zones) starts under its label, at the left edge */
 .st-main .st-adv__body .st-field.st-opt--wide > :not(.st-label):not(.st-help) {justify-self:stretch;width:100%;margin-top:8px}
-/* a switch with a value (downsampling): the switch stays at the right like any switch, and when on,
-   its slider runs the full width under the label, as Tuner Gain's does */
+/* a switch with a value (downsampling): at the right; when on, its slider is full width under the label */
 .st-main .st-adv__body .st-field.st-opt:not(.st-opt--wide) > div:has(> .toggle-slot + .slider-row) {display:contents}
 .st-main .st-adv__body .st-field.st-opt:not(.st-opt--wide) > div > .toggle-slot {grid-column:2;grid-row:1 / span 2;justify-self:end;align-self:center}
 .st-main .st-adv__body .st-field.st-opt:not(.st-opt--wide) > div > .slider-row {grid-column:1 / -1;grid-row:3;margin-top:10px}

@@ -1,6 +1,5 @@
-// Match only uniquely identifiable receptions in the available message list.
-// Two-bit sequence numbers wrap quickly; two minutes is a conservative UI
-// window, not a protocol guarantee. Aggregated repeats cannot identify one send.
+// Two-bit sequence numbers wrap quickly, so only a unique match counts. The window is a cautious choice, not
+// a protocol rule, and a message with repeats (count > 1) cannot identify one send.
 const ACK_WINDOW_SECONDS = 120;
 const sender = m => m.sender || m.message?.mmsi;
 const recipient = m => m.anchor || m.message?.dest_mmsi;

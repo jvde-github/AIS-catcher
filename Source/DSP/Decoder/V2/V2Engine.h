@@ -132,9 +132,8 @@ namespace V2
 		CFLOAT32 coh_filtered[BLOCK_SIZE];
 
 		float fm_demodulated[BLOCK_SIZE];
-		// The level the FM decoder slices at: a carrier offset shifts the discriminator output, so the
-		// centre between the two tones is its average over two periods of the training pattern,
-		// ending ten samples back so that the start flag is not in it, held from the start flag on.
+		// The level the FM decoder slices at, as a carrier offset shifts the discriminator output: its average over
+		// two training pattern periods, ending ten samples back (before the start flag), held from the flag on.
 		// fm_filtered starts with the FM_HIST samples before the block.
 		static const int FM_WINDOW = 40, FM_HIST = FM_WINDOW + 9;
 		float fm_filtered[FM_HIST + BLOCK_SIZE] = {};

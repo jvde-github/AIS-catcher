@@ -1,6 +1,4 @@
-// The header's two icons on the station: AIS and GPS, each with a dot that says whether it works, and
-// a title with why. A click opens the tab that shows it. Both are in the bar from the start, so that
-// the tabs beside them are fitted once; the GPS icon stays, grey, without a GPS.
+// The header's AIS and GPS icons, always in the bar (grey without a GPS) so the tabs are fitted only once.
 
 import { focus } from '../../data.js';
 import { showDashboard } from '../../tabs/index.js';

@@ -390,8 +390,7 @@ void Tracker::AdsbIntake::Receive(const Plane::ADSB *data, int len, TAG &tag)
 
 void Tracker::place(const AIS::Message *msg, TAG &tag)
 {
-	// a message from a station the configuration lists, as a feed from a hub carries them, counts
-	// there; one a foreign feed names stays at its input's, so no station appears unasked
+	// a station the message names counts only when it is listed, else its input's: none appears unasked
 	const Position at = table->locate(msg ? msg->getStation() : -1, tag.station_id);
 	if (isValidCoord(at.lat, at.lon))
 	{
@@ -438,8 +437,7 @@ void Tracker::setStations(const StationRegistry &registry)
 	remeasure();
 }
 
-// what a restored ship, or one heard before a move, is measured from: where
-// the station that last heard it is now. Any other has no distance. A server
+// Ships are measured from where the station that last heard them is now, else have no distance. A server
 // decides what of it to show.
 void Tracker::remeasure()
 {

@@ -170,9 +170,8 @@ namespace IO
 		virtual ~TCPServer();
 
 		bool start(int port);
-		// Stop and join the server thread. Call before destroying any state the
-		// request handlers touch — the base-class destructor runs too late for
-		// members of derived classes.
+		// Stops and joins the server thread. Call before destroying state the request handlers touch: the
+		// base-class destructor runs too late for members of derived classes.
 		void stopThread();
 		void SendAll(std::string m);
 		void SendAll(const char *data, int len) { SendAll(std::string(data, len)); }
@@ -181,8 +180,8 @@ namespace IO
 
 		void setIP(const std::string &ip) { IP_BIND = ip; }
 
-		// HTTPS on this server's port with these files, or plain HTTP with no files: for the
-		// connections that come next; what it refuses leaves the server as it is, with the reason
+		// HTTPS with these files, plain HTTP with none, for connections that come next; a refusal changes nothing
+		// and gives the reason
 		bool setTLS(const std::string &cert, const std::string &key, std::string &error);
 		bool hasTLS() const { return tls_until != 0; }
 		// when the certificate in use expires, seconds since the epoch; 0 without TLS
@@ -207,11 +206,8 @@ namespace IO
 
 		void Run();
 
-		// Single-owner discipline: only the Run() thread ever touches a
-		// connection's socket/buffers. Cross-thread producers (broadcast output,
-		// SSE fan-out) enqueue a Command; the loop drains and executes them every
-		// cycle. cmd_mtx is the only shared lock, and it guards the queue alone —
-		// never a connection.
+		// Only the Run() thread touches a connection's socket and buffers: other threads (broadcast output, SSE
+		// fan-out) queue a Command, which the loop executes. cmd_mtx guards the queue alone, never a connection.
 		struct Command
 		{
 			// Derived is opaque to the base loop: it owns neither the id space nor

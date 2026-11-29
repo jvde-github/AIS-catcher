@@ -1,6 +1,4 @@
-// One shape out of a GeoJSON text: a bare geometry, a Feature, or a
-// FeatureCollection holding exactly one. Anything else is a question the
-// caller would have to answer, so it is an error here.
+// One shape from a GeoJSON text: a geometry, a Feature, or a FeatureCollection of exactly one.
 const SHAPES = ['Point', 'Polygon', 'MultiPolygon'];
 
 export function shapeFromGeoJSON(text) {

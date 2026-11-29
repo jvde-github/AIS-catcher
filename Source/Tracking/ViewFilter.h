@@ -26,11 +26,8 @@
 
 struct Ship;
 
-// Which ships a reader sees. The terms are the viewer's own filter panel
-// (frontend/packages/core/filter.js), under the same names and with the same
-// meaning, so a filter saved in the viewer is a server's filter or an API
-// query as it stands. To those it adds the stations that heard a ship and an
-// allow and a deny list of MMSIs.
+// Which ships a reader sees. Same names and meaning as the viewer's filter (frontend/packages/core/filter.js),
+// so one saved there works as a server's filter or an API query; stations and the MMSI lists are extra.
 struct ViewFilter
 {
 	// heard by one of these within Ship::STATION_WINDOW, as Ship::forEachHeard

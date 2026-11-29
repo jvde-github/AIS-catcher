@@ -1,5 +1,5 @@
-// A zone is a route: an output with zones takes the inputs that share one, an output without takes
-// the inputs without. The services are not drawn: they read the ship table, which every input feeds.
+// An output with zones takes the inputs that share one; without, it takes the inputs without.
+// Services are not drawn: they read the ship table, which every input feeds.
 
 import { formatBytes } from '@aiscatcher/core/text.js';
 import { el, isActive, on } from './dom.js';
@@ -162,9 +162,8 @@ function flowNode({ name, isInput, onClick, link, handle }) {
     return { card, status, stats, chips, line };
 }
 
-// `receivers()`: the Inputs page's rows with their edits, while it is open; `pages()`: the Inputs
-// and Outputs pages' managers, which get the zones as they are edited here, so a save of theirs
-// writes the same.
+// `receivers()`: the rows of the open Inputs page, with their edits. `pages()`: the Inputs and Outputs
+// managers, given the zones as they are edited here, so a save of theirs writes the same.
 export function createFlowEditor(pane, { open, receivers, pages, running, shown, onSaved }) {
     const $ = id => pane.querySelector('#' + id);
     const inputsEl = $('flow-inputs'), outputsEl = $('flow-outputs'), svg = $('flow-svg'), hint = $('flow-hint'), bar = $('flow-name'), list = $('flow-zones');

@@ -38,23 +38,13 @@
 namespace JSON
 {
 
-	// Fast writer that owns raw ptr/end cursors into a std::string sink and
-	// grows the backing string on demand. Hot path is a single-branch byte
-	// write — same speed as a fixed char buffer, but with no truncation risk.
-	// Provides both low-level primitives (append, append_int, append_string_escaped,
-	// ...) and a fluent JSON object builder (kv, val, beginObject, endArray, ...).
-	//
-	// On destruction (or explicit finish()) the backing string is resized to
-	// the actually-written content; capacity persists across calls when the
-	// same target string is reused.
+	// Writes JSON into a std::string that grows on demand, through raw cursors. The string is cut to what was
+	// written only by finish() or the destructor; its capacity stays for the next use.
 	class Writer
 	{
 	public:
-		// String reference — captures pointer + length at the call site.
-		// Unifies the (const char*, size_t), literal array, std::string, and
-		// C-string entry points into a single overload per method.
-		// Literals fold to compile-time length; char arrays use bounded
-		// strnlen; std::string uses size().
+		// A string's pointer and length, so each method needs one overload. A literal's length folds at compile
+		// time; a char array's is found by strnlen, within its bounds.
 		struct StringRef
 		{
 			const char *p;
@@ -66,11 +56,6 @@ namespace JSON
 			StringRef(const std::string &s) : p(s.data()), n(s.size()) {}
 		};
 
-		// Key reference — captures pointer + length at the call site.
-		// Key parameter type. Aliases AIS::KeyStr (defined in Keys.h) so the
-		// same {ptr, length} struct serves both the static KeyMap table and
-		// the Writer's key/kv API. Literal keys deduce length at compile
-		// time via KeyStr's array ctor — no runtime strlen on the hot path.
 		typedef AIS::KeyStr KeyRef;
 
 	private:
@@ -97,10 +82,7 @@ namespace JSON
 			end = &(*target)[0] + nsz;
 		}
 
-		// ---- Unchecked write primitives.
-		// Caller is responsible for ensuring enough capacity has been reserved.
-		// Used to avoid per-byte capacity checks in the hot path: composite
-		// methods reserve their worst case once, then call only put_* helpers. ----
+		// Unchecked writes: a method reserves its worst case once, then uses only these put_* helpers.
 
 		inline void put_char(char c) { *ptr++ = c; }
 
@@ -110,11 +92,8 @@ namespace JSON
 			ptr += n;
 		}
 
-		// Two-digit ASCII table: digits100()[2*n .. 2*n+1] = the two decimal
-		// digits of n for n in [0, 99]. Used by put_uint_raw and the
-		// fractional block of put_float_raw to emit two digits per iteration
-		// (one div/mod by 100 instead of two by 10). Function-local static
-		// keeps this header-only under C++11 (no inline variables).
+		// digits100()[2*n .. 2*n+1] are the digits of n in [0, 99], so one division gives two digits.
+		// Function-local: C++11 has no inline variables.
 		static const char *digits100()
 		{
 			static constexpr char t[201] =
@@ -161,9 +140,7 @@ namespace JSON
 			if (v < 0)
 			{
 				*ptr++ = '-';
-				// `0ULL - (unsigned long long)v` is well-defined unsigned
-				// wrap and produces |v| for all v, including LLONG_MIN
-				// (where `v = -v` would be UB).
+				// unsigned wrap gives |v| for all v; `v = -v` would be UB for LLONG_MIN
 				uv = 0ULL - (unsigned long long)v;
 			}
 			else
@@ -173,10 +150,8 @@ namespace JSON
 			put_uint_raw(uv);
 		}
 
-		// Optional sign + integer + '.' + 6 fractional digits.
-		// Caller must have reserved >= 28 and pre-checked NaN.
-		// Uses round-half-to-even (banker's rounding) to match printf %f
-		// and std::to_string exactly.
+		// Optional sign + integer + '.' + 6 decimals; needs >= 28 reserved and NaN ruled out.
+		// Rounds half to even, to match printf %f and std::to_string exactly.
 		inline void put_float_raw(double v)
 		{
 			if (v < 0)
@@ -372,10 +347,7 @@ namespace JSON
 
 		~Writer() { finish(); }
 
-		// Convenience: produce a JSON-escaped, quoted string ("...") from a
-		// single value. Builds a one-shot Writer over a fresh std::string for
-		// callers that don't have a sink. For larger JSON, construct a Writer
-		// directly and call val(s).
+		// one quoted, JSON-escaped string ("..."), for callers without a Writer
 		static std::string escape(StringRef s)
 		{
 			std::string out;
@@ -433,11 +405,8 @@ namespace JSON
 
 		void append_float(double v)
 		{
-			// Single range-check catches NaN, ±Inf, and |v| >= 1e18 in one
-			// branch: NaN comparisons are always false, ±Inf fails one side,
-			// and 1e18 keeps |whole| comfortably under LLONG_MAX so the
-			// (long long)v cast in put_float_raw is well-defined and the
-			// post-rounding `whole++` cannot overflow.
+			// NaN compares false, so this catches it, ±Inf and |v| >= 1e18. That bound keeps put_float_raw's
+			// (long long) cast well-defined and its `whole++` from overflowing.
 			if (!(v > -1e18 && v < 1e18))
 			{
 				reserve_more(4);
@@ -460,15 +429,11 @@ namespace JSON
 			append_string_escaped(s.data(), s.size());
 		}
 
-		// Returns pointer to the start of content written by this Writer.
-		// Valid only until the next grow() / append. Useful for in-place
-		// post-processing such as CRC computation over the just-written bytes.
+		// start of what this Writer wrote, for in-place work such as a CRC; valid only until the next grow() or append
 		char *buffer_start() { return &(*target)[0] + start_off; }
 		size_t written() const { return (size_t)(ptr - (&(*target)[0] + start_off)); }
 
-		// ---- High-level JSON-builder methods (auto-separator) ----
-		// Each reserves its worst case once, then writes via put_*_raw helpers.
-		// Reservation budgets:
+		// JSON builder methods, which add the separators; each reserves its worst case once:
 		//   sep:  1
 		//   int:  21 (sign + 20 digits)
 		//   uint: 20
@@ -545,9 +510,6 @@ namespace JSON
 			need_sep = true;
 			return *this;
 		}
-		// Exact-match for float so callers don't need to write (double)x.
-		// Without this overload float would reach val(double) via Floating
-		// Promotion — works, but the explicit overload removes the noise.
 		Writer &val(float v) { return val((double)v); }
 		// Constrained to exact bool to avoid pointer->bool conversions stealing
 		// calls from val(StringRef).
@@ -732,10 +694,8 @@ namespace JSON
 			return *this;
 		}
 
-		// Explicit (ptr, len) overload for runtime-built keys (e.g. snprintf
-		// into a stack buffer). Avoids the KeyRef array ctor, which captures
-		// the declared array size N-1 — correct for literals, wrong for
-		// partially-filled buffers.
+		// For keys built at run time: the KeyRef array ctor takes the declared size N-1, which is wrong for a
+		// partially filled buffer.
 		Writer &key(const char *s, size_t n)
 		{
 			reserve_more(n + 4);
@@ -949,9 +909,7 @@ namespace JSON
 			return w.finish();
 		}
 
-		// Serializes object into an existing Writer. Honors the Writer's current
-		// separator state, so callers can interleave serialized objects with
-		// other Writer operations (e.g. inside a beginArray()/endArray() frame).
+		// Into an existing Writer, keeping its separator state, so it can go inside beginArray()/endArray().
 		void stringify(const JSON &object, Writer &w)
 		{
 			write_object(object, w);

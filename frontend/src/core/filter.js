@@ -21,9 +21,7 @@ export const {
     isActive, describe, shipPasses, passesUntimed, passesSeen,
 } = instance;
 
-// whether a vessel passes the filter; the verdict on all but "seen within" stays on the
-// entry until the vessel's data or the filter changes (both clear entry.show), that
-// term goes by the server clock and is asked each time
+// entry.show caches all but "seen within" (by the server clock) until the vessel's data or the filter changes
 export function visible(entry) {
     if (entry.show === undefined) entry.show = passesUntimed(entry.raw);
     return entry.show && passesSeen(entry.raw);

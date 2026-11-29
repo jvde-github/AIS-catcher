@@ -77,7 +77,7 @@ private:
 
 	int _LONG_RANGE_CUTOFF = LONG_RANGE_CUTOFF_DEFAULT;
 
-	// _ppms: the messages _ppm sums; a level and a PPM each count where a message has one
+	// _ppms: the messages _ppm sums, those with a PPM
 	// _vessels_first: those new to every station, which is what a sum of stations adds up
 	int _count, _ppms, _vessels, _vessels_first;
 	int _msg[28];

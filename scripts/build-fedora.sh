@@ -1,11 +1,6 @@
 #!/bin/bash
-#
-# build-fedora.sh - Build AIS-catcher RPM package (Fedora)
-#
 # Usage: ./build-fedora.sh [-o output_dir] [-j jobs] [--skip-deps]
-#
 # Environment: RUN_NUMBER - Build number for versioning (default: 0)
-#
 
 set -euo pipefail
 

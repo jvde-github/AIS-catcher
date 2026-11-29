@@ -25,9 +25,7 @@
 #include "libport.h"
 #endif
 
-// Owns ship-slot -> destination code, reverse membership, matching and
-// first-fix retries. Codes do not require a local place. All access is under
-// the DB lock.
+// Ship slot <-> destination code, matched again at a first fix. Codes need no local place. Under the DB lock.
 class DestinationIndex
 {
 	RelationshipIndex<uint32_t, 1> membership;

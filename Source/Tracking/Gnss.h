@@ -26,10 +26,7 @@
 #include "Marine/Message.h"
 #include "Writer.h"
 
-// What a station's GPS did over the last day and week. Per slot: the worst
-// fix, the satellites used and seen, the highest HDOP, the average signal per
-// system and band, and the position. Per satellite and band its signal, for
-// the day only. A slot that heard nothing stays empty: the GPS was silent.
+// What a station's GPS did over the last day and week, per slot; an empty slot means the GPS was silent.
 // Positions leave only as metres from the median of the span, never as such.
 class GnssHistory
 {
@@ -52,8 +49,7 @@ public:
 	void add(std::time_t now, const AIS::GPS &gps);
 	// last: only that many of the newest slots, for whoever has the rest already; 0 for the whole span
 	void json(JSON::Writer &w, std::time_t now, bool week, int last = 0) const;
-	// what the health asks: how long the history runs, whether jamming shows now, and how far the
-	// latest fix lies from where the station is: the place given, or the day's median without one
+	// what Health asks; `off`: the latest fix from the place given, or from the day's median without one
 	struct Now
 	{
 		double hours = 0;
@@ -132,9 +128,8 @@ private:
 	std::time_t heard = 0, fixed = 0;
 	void mark(int32_t t);
 
-	// Jamming: most L1 signals fall at once, each against its own level of the half hour before.
-	// A gap is a stretch the GPS sent nothing; a jump a position far from the rest, outside a jam.
-	// Of the day's slots from `first`, as json() gathered them, around their median position.
+	// Jamming: most L1 signals fall at once, each against its own half hour before; a jump counts only outside
+	// a jam. Over the day's slots from `first`, as json() gathered them, around their median position.
 	std::vector<Event> events(int32_t first, const std::vector<Slot> &slots, const std::vector<char> &held, double ref_lat, double ref_lon) const;
 
 	uint8_t value(const Row &r, int32_t t) const;

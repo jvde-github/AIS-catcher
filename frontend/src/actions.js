@@ -1,9 +1,6 @@
-// The page's actions, by name. Markup names one with data-action="name" (a
-// click), or data-on-change, data-on-input or data-on-contextmenu for those
-// events; one delegated listener per event finds the element and calls the
-// handler with (event, dataset, element). Each module registers the actions it
-// owns, a lazy tab when it loads; plugins reach the same registry as
-// AISCatcher.ACTIONS.
+// The page's actions, by name. data-action="name" (a click), data-on-change, data-on-input and
+// data-on-contextmenu call the handler with (event, dataset, element). Each module registers its own, a
+// lazy tab when it loads; plugins use the same registry as AISCatcher.ACTIONS.
 
 export const ACTIONS = {};
 
@@ -11,9 +8,7 @@ export function register(table) {
     Object.assign(ACTIONS, table);
 }
 
-// a plugin's action: a function (CSP-clean) gets a name of its own, a name
-// must be registered; inline JS strings, the pre-CSP style, do not run under
-// a strict CSP
+// a function gets a name of its own, a string must be a registered one: a strict CSP runs no inline JS
 let pluginActions = 0;
 
 export function nameAction(action) {

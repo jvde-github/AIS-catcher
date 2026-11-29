@@ -383,11 +383,9 @@ namespace Services
 		return db.content;
 	}
 
-	// Points are newest first, so the walk skips past the window, emits while it
-	// overlaps and stops once clear of it. A dwell point is emitted by every window
-	// its [time, end] span touches. A windowed walk (until > 0) also emits the
-	// first point wholly before the window — where the vessel was when it opened —
-	// without which a chunk cannot draw a ship that last reported before it began.
+	// Points are newest first. A dwell point goes out in every window its [time, end] span touches. A windowed
+	// walk (until > 0) adds the first point wholly before the window, without which a chunk cannot draw a ship
+	// that last reported before it began.
 	void UiFormat::singlePath(DB &db, int ptr, JSON::Writer &w, std::time_t since,
 							  std::time_t until, std::time_t carry_floor)
 	{
@@ -491,9 +489,8 @@ namespace Services
 		return db.content;
 	}
 
-	// Per-ship styling, sent once so the chunks stay geometry. Read straight off
-	// the record rather than through the static-signal gate: a name captured hours
-	// ago is what a replay of that period wants.
+	// Per-ship styling, sent once so the chunks stay geometry. Off the record, not through the static-signal
+	// gate: a replay wants the name captured hours ago.
 	std::string UiFormat::replayShips(DB &db, std::time_t since, std::time_t lookback, const DB::Keep &keep, std::time_t oldest)
 	{
 		return replayObjects(db, since, lookback, 0, [&keep](JSON::Writer &w, int, const Ship &ship, std::time_t) {
@@ -550,13 +547,8 @@ namespace Services
 		return db.content;
 	}
 
-	// What lies around a point: the nearest ships, stations and places in one
-	// answer. A vessel, a receiver and a harbour all ask the same question about
-	// their own position, and the ship walk is the expensive one, so it is asked
-	// once rather than again on every tab.
-	// isValidCoord turns away (0,0) and the two sentinels and nothing else: a
-	// seeded record can hold a NaN, or a position nowhere on the globe. A NaN range
-	// then compares false against everything, which makes the sort intransitive.
+	// isValidCoord turns away only (0,0) and the two sentinels, but a seeded record can hold a NaN or a position
+	// nowhere on the globe, and a NaN range makes the sort intransitive.
 	static bool placedOnGlobe(float lat, float lon)
 	{
 		return isValidCoord(lat, lon) && lat >= -90.0f && lat <= 90.0f &&
@@ -639,9 +631,7 @@ namespace Services
 		if (index)
 			for (const auto &entry : index->entries)
 			{
-				// ports only, a port inside a larger one included: an anchorage or a
-				// berth is a part of a port rather than an answer to "which port is
-				// near", and a waterway is not a destination at all
+				// ports only, also one inside a larger port: a berth or anchorage is part of one, a waterway no destination
 				if (!entry.live() || !entry.metadata->is(PlaceKind::Port) ||
 					!placedOnGlobe((float)entry.lat, (float)entry.lon))
 					continue;
@@ -762,11 +752,8 @@ namespace Services
 		if (id != UINT32_MAX && (!place || version != index->version))
 			return "{\"error\":\"Place changed; reopen its marker.\"}";
 		const bool port = place ? place->metadata->is(PlaceKind::Port) : !code.empty();
-		// A port, a berth or an anchorage is somewhere a vessel stops, so its list is
-		// vessels that have lain still in it: an aid to navigation moored there by
-		// definition, a base station on the quay and a ship merely steaming through
-		// are all noise. A custom area is usually a stretch of water rather than a
-		// destination, where passing through is the whole of what happens.
+		// Where vessels stop (a port, berth or anchorage) only those that lay still count: aids to navigation, base
+		// stations and passing ships are noise. In a custom area, usually a stretch of water, passing is what happens.
 		const bool berthing = !place || place->metadata->requiresStop();
 		auto vessel = [](const Ship &s) {
 			return s.shipclass < CLASS_PLANE;
@@ -875,13 +862,8 @@ namespace Services
 				return true;
 			});
 
-		// Closest: what lies around the place, whether or not it has an outline. For
-		// a drawn place the ships already inside it are left out, so this answers
-		// "what is just outside" - the question an outline drawn too tight raises.
-		// The full set within the horizon supplies the count; retain the nearest
-		// prefix needed by the requested page.
-		// Ships only, wherever the place is: a buoy or a mast is near by
-		// construction, never news.
+		// Closest, with or without an outline: ships only, as a buoy or a mast is always near. A drawn place leaves
+		// out those inside it, to show what an outline drawn too tight misses. All within the horizon are counted.
 		if (place && isValidCoord((float)place->lat, (float)place->lon))
 		{
 			static const float HORIZON_NM = 99.0f;

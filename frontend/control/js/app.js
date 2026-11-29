@@ -559,8 +559,7 @@ import { createMessageBar } from './message-bar.js';
         }
     }
 
-    // ==== Settings. A page is loaded when first shown and taken down when its edits are discarded
-    // or the panel closes, so the rail and the other pages read the file, or an open page with its edits.
+    // ==== Settings. A page stays loaded until a discard or close; until then the rail and others read its edits.
     const systemOverlay = document.getElementById('system-overlay');
     const bar = createMessageBar({
         settings: document.getElementById('settings-bar'),

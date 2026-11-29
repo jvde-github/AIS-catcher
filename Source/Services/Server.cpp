@@ -180,9 +180,8 @@ namespace Services
 		return true;
 	}
 
-	// The key a request names in its Authorization header, found by its hash; null when it
-	// names none of this server's. The hashes are compared, never the keys, so a lookup's
-	// timing says nothing of a key.
+	// The key the Authorization header names, null for none of this server's. Found by its hash, never compared
+	// itself, so a lookup's timing says nothing of a key.
 	const ApiKey *Server::keyOf(const std::string &authorization) const
 	{
 		static const std::string bearer = "bearer ";
@@ -196,10 +195,9 @@ namespace Services
 		return it == keys_.end() ? nullptr : &it->second;
 	}
 
-	// Whether a request to a service of `scope` may go on with `key`, the key
-	// it names; when not, the answer that says why. A server without keys is
-	// this machine's own or declared public, and admits everything; one with
-	// keys admits nothing guarded without a key that has the scope.
+	// Whether a request for `scope` may go on with `key`; when not, the answer that says why. A server without
+	// keys is this machine's own or declared public, and admits everything; one with keys admits nothing
+	// guarded without a key that has the scope.
 	bool Server::admit(int scope, const Services::Request &request, const ApiKey *key, Services::Response &response) const
 	{
 		if (!scope || !keyed())

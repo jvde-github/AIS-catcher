@@ -201,9 +201,8 @@ namespace Device
 		Type getDriver() { return DeviceType; }
 	};
 
-	// Stub base for devices whose backing library is not compiled into this build.
-	// Configuration is silently accepted (so shared configs don't break across builds);
-	// any attempt to actually start the device fails fast with a build-flag hint.
+	// For a device whose library is not compiled in: settings are silently accepted, so a shared config
+	// works across builds; starting it fails with a build-flag hint.
 	class Unavailable : public Device
 	{
 		std::string device_name;

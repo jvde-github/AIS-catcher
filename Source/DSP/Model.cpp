@@ -196,8 +196,7 @@ namespace AIS
 
 			physical >> convert;
 
-			// FDC is a 3-tap filter to compensate for droop in the CIC5 downsampling filters
-			// Filter coefficients currently set on empirical basis, and ignored for downsampling including decimation by 3
+			// FDC: a 3-tap filter for the droop of the CIC5 filters, with empirical taps; not used with decimation by 3
 
 			switch (bucket - (interpolated ? 1 : 0))
 			{
@@ -245,8 +244,8 @@ namespace AIS
 				convert >> DS2_4 >> DS2_3 >> DS2_2 >> DS2_1 >> FDC >> ROT;
 				DS16_CU8 >> FDC;
 				DS16_CU8_Exact >> FDC;
-				// unsigned 8-bit samples through integers: exact on 64-bit, packed on 32-bit when asked for.
-				// The converter sends such a block there alone, and any other format through the floats.
+				// CU8 goes through integers: exact on 64-bit, packed on 32-bit when asked for. The converter sends
+				// a CU8 block only there, any other format through the floats.
 				if (sizeof(void *) == 8)
 					convert.outCU8 >> DS16_CU8_Exact;
 				else if (fixedpointDS)

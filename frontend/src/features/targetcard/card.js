@@ -1,6 +1,5 @@
-// The card shell shared by a vessel, an aircraft and a station. What goes in it
-// comes from a provider picked by type, each with the same shape { build, populate,
-// open }: shipcard.js, planecard.js, station.js (a card of its own beside this one).
+// The card shell. Its content comes by type from a provider { build, populate, open }: shipcard.js,
+// planecard.js or station.js (a card of its own beside this one).
 
 import { settings } from '../../core/state.js';
 import {
@@ -47,9 +46,7 @@ export function fitTargetcard() {
 
 // ─── the tab and the fold ────────────────────────────────────────────────────
 
-/* The one rule, for every card as it opens on something (`fresh`: it was closed):
-   a wide pane shows the remembered tab, so a new target opens unfolded; a cramped
-   pane opens folded, and with the card already up keeps the fold as it is. */
+/* `fresh`: the card was closed. A cramped pane opens it folded, and leaves the fold alone while it is up. */
 export function openOnTab(layout, remembered, fresh) {
     if (!paneCramped()) layout.select(remembered, false);
     else if (fresh) layout.select(null, false);

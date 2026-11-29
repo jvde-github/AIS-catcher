@@ -1,5 +1,4 @@
-// The server's health (api/health), read for what the viewer looks at: one station, or all of them
-// as one. The server says what is wrong by code; the words for it are here.
+// The server's health (api/health) for one station, or all as one, and the words for its issue codes.
 
 const RANK = { ok: 0, degraded: 1, down: 2 };
 const worse = (a, b) => (RANK[b] > RANK[a] ? b : a);
@@ -39,8 +38,7 @@ export function onHealth(fn) {
     watchers.push(fn);
 }
 
-// one request serves the tabs and the statistics when they ask within ten seconds: the verdicts are
-// worked out every half minute, and the ages in it need be no fresher
+// one request serves all who ask within ten seconds: the verdicts are worked out only every half minute
 export function fetchHealth() {
     if (latest && Date.now() - at < 10000) return Promise.resolve(latest);
     if (!pending)
@@ -66,8 +64,7 @@ export function words(issue, receivers) {
     return issue.receiver !== undefined ? `${(r && r.label) || "Receiver " + issue.receiver} ${text.charAt(0).toLowerCase() + text.slice(1)}` : text;
 }
 
-// The header's two dots need two statuses and what is wrong, not the stations: asked in brief, of
-// the station looked at. An answer in full, when the page has a fresh one, serves as well.
+// For the header's two dots: the brief view of the station on view, or a full answer that is still fresh.
 export function fetchStatus(focus) {
     if (latest && Date.now() - at < 30000) return Promise.resolve(view(latest, focus));
     const of = (h, type) => ({ status: h[type], issues: h.issues.filter((i) => i.type === type), receivers: [] });
@@ -77,8 +74,7 @@ export function fetchStatus(focus) {
         .catch(() => null);
 }
 
-// { ais, gps, outputs }: ais null when the station is not judged, gps null without a GPS, outputs null
-// without one; the outputs are the installation's, whatever station is looked at
+// ais null: not judged; gps, outputs null: there are none. The outputs are the installation's, not a station's.
 export function view(h, focus) {
     if (!h || !h.stations) return { ais: null, gps: null, outputs: null };
     const outputs = h.outputs ? { ...h.outputs, list: Object.entries(h.outputs.items).map(([id, o]) => ({ ...o, id })), issues: (h.issues || []).filter((i) => i.type === "output") } : null;

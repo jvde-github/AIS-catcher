@@ -309,9 +309,8 @@ void Engine::printRates()
 	}
 }
 
-// -T: the timeout period counts from the start or, with timeout_nomsg, from
-// the last look at which every receiver had delivered; once it has passed the
-// run stops, with a word why: exit code -2 for the plain timeout, a failure's for a silent receiver
+// -T: the period counts from the start or, with timeout_nomsg, from the last look at which every
+// receiver had delivered; code is -2 for the plain timeout, a failure's for a silent receiver
 bool Engine::watchdogExpired(const time_point &now, time_point &since, std::vector<uint64_t> &counts, int &code)
 {
 	if (timeout_nomsg)

@@ -121,10 +121,10 @@ export function createPlaceEditor(host, options = {}) {
             t,
             // the outline; a point place is a filled dot in the same blue
             shape: new Style({stroke: new Stroke({color: t.stroke, width: 2.2, lineJoin: 'round'}), fill: new Fill({color: t.fill}),
-                              image: new CircleStyle({radius: 7, fill: new Fill({color: t.stroke}), stroke: new Stroke({color: t.vertexFill, width: 2.5})}),
-                              declutterMode: 'none'}),
-            vertex: new CircleStyle({radius: 5, fill: new Fill({color: t.vertexFill}), stroke: new Stroke({color: t.vertexStroke, width: 2})}),
-            midpoint: new CircleStyle({radius: 2.5, fill: new Fill({color: t.midpoint})}),
+                              image: new CircleStyle({radius: 7, fill: new Fill({color: t.stroke}), stroke: new Stroke({color: t.vertexFill, width: 2.5})})}),
+            vertex: new CircleStyle({radius: 5, fill: new Fill({color: t.vertexFill}), stroke: new Stroke({color: t.vertexStroke, width: 2}),
+                                     declutterMode: 'obstacle'}),
+            midpoint: new CircleStyle({radius: 2.5, fill: new Fill({color: t.midpoint}), declutterMode: 'obstacle'}),
             // the corner under the pointer or being dragged
             handle: [new Style({image: new CircleStyle({radius: 12, fill: new Fill({color: t.halo})})}),
                      new Style({image: new CircleStyle({radius: 7, fill: new Fill({color: t.stroke}), stroke: new Stroke({color: t.vertexFill, width: 2.5})})})],
@@ -136,13 +136,7 @@ export function createPlaceEditor(host, options = {}) {
         };
     }
     makeStyles();
-    // Every corner of the shape being edited says where it is, white on the
-    // outline's blue, so a label reads against the sea, the land and the fill.
-    //
-    // The layer declutters, which is what thins them: a hundred-point outline
-    // zoomed out would otherwise stack its labels into an unreadable block, and
-    // the corner handles must stay visible through it, so they decline to take
-    // part. Zooming in gives every corner its own again.
+    // The layer declutters these labels: zoomed out, a hundred of them would stack into an unreadable block.
     const coordinateLabel = (coordinate) => {
         const [lon, lat] = toLonLat(coordinate);
         return new Style({
@@ -401,9 +395,7 @@ export function createPlaceEditor(host, options = {}) {
         if (draft?.geometry)
             editing.addFeature(read(draft));
     }
-    // A dot for every entry in the catalogue, from the summary rows: a port point
-    // has no geometry to fetch, so with thousands of them this stays one pass
-    // over a list that is already in hand. Rebuilt only when the catalogue moves.
+    // A dot per entry, from the summary rows already in hand: there can be thousands, with nothing to fetch.
     let markedVersion = null;
     function refreshMarkers() {
         if (markedVersion === catalogueVersion && markers.getFeatures().length === records.length)

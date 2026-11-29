@@ -28,9 +28,8 @@
 
 namespace AIS
 {
-	// A complete NMEA 2000 message. Its fields are read in order, as the NMEA2000 library's
-	// N2KMsg reads them: the lowest byte first, and `def` for a field the message ends
-	// before or that holds "not available".
+	// A complete NMEA 2000 message. Fields are read in order, as the NMEA2000 library's N2KMsg reads them:
+	// lowest byte first, and `def` for one past the end or "not available".
 	struct N2KMsg
 	{
 		static const int MAX_LEN = 223;
@@ -41,8 +40,8 @@ namespace AIS
 
 		int Priority = 6;
 
-		// Writing, as the library writes: a number is rounded to its steps, and one that is
-		// `undef` or does not fit is written as "not available" or "out of range"
+		// Writing, as the library does: rounded to the steps; `undef` as "not available", what does not fit as
+		// "out of range"
 		void SetPGN(uint32_t pgn)
 		{
 			PGN = pgn;
@@ -160,9 +159,8 @@ namespace AIS
 	// a frame line into its id and bytes; false for a line that is not a frame for us
 	bool parseFrameLine(const char *s, uint32_t &id, unsigned char *data, int &len);
 
-	// CAN frames of an NMEA 2000 bus, as text lines, to AIS messages. A line is a frame as a
-	// Yacht Devices gateway writes it in RAW mode, "16:29:27.082 R 09F8017F 50 C3 B8 13 47 D8 2B C6";
-	// the time and the direction may be left out.
+	// AIS messages from the CAN frames of an NMEA 2000 bus, one per text line as a Yacht Devices gateway writes
+	// them in RAW mode (parseFrameLine).
 	class N2KtoMessage : public SimpleStreamInOut<RAW, Message>
 	{
 		Message msg;

@@ -1,10 +1,5 @@
-/* ============================================================================
-   events.js — the receiver's events, as ticker items
-   What a receiver words as news about a vessel: a safety message, a change
-   of destination, status or draught. Asked for after the last sequence seen,
-   kept to what lies in view, and laid out the same on every host. The host
-   supplies the feed's address, the fetch and the map.
-   ========================================================================= */
+/* The receiver's events (safety messages, changes of destination, status or draught) as ticker items, fetched
+   after the last sequence seen. The host supplies eventsUrl(since), fetchJSON(url) and map(). */
 import { fromLonLat } from 'ol/proj.js';
 import { hasValidCoords } from '@aiscatcher/core/geo.js';
 import { renderEventText } from '@aiscatcher/core/event-text.js';
@@ -12,10 +7,8 @@ import { renderEventText } from '@aiscatcher/core/event-text.js';
 export function create(host) {
     /* ---- the event strip ---------------------------------------------------- */
 
-    // The receiver's events after the last sequence number seen, as ticker events.
-    // Only the view has a say here: anything urgent stays, the rest when it lies
-    // within the view with a margin, or when the view is the world. An event is as
-    // old as when it began: a repeat counts on it, it does not make it news.
+    // Urgent events always pass, the rest when in view (with a margin) or zoomed out to the world. An event
+    // is as old as when it began: a repeat raises its count but does not make it news.
     let eventsSince = 0, eventsEpoch = 0;
     async function pollEvents(push) {
         try {
@@ -58,10 +51,6 @@ export function create(host) {
     }
     const isSeen = (mmsi, list) => !!mmsi && (list[mmsi] || 0) > Date.now();
 
-    // The receiver words its events; the strip only lays them out. A change
-    // names its field and the value on either side, a safety message is the
-    // message and who it was for. The arrow stands even where the old value is
-    // unknown, so a change never reads as a first report.
     function tickerEvent(e, seen) {
         return { key: `ev-${eventsEpoch}-${e.seq}`, at: (e.first || e.t || 0) * 1000,
             id: e.mmsi, lat: e.lat, lon: e.lon, fresh: true, level: e.level || 0,

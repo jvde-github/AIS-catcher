@@ -1,14 +1,7 @@
 #!/bin/sh
-#
-# check-static.sh - Build a minimal, fully static AIS-catcher on musl and run it
-#
-# -DMINIMAL=ON -DSTATIC=ON on Alpine, with rtl-sdr built from source as a static
-# library: one binary without dependencies, for small devices and any Linux.
-# Fails when the binary still needs a shared library.
-#
-# Usage (Alpine container, repository mounted at /src):
+# Build a minimal, fully static AIS-catcher on musl and run it, with rtl-sdr built from source.
+# Fails when the binary still needs a shared library. In an Alpine container, with the repository at /src:
 #   docker run --rm -v "$PWD":/src:ro alpine:3.21 sh /src/scripts/check-static.sh
-#
 
 set -eu
 

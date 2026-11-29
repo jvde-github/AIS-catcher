@@ -1,30 +1,11 @@
-/* ============================================================================
-   panel.js — the settings window: groups of tabs over sections of fields
-
-   The host writes its settings as plain markup inside `.settings-main`:
-   a <header> naming a page, then <section>s of fields, repeated. This turns
-   that into a tab bar of groups, a row of sub-tabs where a group has more
-   than one page, shows one page at a time, and opens and closes the window.
-   Which controls exist and what they set is the host's; it listens on them.
-
-       const panel = AISPanel.create({
-           window: document.getElementById("settings"),
-           groups: [{ title: "Map", subs: [["Map", "Map"], ["Tracks", "Tracks"]] }],
-           onOpen: () => syncControlsFromSettings(),
-       });
-       panel.build();
-       panel.open("Map");
-       panel.isOpen("Map");   // open on this tab (omit the title for any tab)
-
-   `groups` maps page names (the <header> text) to tabs: [name, label]. Pages
-   not listed get a tab of their own, after the listed ones.
-
-   Controls that simply hold a setting carry data-setting="key"; bind() keeps
-   them and a store in step (checkbox -> boolean, range/number -> number):
-
-       panel.bind(store, { onChange: (key, value) => redraw() });   // store: settings.js, or { get, set }
-       panel.sync();                                                 // controls <- store, e.g. on open
-   ========================================================================= */
+/* The settings window. The host writes pages of fields inside `.settings-main`: a <header> naming a page, then
+   its <section>s, repeated. build() turns them into tabs, with sub-tabs where a group has several pages.
+   create({ window, groups: [{ title, subs: [[page, label]] }], onOpen, onClose }): `page` is the <header> text;
+   pages not listed get a tab of their own after the listed ones. open(title) and isOpen(title) take a group's
+   title; without one, isOpen() means open on any tab.
+   Controls with data-setting="key" follow a store (checkbox -> boolean, range/number -> number) after
+   bind(store, { onChange(key, value) }), where store is settings.js or { get, set }; sync() sets the controls
+   from the store. */
 
 import { tabScroller } from "./components.js";
 
@@ -43,9 +24,7 @@ let TAGS = [
     [".settings-main button:not(.tab-scroll-btn), .settings-main section div > span[data-action]", "btn"],
 ];
 
-/* The panel is written as sections/divs/spans; the component classes are put
-   on here so components.css needs no knowledge of the markup. A component that
-   styles itself, the picker, keeps out. */
+/* Puts the component classes on the host's plain markup; the picker (.pick) styles itself and is left out. */
 export function adoptClasses(root) {
     TAGS.forEach(function (t) {
         root.querySelectorAll(t[0]).forEach(function (el) {

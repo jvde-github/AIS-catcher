@@ -1,6 +1,3 @@
-// Day and night: the page's theme, switched in the settings or the context menu, and what
-// follows the theme - the base map, the charts, the themed rows of the settings panel.
-
 import { settings } from '../../core/state.js';
 import { updateMapLayer } from '../../map.js';
 import { redraw } from '../../fleet.js';

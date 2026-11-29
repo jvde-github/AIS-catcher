@@ -1,7 +1,6 @@
-// In the order the Device Type list offers them. `hidden`: not offered there; `radio`: an SDR on this
-// computer, which Find devices lists, a serial picks and the community map takes without a sharing
-// key; `iq`: samples over the network, which the engines decode as a radio's. Each kind keeps its
-// settings under its own name in lower case (rtlsdr, serialport).
+// In Device Type list order. `hidden`: not in that list; `radio`: a local SDR, which Find devices lists,
+// a serial picks and the community map takes without a sharing key; `iq`: network samples, which the
+// engines decode. Each kind keeps its settings under its own name in lower case (rtlsdr, serialport).
 export const DEVICES = {
     RTLSDR: { name: 'RTL-SDR', docs: 'configuration/input/rtlsdr/', radio: true },
     AIRSPY: { name: 'Airspy', docs: 'configuration/input/airspy/', radio: true },

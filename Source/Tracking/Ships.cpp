@@ -500,9 +500,8 @@ bool Ship::Load(std::ifstream &file)
 			   R(callsign) && R(country_code) && R(vin) && R(vendorid) &&
 			   R(unit_model) && R(unit_serial) && R(last_group));
 
-	// the rest arrived with version 7, the station list with 8, the rate of turn
-	// with 9, the position time with 10; a record from before is under way,
-	// heard by none, not turning, and its position as old as its signal
+	// New in version 7 the rest, 8 the station list, 9 the rate of turn, 10 the position time. A record from
+	// before is under way, heard by none, its rate of turn undefined, its position as old as its signal.
 	idle_since = 0;
 	rest_told = false;
 	if (ok && version >= _SHIP_VERSION_RESTED)

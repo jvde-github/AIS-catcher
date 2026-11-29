@@ -26,9 +26,8 @@
 namespace IO
 {
 
-	// Same tables as files: daily-rotating append logs, while state and stats
-	// journal changes to a sidecar merged into the clean main file at startup,
-	// shutdown and day rollover; last row per key wins.
+	// The database tables as files: daily-rotating append logs; state and stats journal to a sidecar, merged into
+	// the main file at startup, shutdown and day rollover, where the last row per key wins.
 	class CSV : public DatabaseOutput
 	{
 		static const int N_COLUMNS = N_POSITION + N_STATIC;

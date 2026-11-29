@@ -1,5 +1,4 @@
-// The map's UI as one object the viewer imports. It is built at load, so
-// everything it asks of other modules it asks in a function, when it needs the answer.
+// The map's UI. Built at load, so it asks other modules only inside functions, when it needs the answer.
 
 import * as mapui from '@aiscatcher/map/mapui.js';
 import { settings, isKiosk } from './core/state.js';
@@ -49,8 +48,8 @@ export const cardLayout = {
     preferDock: () => !!settings.targetcard_top_left,
 };
 
-/* top-down: Escape closes the first open one; a card taking the stage closes the ones marked
-   stage. The dialog closes itself on Escape; script.js adds the rest below it. */
+/* top-down: Escape closes the first open one (the dialog closes itself); a card taking the stage closes
+   those marked stage */
 const stack = [{ isOpen: () => isDialogOpen() }];
 let replayOpen = () => false;
 export function wire(parts) {

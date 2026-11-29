@@ -1,14 +1,8 @@
 #!/bin/bash
-#
-# check-armv6.sh - Compile and link AIS-catcher as Raspberry Pi OS 32-bit does
-#
-# Raspberry Pi OS compiles armv6 code on every Pi; Debian's armhf compiler
-# defaults to armv7, so the armhf packages never see armv6-only failures such
-# as 64-bit atomics that need libatomic. Cross-compiles, no emulation.
-#
-# Usage (Debian container, repository mounted at /src):
+# Compile and link AIS-catcher as Raspberry Pi OS 32-bit does: for armv6, on every Pi. Debian's armhf compiler
+# defaults to armv7 and misses armv6-only failures, such as 64-bit atomics that need libatomic.
+# Cross-compiles in a Debian container, with the repository at /src:
 #   docker run --rm -v "$PWD":/src:ro debian:trixie bash /src/scripts/check-armv6.sh
-#
 
 set -euo pipefail
 

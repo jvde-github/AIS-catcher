@@ -339,8 +339,7 @@ if (config.features.managed) {
 console.log("Setup tabs");
 initFullScreen();
 
-// a map in a display:none container has a 0x0 viewport and asks for no tiles,
-// so reveal the target first and let the tile fetch overlap the rest of startup
+// first: a map in a display:none container has a 0x0 viewport and asks for no tiles
 document.getElementById(resolveTab()).style.display = "block";
 initMap();
 
@@ -373,9 +372,7 @@ window.addEventListener('load', () => {
     });
 });
 
-// A resize can cross the breakpoints mapTopInset and the ticker's width rules
-// read, so the whole layout has to converge - not just the card. Debounced
-// because a window drag fires this continuously and each pass measures.
+// A resize can cross the breakpoints mapTopInset and the ticker's width rules read, so redo the whole layout.
 window.addEventListener('resize', debounce(() => {
     applyPanels({ reposition: false });
     fitTargetcard();

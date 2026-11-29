@@ -1,39 +1,11 @@
-/* ============================================================================
-   card.js — the shell of a map card (layer 2)
-
-   A card is a header, its content and a footer of actions. The content is the
-   host's (card-tabs.js builds the tabbed layout); nothing here knows what a
-   ship or a plane is.
-
-       const card = AISCard.create({ mount: document.getElementById("targetcard") });
-
-       card.footer.add({ icon: "route", label: "Track", title: "Show track",
-                         action: "showTrack", group: "ship" });
-       card.footer.show("ship");
-
-   The card reports through DOM events on `mount`: "card:pin" { x, y } /
-   "card:unpin" when the user pins it, "card:moved" { x, y } after a drag.
-
-   The header is the host's markup: `.mapcard-title`, `.mapcard-flag` and a
-   state class on `.mapcard-header`.
-
-   Where the card sits is the second half, `layout`: beside a point on the
-   map, docked top-left, pinned where the user left it, or full-bleed on a
-   phone. The host describes its furniture; the shell does the geometry.
-
-       const card = AISCard.create({ mount, layout: {
-           chrome,                                   // a chrome instance
-           fullBleed: () => mq.matches,              // phone: card takes the screen
-           topInset: () => chrome.inset("top"),      // where the map's free area starts
-           viewSize: () => map.getSize(),
-           freeWidth: () => chrome.freeBox(mapEl).width,
-           reserveRight: () => 30,                   // room to keep free beside the card
-           preferDock: () => settings.card_top_left,
-           pinned: () => settings.pin ? { x, y } : null,
-       }});
-       card.place(pixel);      // on open
-       card.fit();             // after content or window changes
-   ========================================================================= */
+/* The shell of a map card: the host's header, content (card-tabs.js builds tabs) and footer of actions.
+   create({ mount, layout, iconMax, itemAvailable }): `mount` holds .mapcard-header (with a state class,
+   .mapcard-title and .mapcard-flag), .mapcard-content and .mapcard-footer; fill the footer with
+   footer.add({ icon, label, title, action, group }) and footer.show(group). `layout` is a chrome instance and
+   the getters under "layout" below, for a card beside a point, docked top-left, pinned or full-bleed:
+   reserveRight() is the px to keep free beside it, pinned() gives { x, y } or null.
+   Call place(pixel) on open and fit() after the content or the window changes.
+   Events on `mount`: "card:pin" { x, y }, "card:unpin" and, after a drag, "card:moved" { x, y }. */
 
 import { dismissOnce, draggable as componentDraggable, flagHTML } from "./components.js";
 import { clamp } from "./chrome.js";
@@ -112,9 +84,7 @@ export function create(opts) {
         return available(el, group);
     }
 
-    /* Appends an action. `icon` is the icon class stem (route -> route_icon);
-       `action` is a data-action name the host dispatches on; `more` marks
-       the paging item, which is shown only when there is something to page. */
+    /* `icon` is a class stem (route -> route_icon), `action` the host's data-action, `more` the paging item */
     function addItem(item) {
         let foot = footerEl();
         if (!foot) return null;
@@ -277,9 +247,6 @@ export function create(opts) {
         return placedHow;
     }
 
-    /* Keeps the card inside the free area after its content or the window
-       changed: caps its size, pulls it up when it overflows, takes the whole
-       height when it cannot fit. */
     function fit() {
         if (!mount.offsetParent) return;
 

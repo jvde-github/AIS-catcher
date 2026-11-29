@@ -232,10 +232,7 @@ async function fillFigures(id) {
     card.fit();
 }
 
-// The last day as the website's strip, from the station's messages per hour: an hour
-// it heard messages in is receiving, one the program ran through without any is
-// connected and quiet, an hour before the program's history is no data; the hour
-// running now is not active while the station is offline
+// The last day as the website's strip. An hour without messages: "connected" if the program ran, else no data.
 function timelineFromHours(src, status, nowSec) {
     if (!src || !Array.isArray(src.stat) || !Array.isArray(src.time) || !src.time.length) return null;
     const step = Number(src.interval) || 3600;

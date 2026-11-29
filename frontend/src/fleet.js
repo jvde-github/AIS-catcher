@@ -1,6 +1,4 @@
-// The fleet on the map: each poll of the map tab fetches the vessels, tracks,
-// aircraft, map objects and range, and redraw builds the markers, hulls,
-// labels and track legs from the store.
+// The fleet on the map: updateMap fetches, redraw builds the markers, hulls, labels and track legs.
 
 import { fromLonLat } from 'ol/proj';
 import OlFeature from 'ol/Feature';
@@ -43,9 +41,7 @@ const getSprite = markersLib.applySprite;
 const getPlaneSprite = markersLib.applyPlaneSprite;
 
 export async function updateMap() {
-    // Opening the replay bar hands the map over: from that point the live
-    // layers are on their way out and polling for ships, tracks and planes
-    // fetches data the user is no longer looking at. Closing it resumes.
+    // replay hides the live layers: nothing to fetch while it is open
     if (features.paused()) return;
 
     const ok = await fetchShips();
@@ -163,10 +159,7 @@ export function redraw() {
     const speedPalette = validPalette(settings.track_speed_palette);
     const speedTop = Number(settings.track_speed_max) || 20;
 
-    // A leg is drawn at the mean of the speeds its two points report, in the
-    // tenths of a knot the path carries; a leg with no speed at either end
-    // gets a neutral color rather than the bottom of the ramp, which would
-    // read as "stopped".
+    // Speeds are in tenths of a knot. Unknown is neutral: the bottom of the ramp would read as "stopped".
     const legBucket = (newer, older) => {
         if (!speedMode) return 0;
         const a = newer[4], b = older[4];

@@ -203,13 +203,8 @@ namespace Net
 	}
 #endif
 
-	// Cross-thread wake for a poll()/WSAPoll() loop: a reliable, pollable handle
-	// the loop watches; another thread calls notify() to make the blocking poll
-	// return at once. POSIX uses a self-pipe, Windows a loopback TCP socket pair
-	// (WSAPoll accepts only SOCKETs) — both reliable, so no wake is ever dropped.
-	// Coalesced via `pending` so a burst of notify()s can't flood the fd, and
-	// degradable: if init() fails, fd() is -1 and the caller falls back to the
-	// poll timeout — never a hard failure.
+	// Wakes a poll()/WSAPoll() loop from another thread. POSIX uses a self-pipe, Windows a loopback TCP pair, as
+	// WSAPoll takes only SOCKETs. If init() fails, fd() is -1 and the caller falls back to its poll timeout.
 	class Wakeup
 	{
 		SOCKET rd = -1;
@@ -263,10 +258,8 @@ namespace Net
 		SOCKET fd() const { return rd; }
 		bool valid() const { return rd != -1; }
 
-		// Coalesced: only the first notify() since the last drain() writes a byte;
-		// the rest see `pending` already set and return. Errors are ignored — a
-		// full pipe or a closed peer at shutdown is harmless, the poll backstop
-		// still fires.
+		// Only the first notify() since the last drain() writes a byte, so a burst cannot flood the fd. Errors do
+		// not matter: on a full pipe or a peer closed at shutdown, the poll timeout still fires.
 		void notify()
 		{
 			// before init() there is nothing to wake, and a flag raised then would never be drained
@@ -282,12 +275,10 @@ namespace Net
 #endif
 		}
 
-		// Reset the flag, THEN empty the fd, and do it before the loop consumes its
-		// queue: a notify() racing the drain then leaves its byte for the next
-		// poll rather than being lost.
+		// Clears the flag last: before the read, a notify() in between could lose its byte and block all later ones.
+		// Call it before the loop takes its queue, so a command posted meanwhile is not missed.
 		void drain()
 		{
-			pending.store(false);
 			if (rd == -1)
 				return;
 			char buf[256];
@@ -296,6 +287,7 @@ namespace Net
 #else
 			while (::read(rd, buf, sizeof(buf)) > 0) {}
 #endif
+			pending.store(false);
 		}
 
 		void close()

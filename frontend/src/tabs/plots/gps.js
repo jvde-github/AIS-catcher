@@ -1,6 +1,3 @@
-// The GPS sub-tab: the receiver now, whether it was jammed or spoofed, and what it did over the last
-// day or week. The server keeps the history (api/gnss.json); the events are read from it here.
-
 import { cssvar } from './polar.js';
 import { decode, merge } from './gnss-data.js';
 import { head, figure } from './head.js';
@@ -17,8 +14,7 @@ const SPAN = { "1h": ["day", 30], "3h": ["day", 90], "24h": ["day", 720], "7d": 
 let root = null, range = "24h", band = 0, allRows = false, selected = null, chosen = false, last = [null, -1];
 let day = null, week = null, sky = null, verdict = null, hidden = false, fetchedAt = 0, askedAt = 0, fetchedFor = null, tailAt = 0, events = [];
 let geometry = null, bars = [], tips = [];
-// the page polls far more often than what is shown changes: the card and the signals are drawn again
-// with a new sky or verdict, the charts of the history only with a new history, range or choice
+// the card and signals redraw on a new sky or verdict, the charts on a new history, range or choice
 let stale = true, shown = "";
 const hiddenLines = new Set(), folded = new Set();
 
@@ -34,10 +30,8 @@ const minutes = (n) => (n < 90 ? Math.round(n) + " min" : (n / 60).toFixed(1) + 
 
 // ---------- data ----------
 
-// The day's history is large and grows a slot at a time: it is asked for whole once, and after that only
-// its newest slots, laid over what is held. The whole comes again when the station or the span changes,
-// when the tail no longer reaches back, and once an hour so that nothing drifts. The week has no
-// satellites and is asked for whole when one of its slots has closed.
+// The day's history is large: only its newest slots are fetched, and the whole for another station, when the
+// tail does not reach back, and hourly against drift. The week comes whole, when one of its slots has closed.
 async function fetchGnss(focus) {
     const now = Date.now(), want = SPAN[range][0];
     const get = async (query) => {
@@ -251,8 +245,7 @@ function rgb(color) {
     return r ? r.slice(0, 3).map(Number) : [128, 128, 128];
 }
 
-// one row a satellite under a heading per constellation, each folding away; at first only the satellites in
-// view now. The time range and the chosen event are the history's.
+// one row per satellite, folded by constellation; at first only those in view now
 function waterfall() {
     const v = view(), host = $("gps-wf-host");
     if (!v) return;

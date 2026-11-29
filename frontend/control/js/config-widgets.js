@@ -113,9 +113,7 @@ export const Renderer = {
             const parsedCurrent = parseInteger(currentValue);
             const isPreset = field.presets && field.presets.some(p => parseInteger(p.value) === parsedCurrent);
 
-            // Free text so "1536K" can be typed; it is stored and shown as the plain number
-            // (1536000), the unit being whatever the field is in (Hz for rates). A value
-            // below the minimum whose ×1000 fits gets a hint rather than a silent save.
+            // Takes "1536K" but stores and shows the plain number, in the field's unit (Hz for rates).
             const hint = el('div', 'field-hint hidden');
             const check = (input, raw) => {
                 let cleaned = raw.replace(/[^0-9kK]/g, '').replace(/[kK](?=.)/g, '');

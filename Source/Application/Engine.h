@@ -32,9 +32,8 @@
 class Site;
 class Tracker;
 
-// One engine run: the receivers, built by the configuration reader, opened and run on a site
-// that outlives it and keeps every consumer of their messages. Managed mode constructs a new
-// one for every start/stop cycle.
+// One engine run: its receivers, on a site that outlives it and keeps every consumer of their messages.
+// Managed mode makes a new one for every start/stop cycle.
 struct Engine : EngineWiring
 {
 	std::vector<std::unique_ptr<Receiver>> receivers;
@@ -50,9 +49,7 @@ struct Engine : EngineWiring
 	// called on each pass of the run loop: managed mode applies settings changes here
 	std::function<void()> loop_hook;
 
-	// Managed mode (-E) sets these before run(): the panel's rules apply, the
-	// decoded messages feed its channel activity, and on_started tells it the
-	// engine runs
+	// set by managed mode (-E) before run(): activity takes the decoded messages, on_started says the engine runs
 	bool managed = false;
 	StreamIn<AIS::Message> *activity = nullptr;
 	std::function<void()> on_started;

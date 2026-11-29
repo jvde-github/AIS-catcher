@@ -33,9 +33,7 @@
 namespace Services
 {
 
-	// The viewer's own formats. The ship table keeps the data and these write it,
-	// under its lock, as its friend: the formats are the viewer's, the table only
-	// holds what they are made of.
+	// the viewer's own formats, written from the ship table's data under its lock, as its friend
 	struct UiFormat
 	{
 		// `shown`: which stations' locations this server shows; each station's own share_loc without it
@@ -106,10 +104,8 @@ namespace Services
 		static std::string planes(PlaneDB &db, const Located *shown = nullptr);
 		static std::string planesCompact(PlaneDB &db, std::time_t since = 0, const Located *shown = nullptr);
 
-		// The vessel's record, the same on every host: the ship's body, its
-		// message badge and riding station, and what it has reported changing.
-		// `extra(w, ship, ptr)` writes what only the caller knows - a hub the
-		// stations that heard it, a receiver nothing - before the object closes.
+		// The vessel's record, the same on every host. `extra(w, ship, ptr)` writes what only the caller knows before
+		// the object closes: a hub the stations that heard it, a receiver nothing.
 		template <typename F> static std::string vessel(DB &db, uint32_t mmsi, F extra, const Located *shown = nullptr)
 		{
 			std::lock_guard<std::mutex> lock(db.mtx);
@@ -150,12 +146,9 @@ namespace Services
 		static void singlePath(DB &db, int ptr, JSON::Writer &w, std::time_t since = 0, std::time_t until = 0,
 							   std::time_t carry_floor = 0);
 
-		// Shared scaffolding for the replay endpoints: eligibility reaches back by
-		// `lookback` past the window start, so a vessel silent since before the
-		// window still shows for as long as the viewer keeps it on the map, and
-		// `emit` writes the per-ship value. The window start is clamped here, under
-		// the lock that guards the horizon it is clamped to, and handed to `emit`;
-		// `until` is the window end, 0 for an unbounded one.
+		// Shared by the replay endpoints; `emit` writes the per-ship value. Ships count from `lookback` before the
+		// window on, so one silent since then still shows; `until` is the window end, 0 for none. The start is
+		// clamped here, under the lock that guards the horizon it is clamped to, and handed to `emit`.
 		template <typename F>
 		static std::string replayObjects(DB &db, std::time_t since, std::time_t lookback, std::time_t until, F emit,
 										 std::time_t oldest = 0)

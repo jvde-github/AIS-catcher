@@ -80,10 +80,8 @@ struct ApiKey
 	}
 };
 
-// A tracker of a server's own, behind a filter on the message stream: which
-// receivers feed it (zones, or the group mask) and what passes (the terms of
-// AIS::Filter, as given); its places are the site's. A server without one
-// reads the site's tracker.
+// A server's own tracker: the receivers that feed it (zones, or the group mask) and the AIS::Filter terms,
+// as given. Its places are the site's. A server without one reads the site's tracker.
 struct TrackerSpec
 {
 	bool own = false;
@@ -98,8 +96,7 @@ struct TrackerSpec
 		return own == o.own && filter == o.filter && zones == o.zones && groups_in == o.groups_in && tracking == o.tracking && backup_file == o.backup_file;
 	}
 	bool operator!=(const TrackerSpec &o) const { return !(*this == o); }
-	// whether a server with these settings reads the table of one with `first`'s: the same ships (the
-	// same filter, zones and groups), and either the same way of keeping them or no way of its own
+	// whether it can read the table of `first`: the same ships, and the same tracking and backup or none of its own
 	bool reads(const TrackerSpec &first) const
 	{
 		return own == first.own && filter == first.filter && zones == first.zones && groups_in == first.groups_in &&

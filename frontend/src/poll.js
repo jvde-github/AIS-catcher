@@ -1,5 +1,4 @@
-// The tab in view, refreshed every refreshIntervalMs from when its last refresh ended, at once when
-// the page is shown again, and not while it is hidden. A tab with nothing to poll stops it.
+// Refreshes the tab in view, refreshIntervalMs after its last refresh ended, and not while the page is hidden.
 
 export let refreshIntervalMs = 2500;
 let poll = null, timer = null, gen = 0, running = null;

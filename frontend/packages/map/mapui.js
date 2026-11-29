@@ -1,29 +1,11 @@
-/* ============================================================================
-   mapui.js — the map's UI in one call
-
-   Wires chrome, markers, the card shell, the toolbar, the context menu and
-   the view helper together with defaults that work for a page laid out with
-   map.css. A host passes the elements it has and overrides only what is
-   particular to it; what it does not pass, it does not get.
-
-       const ui = mapui.create({
-           map: () => map,                          // the OpenLayers map, or a getter
-           settings: () => settings,                // read by markers and the card
-           card: { mount: cardEl },
-           toolbar: { bar: barEl, rail: railEl },
-           menu: { mount: menuEl, checks: { toggleLabels: () => settings.labels } },
-           markers: { hover: () => ..., selected: () => ..., lookup: (type, id) => ... },
-       });
-
-       ui.reveal([lon, lat]);                      // after the card grew or the target moved
-       ui.layout();                                // after a resize or a panel toggle
-       new VectorLayer({ source, style: ui.markers.marker });
-
-   Defaults: the map's free area comes from the --map-inset-* properties and
-   the pills/toolbar as obstacles; a phone (max-width 500px, or max-height
-   800px) shows the card full-bleed; the toolbar goes wide when settings().map_toolbar
-   is "wide" and it fits; the card pins where settings() says.
-   ========================================================================= */
+/* Chrome, markers, card shell, toolbar and context menu wired together, for a page laid out with map.css.
+   create({ map, settings, chrome, markers, card: { mount }, toolbar: { bar, rail }, menu: { mount }, stack }):
+   `map` is the OpenLayers map or a getter, `settings` a getter; the card, toolbar and menu exist only when
+   their elements are passed, and their options go to their own modules.
+   Call reveal([lon, lat]) after the card grew or the target moved, layout() after a resize or a panel toggle.
+   Defaults: the free area is the pane less --map-inset-* and the pills and toolbar; a phone (max-width 500px or
+   max-height 800px) shows the card full-bleed; the toolbar goes wide when settings().map_toolbar is "wide" and
+   it fits. */
 
 import * as chromeLib from "@aiscatcher/ui/chrome.js";
 import * as markersLib from "./markers.js";
@@ -35,15 +17,9 @@ import { fromLonLat } from "ol/proj.js";
 let PHONE = "(max-width: 500px), (max-height: 800px)";
 
 /* --- keeping a target visible ---------------------------------------------
-   reveal keeps one safety margin around everything: twice the selection
-   ring (opts.margin in pixels, or opts.settings for the ring size), but never
-   more than 10% of the free area, so a phone keeps its margin in proportion:
-   a target clear of the card and of the borders by that margin stays put;
-   one behind the card (or within the margin of it) is panned into the
-   strip with most room, just far enough to clear the margin; one inside a
-   border's margin is moved in that direction only, just far enough; one
-   off screen lands in the middle of the biggest strip. A strip under 120px
-   either way (a phone) is no place to pan to, so then nothing moves. */
+   reveal() pans just far enough to clear the card and the borders by a margin: opts.margin in px, or twice
+   the selection ring (sized by opts.settings), at most 10% of the free area so it stays in proportion on a
+   phone. When the best strip is under 120px either way (a phone) nothing moves. */
 
 let MIN_ROOM = 120;
 let MARGIN_CAP = 0.1;
@@ -76,10 +52,8 @@ function panToOn(map, from, to) {
     });
 }
 
-/* put map coordinate `coord` at pixel `dest` while flying to `zoom` */
-/* the pixel of a coordinate under the view as it is now. The map's own
-   answer comes from its last rendered frame, which is stale right after a
-   setCenter and absent on a map that has only just been shown. */
+/* The map's own getPixelFromCoordinate() uses its last rendered frame: stale right after a setCenter, and
+   absent on a map that has only just been shown. */
 function pixelFromView(map, coord, size) {
     let view = map.getView();
     if (view.getRotation()) return map.getPixelFromCoordinate(coord);
@@ -88,6 +62,7 @@ function pixelFromView(map, coord, size) {
     return [size[0] / 2 + (coord[0] - c[0]) / res, size[1] / 2 - (coord[1] - c[1]) / res];
 }
 
+/* put map coordinate `coord` at pixel `dest` while flying to `zoom` */
 function flyToOn(map, coord, dest, zoom) {
     let view = map.getView();
     let size = map.getSize();
@@ -257,11 +232,9 @@ export function create(opts) {
 
     let menu = opts.menu && opts.menu.mount ? menuLib.create(opts.menu) : null;
 
-    /* --- the stack of things that can be open ------------------------------------
-       Ordered top-down: [{ isOpen, close, stage }]. Escape closes the topmost
-       open one; a card taking the stage closes every entry marked stage
-       (menus, panels, drawers). An entry whose isOpen is true but has no
-       close (a modal that closes itself) simply stops the ladder. */
+    /* --- what can be open, topmost first: [{ isOpen, close, stage }] -------------
+       Escape closes the topmost open one, or stops at one without close (a modal that closes itself).
+       dismiss(), for a card taking the stage, closes those marked stage (menus, panels, drawers). */
 
     let stack = opts.stack || [];
 

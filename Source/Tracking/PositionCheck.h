@@ -20,13 +20,9 @@
 #include "Geodesy.h"
 #include <cstdlib>
 
-// Whether a new position can be the ship's, held against what its record had
-// before: where it was, whether it said it was stopped, and how long ago it
-// was heard. Only a validated position reaches the track and the visits, so
-// one damaged sentence with a wrong MMSI, a jump, or a stale fix from a
-// station that delivers late moves neither. Stateless: a jump costs the fix
-// after it as well, and a ship that really has moved is validated by its
-// second fix there.
+// Whether a new position can be the ship's. Only a validated one reaches the track and the visits, so a wrong
+// MMSI, a jump or a late station's stale fix moves neither. Stateless: a jump costs the fix after it as well,
+// and a ship that really has moved is validated by its second fix there.
 namespace PositionCheck
 {
 	// the values of the ship's validated flag

@@ -1,8 +1,6 @@
-// The default station, 0, is where each input stands that names no station; it is always there
-// and keeps its number. The reports of the vessel a station rides, by its MMSI, move it before GPS
-// does; GPS comes from the inputs that name the station, or from every input when none does. A
-// renumbered station takes the inputs that name it along, a deleted one leaves them at the default
-// station.
+// Station 0, the default, is always there and keeps its number. The reports of a station's own vessel (its
+// MMSI) move it before GPS does; GPS comes from the inputs that name it, or from every input when none does.
+// Inputs that name a station follow it when renumbered, and go to the default one when it is deleted.
 
 import Map from 'ol/Map.js';
 import View from 'ol/View.js';

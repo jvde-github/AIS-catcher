@@ -95,9 +95,7 @@ def test_decode_max_length_type26():
     assert oversized_dec.next() is None
 
 
-# Free-threading: independent Decoder instances must be usable from different
-# threads. The Py_GIL_DISABLED-specific assertions self-gate, so these run
-# (and trivially pass) on GIL builds too.
+# Free-threading: independent Decoders must work on different threads. On GIL builds these pass trivially.
 
 def test_import_does_not_enable_gil():
     if not sysconfig.get_config_var("Py_GIL_DISABLED"):

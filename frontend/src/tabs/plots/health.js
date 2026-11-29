@@ -1,6 +1,4 @@
-// The AIS view's verdict on top, as the server judges it every half minute (api/health): the status
-// the header's AIS icon carries, the figures, the six checks behind it, and each receiver below.
-// The verdicts are the server's: nothing is judged here.
+// The AIS view's health card. The server judges (api/health, every half minute): nothing is judged here.
 
 import { head, figure, tone, cell, wrong } from './head.js';
 import { aisTitle } from '../../features/status/health-data.js';

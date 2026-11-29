@@ -70,9 +70,7 @@ private:
 	std::vector<std::pair<int, std::string>> states_sent;
 	std::time_t states_time = 0;
 
-	// The endpoints that answer without a session, method null meaning any.
-	// Everything else is private: a mistake here locks an endpoint down
-	// rather than exposing it.
+	// Only these answer without a session (method null: any), so a mistake locks an endpoint down, not open.
 	struct PublicEndpoint
 	{
 		const char *path;
@@ -93,9 +91,8 @@ private:
 	std::mutex auth_mtx;
 	std::unordered_map<std::string, std::time_t> sessions;
 
-	// wrong passwords and setup codes by address, so one address cannot lock out
-	// another; the entry that frees first goes when a new address needs room.
-	// All addresses together get MAX_FAILURES_A_MINUTE, so many guess no faster
+	// Wrong passwords and setup codes by address, so one address cannot lock out another; a new one takes the
+	// place of the entry that frees first. MAX_FAILURES_A_MINUTE is for all together, so many guess no faster.
 	struct LoginTries
 	{
 		int failures = 0;

@@ -87,9 +87,8 @@ export const App = {
     }
 };
 
-// The page marks its edits with `touched`, writes them with `write` (or `clean` when they went some
-// other way) and leaves with `destroy`. A page rebuilds its working data from what it saved only
-// while `dirty` is false: an edit made during the save is not in it.
+// `touched` marks an edit, `write` saves them (`clean`: they went some other way), `destroy` leaves. After a
+// save, rebuild the working data only while `dirty` is false: an edit made during the save is not in it.
 export function registerEditor(id, save) {
     const editor = {
         dirty: false,

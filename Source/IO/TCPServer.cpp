@@ -243,8 +243,7 @@ namespace IO
 		{
 			if (!SSL_is_init_finished(ssl))
 				return 0;
-			// a record at a time, as far as the socket takes them; what it does not take is
-			// offered again from the front of out, as SSL_write needs it
+			// a record at a time; what the socket does not take is offered again from the front of out, as SSL_write needs
 			ssl_write_wants_read = false;
 			int sent = 0;
 			while (sent < length)
@@ -472,8 +471,7 @@ namespace IO
 #endif
 	}
 
-	// On the Run() thread, about once a second. A renewal is taken when the files change; while
-	// they do not load the server keeps the certificate it has, and they are tried again.
+	// On the Run() thread. While changed files do not load, the server keeps its certificate and tries again.
 	void TCPServer::reloadTLS(std::time_t now)
 	{
 #ifdef HASOPENSSL
@@ -605,9 +603,7 @@ namespace IO
 			return true;
 		}
 
-		// Configure fully before Start() publishes the socket to broadcast threads.
-		// TCP_NODELAY is best-effort: a client that reset since accept() fails it,
-		// and that is not a reason to drop the connection here.
+		// best-effort: TCP_NODELAY fails for a client that reset since accept(), no reason to drop it here
 		int flag = 1;
 		setsockopt(conn_socket, IPPROTO_TCP, TCP_NODELAY, (char *)&flag, sizeof(flag));
 #ifdef SO_NOSIGPIPE
@@ -706,9 +702,8 @@ namespace IO
 
 			try
 			{
-				// execute all queued cross-thread work here, on the sole owner
-				// thread; drain the wake first so a command posted mid-cycle is
-				// either already in the queue or re-wakes the next poll
+				// the queued work of other threads runs here, on the sole owner thread; drain the wake first, so a command
+				// posted mid-cycle is already in the queue or wakes the next poll
 				if (pfds[1].revents & POLLIN)
 					wakeup.drain();
 				drainCommands();
@@ -750,10 +745,7 @@ namespace IO
 
 	void TCPServer::SleepAndWait()
 	{
-		// poll() rather than select(): keyed on fd values with no FD_SETSIZE ceiling,
-		// so a high-numbered socket in a busy process can't overflow an fd_set.
-		// Blocks until a socket is ready or 1s elapses; the revents left in pfds
-		// tell Run() which sockets to accept/read.
+		// poll(), not select(): a high-numbered socket would overflow an fd_set. Run() reads the revents left in pfds.
 		pfds[0].fd = sock;
 		pfds[0].events = POLLIN;
 		pfds[0].revents = 0;
@@ -773,10 +765,7 @@ namespace IO
 			p.revents = 0;
 		}
 
-		// With the wake handle latency comes from poll() returning on the wake, so
-		// this timeout is just a liveness backstop — keep it long (1/s idle, gentle
-		// on low-power boards). Only when the wake is unavailable does it also carry
-		// command latency, so it tightens to 50 ms then.
+		// with the wake handle only a backstop, long to go easy on low-power boards; without it, the command latency
 		const int POLL_MS = wakeup.valid() ? 1000 : 50;
 #ifdef _WIN32
 		int r = WSAPoll(pfds.data(), (ULONG)pfds.size(), POLL_MS);

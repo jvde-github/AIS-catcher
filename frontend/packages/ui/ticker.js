@@ -1,29 +1,11 @@
-/* ============================================================================
-   ticker.js — a strip of recent events along an edge of the map (layer 2)
-
-   Shows one event at a time over the strip's width, sliding and fading,
-   keeps a total and, on a very wide strip, a row of class-count chips
-   beside it, and pans a line that does not fit. What an event says is the
-   host's: it pushes events already described, with a level and whether the
-   user has seen the vessel lately.
-
-       const t = AISTicker.create({
-           mount: document.getElementById("ticker"),     // .ticker with .ticker-feed etc. inside
-           buckets: BUCKETS,                              // chip spec (core/filter.js BUCKETS)
-           bucketHidden: (id) => filter.isHidden("bucket", id),
-           selection: { noteSeen, resolveVessel, openVessel, navigate },
-       });
-       t.setEnabled(true);
-       t.push([{ key, at, id, text, html, fresh, level, demoted }]);   // at: ms; level 0-2 holds longer; demoted surfaces rarely
-       // or { key, at, id, fresh, describe: () => ({ text, html }) } to render with current names/units
-       t.setCounts({ total, shown, filtered, buckets: { am: 3, ... } });
-
-   Older events surface less often, urgent ones stay fresh longer and hold
-   the strip longer, a demoted one surfaces rarely. An urgent event is pinned:
-   it keeps the strip until tapped away, or until it ages out after ninety
-   minutes. On touch a horizontal drag scrolls a long line under the finger
-   and a vertical flick dismisses.
-   ========================================================================= */
+/* A strip of recent events on an edge of the map, one at a time, with a total and, when very wide, count chips.
+   create({ mount, buckets, bucketHidden(id), selection, poll, pollMs }): mount is .ticker with .ticker-feed,
+   .ticker-count-value and .ticker-buckets inside, buckets are core/filter.js BUCKETS, selection is the host of
+   core/event-selection.js. Call setEnabled(true) and setCounts({ total, shown, filtered, buckets: { am: 3 } }).
+   push([{ key, at, id, text, html, fresh, level, demoted }]): `at` in ms; describe() => ({ text, html }) in
+   place of text and html renders with current names and units. Levels 1 and 2 stay fresh and hold the strip
+   longer; level 2 keeps it until tapped away or ninety minutes old. Older events surface less often, demoted
+   ones rarely. On touch, a horizontal drag scrolls a long line and a vertical flick dismisses. */
 
 import { bucketChip, debounce } from "./components.js";
 import { compactCount } from "@aiscatcher/core/text.js";

@@ -333,9 +333,8 @@ namespace AIS
 				return false;
 		}
 
-		// GGA fix quality: accept 1 (GPS), 2 (DGPS), 3 (PPS), 4 (RTK fixed),
-		// 5 (RTK float); reject 0 (invalid), 6 (dead reckoning), 7 (manual),
-		// 8 (simulation) — those are not measured positions.
+		// GGA fix quality: accept 1 (GPS), 2 (DGPS), 3 (PPS), 4 (RTK fixed), 5 (RTK float); 0 (invalid),
+		// 6 (dead reckoning), 7 (manual) and 8 (simulation) are not measured positions.
 		if (fix_idx >= 0)
 		{
 			int fix = partInt(fix_idx);
@@ -1172,10 +1171,10 @@ namespace AIS
 		}
 	}
 
-	// gpsd numbers satellites by the u-blox scheme: gnssid 0 GPS, 1 SBAS, 2 Galileo, 3 BeiDou, 5 QZSS, 6 GLONASS, 7 NavIC,
-	// and sigid 0 is L1 everywhere; an older gpsd gives only the PRN, a range per system. Fed NMEA 4.11, gpsd 3.25 sends
-	// a SKY per system as the GSVs come in, each with the systems before it, and leaves out the sigid of GPS L5 and
-	// Galileo E5a: a satellite heard twice without one is taken as L1 first, the second band after.
+	// gpsd's gnssid is u-blox's: 0 GPS, 1 SBAS, 2 Galileo, 3 BeiDou, 5 QZSS, 6 GLONASS, 7 NavIC; sigid 0 is L1
+	// everywhere. An older gpsd gives only the PRN, a range per system. Fed NMEA 4.11, gpsd 3.25 sends a SKY per
+	// system, each with the systems before it, without the sigid of GPS L5 and Galileo E5a: a satellite heard
+	// twice without one is taken as L1 first, the second band after.
 	void NMEA::processSKY(const JSON::Value &list, float hdop)
 	{
 		static const int systems[] = {Sky::GPS, Sky::SBAS, Sky::GALILEO, Sky::BEIDOU, Sky::OTHER, Sky::QZSS, Sky::GLONASS, Sky::NAVIC};

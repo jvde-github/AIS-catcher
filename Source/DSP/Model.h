@@ -55,9 +55,7 @@ namespace AIS
 		BASESTATION
 	};
 
-	// The legacy "-m" / "model" selector, which Receiver::addModel() maps to a
-	// class. Only the models referred to by identity elsewhere are named; the
-	// rest are reachable by number alone.
+	// Legacy "-m" / "model" numbers, which Receiver::addModel() maps to a class; the others have no name here.
 	enum ModelNumber
 	{
 		MODEL_V1_BASE = 2,

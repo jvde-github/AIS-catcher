@@ -1,7 +1,4 @@
-// Track replay: draws the fleet as it stood at a chosen instant, advanced by a
-// rAF clock or set directly by the scrubber. Owns its layer and ship store and
-// never reads shipsDB, so vessels long gone from the live view still draw with
-// their real colour, name and size.
+// Track replay, with its own layer and ship store: shipsDB has lost the vessels gone from the live view.
 
 import OlFeature from 'ol/Feature';
 import VectorLayer from 'ol/layer/Vector';
@@ -73,15 +70,11 @@ let generation = 0;
 // matching how the live map holds and fades a ship that has gone quiet.
 const STALE_DROP = 1800;
 
-// Longest silence worth interpolating across. Must clear the gaps thinned
-// history leaves — the server's thinning spacing plus the raw gap that survives
-// it, both published in replay_info — or an old track stutters where the same
-// track interpolated smoothly when fresh.
+// Longest silence to interpolate across. Below the gaps of thinned history (the thinning spacing plus the
+// raw gap that survives it, both in replay_info) an old track would stutter.
 let MAX_INTERP = 1200;
 
-// Blocks are addressed by index so a stretch of time is always the same URL and
-// a closed one can sit in the HTTP cache; a range derived from "now" would mint
-// a new URL every second. The server owns the size and publishes it.
+// Blocks are addressed by index, so that the HTTP cache can hold a closed one. The server sets the size.
 let BLOCK = 600;
 const BLOCK_LOOKBACK = STALE_DROP;
 
@@ -169,10 +162,8 @@ export async function refreshBounds() {
     return bounds;
 }
 
-// Blocks overlap by design, so the same point arrives more than once. A point
-// is a duplicate only when the whole tuple matches, never on time alone: a
-// vessel can hold several points sharing a timestamp when it clears the
-// deadband twice in one second. Returns null if nothing was new.
+// Blocks overlap. A duplicate matches on the whole tuple, never on time alone: a vessel that clears the
+// deadband twice in one second has several points with one timestamp. Returns null if nothing was new.
 function mergePoints(existing, incoming) {
     const merged = [];
     let i = 0, j = incoming.length - 1, added = false;
@@ -223,9 +214,7 @@ async function loadBlock(start) {
     return true;
 }
 
-// `at` is where the playhead should sit. The replay always covers the whole
-// timeline and the worker pulls in only what is near the playhead, so scrubbing
-// never needs a reload.
+// `at`: the playhead. The worker fetches only the blocks near it, so scrubbing never needs a reload.
 export async function load(at) {
     if (loading) return false;
     loading = true;
@@ -247,9 +236,7 @@ export async function load(at) {
         const tl = getTimeline();
         instant = at > 0 ? Math.max(tl.start, Math.min(tl.end, at)) : tl.start;
 
-        // One manifest for the whole window; repeating it per block would undo
-        // the saving that blocking is for. Styling only, so losing it degrades
-        // the looks, not the replay.
+        // One manifest for the whole window, not one per block. Styling only: the replay works without it.
         manifest = await api(
             `api/replay_ships.json?since=${tl.start}&lookback=${BLOCK_LOOKBACK}`)
             .catch(() => ({}));
@@ -284,14 +271,10 @@ export async function load(at) {
     }
 }
 
-// Seconds of wall-clock playback the runway ahead of the playhead should cover.
-// Measured in wall clock rather than blocks so the fast speeds, which burn a
-// block every fraction of a second, still get a usable buffer.
+// Seconds of wall clock, not blocks, to buffer ahead: fast speeds burn a block in a fraction of a second.
 const RUNWAY = 4;
 
-// The block under the playhead, then a runway ahead and one behind. Chosen
-// fresh each call rather than as a fixed list: the playhead keeps moving while
-// a request is in flight, so the best next block moves with it.
+// The block under the playhead, a runway ahead, then one behind; chosen afresh, as the playhead moves.
 function nextWanted() {
     const tl = getTimeline();
     const first = blockStart(tl.start), last = blockStart(tl.end);
@@ -420,9 +403,7 @@ function lerpAngle(from, to, f) {
 }
 const lerpLon = (from, to, f) => ((from + turn(from, to) * f + 540) % 360) - 180;
 
-// Speed made good from a to b, for vessels whose own report says nothing.
-// Constant for the segment's lifetime, so this runs once per segment rather than
-// per frame; the cache keys on the pts array so a block merge invalidates it.
+// Speed made good from a to b. Cached per segment, keyed on the pts array so a block merge invalidates it.
 function leg(s, a, b) {
     if (a < 0 || b >= s.pts.length || a === b) return NO_LEG;
     if (s.legPts === s.pts && s.legA === a && s.legB === b) return s.legV;
@@ -440,9 +421,7 @@ function leg(s, a, b) {
     return s.legV;
 }
 
-// Hold a vessel that stopped reporting at point i, keeping the heading and
-// sprite it had when last heard: one that went quiet at 12 knots is still a
-// moving vessel, just an older fix.
+// Holds a vessel silent since point i, with the heading and sprite it had when last heard.
 function holdAt(s, i, T) {
     const age = T - s.pts[i][3];
     if (age > STALE_DROP) return null;
@@ -465,11 +444,8 @@ function firstAlive(pts, T) {
     return lo;
 }
 
-// Position of one ship at time T: absent before its first point, held then
-// dropped after its last, in between sliding linearly along its current
-// segment. A dwell on an idle vessel parks instead; on a vessel under way a
-// dwell is only deadband compression, so it keeps sailing — anchored at the
-// dwell's start so the position is continuous where the gap takes over.
+// A dwell parks an idle vessel. Under way it is only deadband compression: the vessel sails on from the
+// dwell's start, so that its position is continuous where the gap takes over.
 function sample(s, T) {
     const pts = s.pts;
     if (T < pts[0][2]) return null;
@@ -549,9 +525,7 @@ function buildFeatures() {
     }
 }
 
-// Styles persist and are mutated in place: rebuilding fleet-sized OL objects at
-// animation rate is pure allocation churn, and a frame that changes nothing for
-// a ship touches nothing.
+// Styles are mutated in place: rebuilding a fleet's OL objects on every frame is pure allocation churn.
 function place(f, s, fix) {
     const sp = spriteFor(s.cls, fix.knots, fix.cog);
     const scale = (settings.icon_scale ?? 1) * iconScale(s.len, s.cls);
@@ -704,9 +678,7 @@ function draw() {
     viewer.applyFixedCenter();
 }
 
-// Hulls are drawn by apparent size, not zoom: the fleet runs from 4 m tenders to
-// 365 m tankers, so one zoom threshold would be wrong for most of it. Mercator
-// inflates ground metres by 1/cos(lat), which is why latitude is in the test.
+// By apparent size, not zoom: vessels are 4 m to 365 m long. Mercator inflates ground metres by 1/cos(lat).
 function hull(mmsi, s, fix, res) {
     if (!res || !s.dim || fix.hdg == null) return releaseHull(mmsi);
 

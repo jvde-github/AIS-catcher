@@ -306,9 +306,7 @@ namespace AIS
 
 		int numBytes = (length + 7) / 8;
 
-		// Reserve worst case directly in `out`: header (≤23) + payload (numBytes)
-		// + optional CRC (2), each byte possibly doubled by escaping, plus the
-		// literal trailing '\n' framing terminator.
+		// Worst case: header (≤23), payload and CRC (2), each byte possibly doubled by escaping, and the final '\n'.
 		size_t base = out.size();
 		size_t worst = (23 + (size_t)numBytes + 2) * 2 + 1;
 		out.resize(base + worst);
@@ -324,10 +322,7 @@ namespace AIS
 			else                { *p++ = (char)b; }
 		};
 
-		// Scan-and-copy in 8-byte chunks. Clean chunk: store all 8 bytes,
-		// advance. Trigger hit: store the bytes before it, emit the 2-byte
-		// escape, advance past the triggering byte. The <8-byte tail goes
-		// through `put` byte-by-byte (which handles its own escape).
+		// 8 bytes at a time: a clean chunk whole, else up to the byte that needs escaping. `put` does the tail.
 		auto put_seq = [&](const unsigned char *src, size_t len)
 		{
 			const unsigned char *s = src;
@@ -375,9 +370,8 @@ namespace AIS
 			flags |= 0x10;
 		*p++ = (char)flags;
 
-		// 8-byte timestamp (big-endian) as one bulk-escaped sequence, in microseconds:
-		// readers reject frames with flag bits they do not know, so nanoseconds (flag
-		// 0x20, which NMEA.cpp reads) wait until the hub ingress takes them
+		// 8-byte big-endian timestamp in microseconds: readers reject frames with flag bits they do not know,
+		// so nanoseconds (flag 0x20, which NMEA.cpp reads) wait until the hub ingress takes them
 		unsigned char ts_buf[8];
 		{
 			long long ts = (long long)(rxtime / 1000);

@@ -11,9 +11,7 @@ endif()
 
 find_package(Python REQUIRED COMPONENTS Interpreter Development.Module)
 
-# Locate upstream Source/. Two valid layouts:
-#   - git checkout: python/ is a sibling of Source/  -> use ../Source
-#   - sdist:        Source/ has been vendored inside python/ by scripts/prepare_sdist.py
+# ../Source in a git checkout, ./Source in an sdist (vendored by scripts/prepare_sdist.py)
 if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/Source/Marine/NMEA.cpp)
     set(SRC ${CMAKE_CURRENT_SOURCE_DIR}/Source)
 elseif(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/../Source/Marine/NMEA.cpp)
@@ -60,9 +58,7 @@ endif()
 
 install(TARGETS _core DESTINATION aiscat)
 
-# Maintainer target: regenerate src/aiscat/types.py from msgs.json corpus.
-# Requires the package to already be installed (e.g. `pip install -e .`).
-# Not part of `all` — invoke explicitly: `cmake --build . --target regen-types`.
+# Maintainer target, not in `all`: cmake --build . --target regen-types. Needs the package installed.
 add_custom_target(regen-types
     COMMAND ${Python_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/scripts/gen_types.py
     WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}

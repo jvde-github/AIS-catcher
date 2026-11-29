@@ -184,8 +184,7 @@ static std::string configFolder(const std::string &config_file)
 	return slash == std::string::npos ? "." : config_file.substr(0, slash);
 }
 
-// Whether a path, as its reader would open it, is the folder or in it: links
-// and ".." resolved, and for one not there yet, by the nearest folder above it that is.
+// in the folder, or the folder itself, with links and ".." resolved; a new path by its nearest existing folder
 static bool inFolder(const std::string &path, const std::string &folder)
 {
 #ifdef _WIN32
@@ -262,8 +261,8 @@ static void pathValues(const JSON::Value &v, PathValues &out)
 	}
 }
 
-// what a receiver writes: a serial port's dump_file and a decoding model's dump,
-// a path before "_A.wav" and "_B.wav"; a serial port's own "dump" is a switch
+// what a receiver writes: a serial port's dump_file (its "dump" is a switch) and a decoding model's dump,
+// a path before "_A.wav" and "_B.wav"
 static void dumpValues(const JSON::JSON &section, bool serial, PathValues &out, bool engine = false)
 {
 	for (const auto &m : section.getMembers())
@@ -355,10 +354,8 @@ static std::string legacyConfigOf(const JSON::JSON &root)
 	return path;
 }
 
-// What a save from the panel may name: what the file has now, or a file of the
-// configuration's folder of the kind the key reads. The panel's session should
-// not reach every file this program can. The command line and a file edited by
-// hand are not asked.
+// A save from the panel may name only what the file has now, or a file in the configuration's folder of the
+// kind the key reads, so its session cannot reach every file. The command line and hand edits are not asked.
 bool ControlCore::allowedPaths(const JSON::JSON &saved, std::string &error)
 {
 	std::set<std::pair<int, std::string>> known;
@@ -491,9 +488,7 @@ bool ControlCore::setConfig(const std::string &json, std::string &error)
 	return true;
 }
 
-// Reads the pre-managed-mode config file recorded by the installer in
-// control.legacy_config; only that one path is ever served, never the
-// active config itself.
+// the old config file the installer recorded in control.legacy_config: only that, never the active config
 bool ControlCore::readLegacyConfig(std::string &content)
 {
 	std::string path;
@@ -638,10 +633,9 @@ bool ControlCore::verifyPassword(const std::string &password)
 	return true;
 }
 
-// A panel others can reach and no password yet: the first visitor has to show
-// this code, which only who reads the machine's log has. Straight to the
-// console, the journal: the log's buffer can be read from a viewer, and a log
-// level can hide it.
+// Until a panel others can reach has a password, the first visitor must show this code, which only who reads
+// the machine's log has. Straight to the console, the journal: the log's buffer can be read from a viewer,
+// and a log level can hide it.
 void ControlCore::announceSetupCode()
 {
 	if (!authRequired() || !password_hash.empty())
@@ -864,10 +858,8 @@ bool ControlCore::setPanelTLS(const std::string &cert, const std::string &key, s
 
 std::string ControlCore::getDeviceListJSON()
 {
-	// hardware comes and goes between engine runs, so the list the UI shows must
-	// be rescanned; enumerating can disturb a device being opened or streaming
-	// (the SDRplay API in particular) and clears the claimed flags, so leave the
-	// list alone for the whole engine session, device open through close
+	// Hardware comes and goes, so rescan, but not during an engine session, device open through close: enumerating
+	// can disturb a device opening or streaming (the SDRplay API above all) and clears the claimed flags.
 	std::lock_guard<std::mutex> lock(scan_mtx);
 
 	if (!engine_busy)
@@ -933,10 +925,7 @@ bool ControlCore::writeFileAtomic(const std::string &path,
 	return Util::Helper::writeFileAtomic(path, content, error, true);
 }
 
-// A configuration with neither a main server under "services" nor a viewer section
-// gets the main server with the map's defaults, the tracking backup beside the
-// configuration, and the default station named after the machine. A legacy viewer
-// section stays for the panel to move.
+// only without a main server under "services" or a legacy viewer section, which stays for the panel to move
 void ControlCore::addMainDefaults()
 {
 	mutateConfig("add main defaults", [&](JSON::Document &doc) {

@@ -31,9 +31,7 @@
 
 namespace Services
 {
-	// /api/v1: the tracker as data. Every list comes in the same envelope,
-	// every time is UTC, every error is problem details. `view` is the
-	// server's: what lies outside it this API does not know of.
+	// /api/v1: lists in one envelope, times in UTC, errors as problem details. It knows nothing outside `view`.
 	class ApiV1 : public Service
 	{
 	public:

@@ -404,9 +404,8 @@ namespace DSP
 		void Receive(const CU8 *data, int len, TAG &tag);
 	};
 
-	// Decimation by 2 with the taps 1 5 10 10 5 1 over I, Q, I, Q. An output needs six inputs and
-	// nothing of the output before it, so the compiler takes many at a time. Each stage is 5 bits
-	// wider than its input.
+	// Decimation by 2 with the taps 1 5 10 10 5 1 over I, Q, I, Q; each stage is 5 bits wider than its input.
+	// No output needs the one before it, so the compiler takes many at a time.
 	template <typename TI, typename TO>
 	class SixTap
 	{

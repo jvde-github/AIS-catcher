@@ -29,13 +29,8 @@ class DeviceManager
 	Type type = Type::NONE;
 	std::string serial_;
 
-	// One row per device type: its "-g<flag>" command line switch (0 when it has
-	// none), its config file key, its Type, whether refreshDevices() asks it to
-	// enumerate hardware, whether it is a radio, its name on the status pages
-	// and how its device object is made. Network/file devices must not
-	// enumerate: they push an unconditional pseudo-entry that would pollute the
-	// device list. Rows are ordered enumerating-first; that order fixes the
-	// "-d:x" indices.
+	// One row per device type; flag is its -g letter (0: none). Network and file devices must not enumerate:
+	// they push an unconditional pseudo-entry. Enumerating rows come first; the order fixes the "-d:x" indices.
 	struct DeviceEntry
 	{
 		char flag;
@@ -84,9 +79,8 @@ public:
 	static AIS::Keys keyForFlag(char flag);
 	static AIS::Keys keyForType(Type type);
 	static bool isDeviceKey(AIS::Keys key);
-	// An SDR radio: the kind selected when nothing is, and the kind whose
-	// messages the community feed takes. Serial/N2K ports (e.g.
-	// /dev/cu.debug-console) still enumerate but must be selected explicitly.
+	// An SDR radio: selected when nothing is, and the kind whose messages the community feed takes.
+	// Serial/N2K ports (e.g. /dev/cu.debug-console) enumerate too but must be selected explicitly.
 	static bool isRadio(Type type);
 	// the kind of device as the control panel writes it; "Input" for a kind without a row
 	static const char *label(Type type);

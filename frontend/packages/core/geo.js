@@ -50,13 +50,10 @@ export function calcMove(coordinate, delta, distance) {
     return [coordinate[0] + delta[1] * distance, coordinate[1] + delta[0] * distance];
 }
 
-// The hull as five points in ship coordinates: metres forward of the reported
-// position (the antenna) and metres to starboard of it. Fixed for the life of
-// the vessel, so the animation can precompute it once and only rotate.
+// The hull as [forward, starboard] points, in metres from the reported position (the antenna).
 export function shipOutlineLocal(to_bow, to_stern, to_port, to_starboard) {
-    // [forward, starboard] in metres from the reported position: a square stern, straight sides
-    // for two thirds of the length, then each side sweeps in a smooth curve to a pointed stem on
-    // the centreline (a quadratic whose control point lies on that side, 60% of the way to the bow)
+    // Straight sides for two thirds of the length, then each side curves to a pointed stem on the centreline:
+    // a quadratic whose control point lies on that side, 60% of the way from the shoulder to the bow.
     const L = to_bow + to_stern, mid = 0.5 * (to_starboard - to_port);
     const shoulder = to_bow - 0.33 * L, ctrl = shoulder + 0.6 * (to_bow - shoulder);
     const bow = (side) => {

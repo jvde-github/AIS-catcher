@@ -1,25 +1,10 @@
-/* ============================================================================
-   markers.js — how vessels and aircraft are drawn on an OpenLayers map
-
-   The sprite sheet (icons-tint.png) and its registry, the hull outline and range
-   geometries, and the style functions for markers, hulls, tracks, labels and
-   the hover/selection rings. Needs `ol` in the host's dependencies.
-
-   The registry is pure: spriteFor() says which cell of the sheet a class
-   uses and how it turns. The style functions come from create(), which is
-   handed what they read: a settings getter, what is hovered and selected,
-   and how faded a vessel is. A feature carries its vessel as `feature.ship`
-   (or `feature.plane`) with the sprite fields applySprite() puts on it.
-
-       const m = markers.create({
-           sheet: "icons-tint.png",        // the default; icons-tint-2x.png serves dense screens
-           settings: () => settings,
-           hover: () => ({ type: hoverType, id: hoverMMSI }),
-           selected: () => ({ type: card_type, id: card_mmsi }),
-           opacity: (ship) => fadeOpacity(clock - ship.last_signal),
-       });
-       new VectorLayer({ source, style: m.marker });
-   ========================================================================= */
+/* How vessels and aircraft are drawn on an OpenLayers map: hull and range geometry, and the style functions
+   for markers, hulls, tracks, labels and the hover and selection rings. The host's dependencies need `ol`.
+   create({ settings, hover, selected, opacity, lookup, sheet, sheet2x }): settings() returns the settings;
+   hover() and selected() return { type, id }; opacity(ship) is how faded it is; lookup(type, id) returns the
+   vessel that the selection ring draws. The sheet defaults to icons-tint.png, and icons-tint-2x.png on dense
+   screens. A feature carries its vessel as `feature.ship` (or `feature.plane`) with the sprite fields that
+   applySprite() (or applyPlaneSprite()) puts on it. A layer takes a style as is: style: m.marker. */
 
 import Style from "ol/style/Style.js";
 import Stroke from "ol/style/Stroke.js";
@@ -68,7 +53,6 @@ export function applyPlaneSprite(plane, palette) {
     return cell;
 }
 
-/* icon scale bucket by vessel length */
 /* radius of a hover/selection ring drawn with base `radiusBase`, in pixels */
 function ringRadius(radiusBase, s) {
     const iconS = s.icon_scale || 1.0;
@@ -87,7 +71,7 @@ export function iconScale(length, shipClass) {
     return length >= 100 && length <= 200 ? 0.9 : length > 200 ? 1.1 : 0.75;
 }
 
-/* age-based fade: full for half an hour, floor at a fifth */
+/* age-based fade: from full to a fifth over half an hour */
 export function fadeCurve(age) {
     return Math.max(0.2, Math.min(1, 1 - (age / 1800) * 0.8));
 }
@@ -160,7 +144,7 @@ const SETTING_DEFAULTS = {
 
 export function create(opts) {
     opts = opts || {};
-    /* the sheet, and its 2x copy for dense screens: a host that brings its own sheet names the copy too, or draws from the one */
+    /* a host with its own sheet names the 2x copy for dense screens too, or draws from the one */
     const sheet1x = opts.sheet || "icons-tint.png";
     const sheet2x = opts.sheet2x || (opts.sheet ? null : "icons-tint-2x.png");
     const px = sheet2x && typeof window !== "undefined" && window.devicePixelRatio > 1 ? 2 : 1;
@@ -176,10 +160,8 @@ export function create(opts) {
     const isHovered = (ship) => { const h = hover(); return h.type === "ship" && ship.mmsi == h.id; };
     const isSelected = (ship) => { const s = selected(); return s.type === "ship" && ship.mmsi == s.id; };
 
-    /* Style parts are shared between features: a Style per sprite whose Icon
-       is set to the feature's rotation, scale and opacity, a Stroke per
-       colour/width/dash. The keys carry every setting they depend on, so a
-       changed setting simply lands on a new entry. */
+    /* Styles are shared between features: the Icon's rotation, scale and opacity are set for each feature.
+       The keys hold every setting a part depends on, so a changed setting gets a new entry. */
     const CACHE_MAX = 512;
     function memo(map, key, make) {
         let v = map.get(key);
@@ -197,9 +179,8 @@ export function create(opts) {
         () => new Stroke(join ? { color, width, lineDash: dash, lineJoin: join, lineCap: join === "round" ? "round" : undefined } : { color, width, lineDash: dash }));
     const fill = (color) => memo(fills, color, () => new Fill({ color }));
 
-    /* a cell of the sheet in a colour: `color` multiplies, so the white body
-       takes it and the grey outline becomes a darker shade of it. Scales are
-       in 1x pixels; sheetScale() turns one into the scale the Icon needs. */
+    /* `color` multiplies: the white body takes it and the grey outline becomes a darker shade of it.
+       Scales are in 1x pixels; sheetScale() turns one into the scale the Icon needs. */
     const sheetScale = (scale) => scale / px;
     function spriteIcon(sprite, more) {
         return new Icon({ src: sheet, offset: [sprite.cx * px, sprite.cy * px], size: [sprite.imgSize * px, sprite.imgSize * px],
@@ -301,8 +282,7 @@ export function create(opts) {
         }
         const line = new Style({ stroke: stroke(c, w, feature.isDashed ? [6, 6] : undefined) });
         if (feature.isDashed) return line;
-        // a dark line under the track, a little wider than it: a thin coloured line alone is lost
-        // on water of a like tone, and a dark edge reads on a light map and a dimmed one alike
+        // a dark edge, as a thin coloured line alone is lost on water of a like tone
         const edge = (0.45 * (highlighted || !(o < 1) ? 1 : o)).toFixed(2);
         return [new Style({ stroke: stroke(`rgba(0, 0, 0, ${edge})`, w + 2, undefined, "round"), zIndex: -1 }), line];
     }

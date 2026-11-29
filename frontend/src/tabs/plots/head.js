@@ -1,7 +1,4 @@
-// The health card of the AIS and GPS views, drawn the same for both: the verdict with its dot, four
-// figures, a bar under them (the channels, the constellations), and what is checked: a grid of
-// checks, beside the figures when the card is wide, and a foot that opens on the details. The card
-// is filled in place at every poll: only what changed is written.
+// The health card of the AIS, GPS and Outputs views, filled in place at every poll.
 
 // a state is the server's word: ok, degraded, down, learning (no baseline yet) or unknown (not measured)
 const COLOR = { ok: "--hc-ok", degraded: "--color-warning-ink", down: "--color-danger" };

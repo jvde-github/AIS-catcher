@@ -1,8 +1,3 @@
-// The pointer on the map: what it is over (a vessel, an aircraft, a map
-// object, a place's border), the tooltip and the ring that follow it, the
-// hovered vessel's track, and what a click opens. The entry attaches
-// handlePointerMove and handleClick to the map.
-
 import { settings } from '../../core/state.js';
 import {
     ships as shipsDB, planes as planesDB, clock, planesSince, hoverMmsi as hoverMMSI, hoverType, setHover,

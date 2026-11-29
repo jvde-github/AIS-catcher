@@ -1,7 +1,4 @@
-// The Outputs view: what leaves the installation and whether it gets out, as the server judges it
-// every half minute (api/health). Two kinds: the feeds it sends on to other programs, and the
-// services it answers from, as this viewer and the API. They are the installation's, not a
-// station's. The verdicts are the server's: nothing is judged here.
+// The installation's outputs, not a station's: its feeds and services. The server judges them (api/health).
 
 import { head, figure, tone, cell, wrong } from './head.js';
 import { WORDS, outputsTitle } from '../../features/status/health-data.js';

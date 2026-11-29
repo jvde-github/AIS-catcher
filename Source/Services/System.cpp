@@ -248,9 +248,8 @@ namespace Services
 		}
 		if (!ask.brief)
 			w.endObject();
-		// The outputs are the installation's, not a station's: what each is called, never where it sends.
-		// Its servers follow them; a server tells of the others, and of their trouble, only where it offers
-		// the system service.
+		// What each output is called, never where it sends. A server tells of the other servers, and of their
+		// trouble, only where it offers the system service.
 		const auto told = [&](const Health::Output &o) { return o.kind != Health::Output::SERVICE || o.port == spec.port || spec.system; };
 		bool servers = false, shut = false;
 		for (const auto &o : h.outputs)
@@ -320,9 +319,8 @@ namespace Services
 		return Response::json(out, nothing || (ask.strict && station_down) ? 503 : 200);
 	}
 
-	// The log as the logger keeps it, oldest first; without a cursor the newest
-	// page. A line's number holds as long as the process: the cursor carries
-	// when the process began.
+	// Oldest first; without a cursor the newest page. A line's number holds only as long as the process,
+	// so the cursor carries when that began.
 	Response System::log(const Request &request)
 	{
 		long long limit = 0;

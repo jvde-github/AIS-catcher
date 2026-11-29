@@ -1,11 +1,6 @@
-/* ============================================================================
-   events-history.js — the receiver's past events, in the side table
-   The ticker shows what is current; the rings hold a great deal more than its
-   horizon reaches. This reads them a page at a time, keyed on the sequence
-   number so events arriving mid-read never shift a page. None of the strip's
-   filters apply here: an event out of view, or from a vessel just opened, is
-   exactly what a reader came looking for.
-   ========================================================================= */
+/* The receiver's past events, in the side table. Pages are keyed on the sequence number, so events arriving
+   mid-read never shift one. The ticker's filters do not apply: an event out of view, or from a vessel just
+   opened, is what a reader came for. */
 import { createSideTable } from './side-table.js';
 import { renderEventText } from '@aiscatcher/core/event-text.js';
 import { pageSize, rowsFitting, renderPager } from './table.js';
@@ -78,11 +73,8 @@ export function createEventHistory(host) {
             catch { return false; }
         };
 
-        /* One movement at a time: the rows already there slide down to where
-           the new ones have put them; once settled, the new rows fade in above
-           and anything pushed past the bottom edge fades out. No height is
-           animated: a row measured at one height and settling at another reads
-           as expanding and then collapsing. */
+        /* Rows slide down first; then new ones fade in and those pushed out fade out. No height is animated:
+           a row measured at one height and settling at another reads as expanding and then collapsing. */
         function slideIn(previous, arrived, leaving) {
             const drop = () => leaving.forEach((node) => node.remove());
             if (reduced() || !listEl.animate) { drop(); return; }
@@ -132,9 +124,7 @@ export function createEventHistory(host) {
         const capacity = () =>
             Math.max(MIN_PAGE, pageSize(scrollEl, null, listEl.firstElementChild) || 12);
 
-        // the rows past the bottom edge are the next page, and the cursor
-        // follows the last one kept; with `keep` they stay in the DOM for the
-        // caller to fade out and remove
+        // rows past the bottom edge go to the next page; with `keep` the caller fades them out and removes them
         function trimToFit(keep) {
             const fitted = Math.max(1, rowsFitting(scrollEl, listEl.children));
             const rows = Array.prototype.slice.call(listEl.children);

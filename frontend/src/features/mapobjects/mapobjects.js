@@ -1,6 +1,4 @@
-// Map objects on the viewer: the shared module keeps, draws, hovers and opens
-// them; this host owns the settings, the since-feed transport and the badges
-// that ride the viewer's own vessels.
+// The viewer's host of the shared map objects module: settings, transport and the badges on its vessels.
 
 import { settings } from '../../core/state.js';
 import { hasValidCoords } from '@aiscatcher/core/geo.js';
@@ -148,8 +146,7 @@ export function resetSince() { objectsSince = 0; objects.resetEvents(); }
 
 // ─── transport ───────────────────────────────────────────────────────────────
 
-// the objects that changed since the last poll; the client keeps the rest and ages them.
-// They ride in the ships poll: what it asks for, and what it hands back
+// only the objects changed since the last poll, in the ships poll; the client keeps the rest and ages them
 export const objectsAsk = () => (objectLayer.isVisible() && objectsAnyShown() ? `objects=${objectsSince}` : '');
 
 export function applyObjects(data) {

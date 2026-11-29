@@ -1,7 +1,3 @@
-// What the viewer fetches from the server, and when: the vessels, the ships
-// table's extra columns, the aircraft and the tracks, merged into core/store.js
-// with their cursors and the server clock; the receiver they are asked for.
-
 import { settings } from './core/state.js';
 import * as filter from './core/filter.js';
 import {
@@ -64,8 +60,7 @@ let shipsPending = null, shipsPendingFocus = -1;
 let shipsTimeout = 1800;
 let shipsLastCleanup = 0;
 
-// one request at a time for the station on view: a caller that needs the ships waits for the
-// one under way; a reply for a station no longer on view is dropped by fetchShipsBody
+// one request at a time, shared; fetchShipsBody drops a reply for a station no longer on view
 export function fetchShips() {
     if (!shipsPending || shipsPendingFocus !== focus) {
         const pending = fetchShipsBody().finally(() => {

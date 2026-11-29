@@ -191,9 +191,6 @@ namespace IO
 		Response(c, "text/html", std::string("Page not found."), Reply(404));
 	}
 
-	// Send an error response and drop the connection once it is flushed;
-	// whatever is left in the input buffer cannot be trusted after a
-	// malformed request.
 	bool HTTPServer::localOnly() const
 	{
 		return IP_BIND == "localhost" || IP_BIND == "::1" || IP_BIND.compare(0, 4, "127.") == 0;
@@ -217,9 +214,8 @@ namespace IO
 		return dots == 3;
 	}
 
-	// Someone on this machine itself: its own address, no proxy passing someone else on,
-	// a name no one else can point here (DNS rebinding), and not a page of another origin
-	// reaching in, which the viewer's open CORS would let read the answer.
+	// Someone on this machine itself: not through a proxy, not by a name others can point here (DNS rebinding),
+	// and not a page of another origin, which the viewer's open CORS would let read the answer.
 	bool HTTPServer::isOwner(const HTTPRequest &r)
 	{
 		if (!r.local || r.forwarded || r.host.empty() || !addressedHere(r.host))
@@ -230,6 +226,7 @@ namespace IO
 		return scheme != std::string::npos && Util::Convert::toLowerCopy(r.origin.substr(scheme + 3)) == Util::Convert::toLowerCopy(r.host);
 	}
 
+	// closes once the answer is sent: after a malformed request the rest of the input cannot be trusted
 	void HTTPServer::reject(IO::TCPServerConnection &c, int status, const std::string &reason)
 	{
 		// the reason may quote the request: short, and no control characters for the log or a terminal

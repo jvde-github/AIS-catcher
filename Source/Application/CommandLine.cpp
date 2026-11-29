@@ -45,9 +45,7 @@
 namespace CommandLine
 {
 
-// -------------------------------
-// every option writes into a document in the configuration file's format, which the
-// configuration reader applies as it applies a file; an option's settings are tried first on
+// every option writes into a document in the configuration file's format; its settings are tried first on
 // an object of the kind that takes them, so a mistake is reported at the option that made it
 
 namespace

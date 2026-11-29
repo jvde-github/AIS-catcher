@@ -82,9 +82,8 @@ namespace Services
 			"ships report and are not for navigation. Lists come in pages; pass meta.next as cursor for the next page, and "
 			"meta.poll later for what came since. Vessel lists and figures are short; view=full gives every field where the server allows it.";
 
-		// the parameters as the tools describe them: a model reads every word of every tool on every
-		// turn, and a small local model has a few thousand tokens for all of it. A name or a list of
-		// values that says enough goes without a description; the API's own documents keep the full one.
+		// The parameters for the tools: a model reads every word on every turn, and a small local one has a few thousand
+		// tokens for all of it. One that speaks for itself has no text; the API's own documents keep the full one.
 		const std::map<std::string, std::string> BRIEF = {
 			{"limit", ""}, {"cursor", "meta.next of the last page"}, {"q", "Name, call sign, MMSI or IMO"}, {"view", "Leave out; full only if the short answer lacks a field"}, {"destination", ""}, {"sort", "With near: nearest first"},
 			{"bbox", "west,south,east,north"}, {"near", "lat,lon"}, {"radius_nm", "Around near; 10 unless set"},

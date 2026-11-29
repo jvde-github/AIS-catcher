@@ -155,9 +155,7 @@ namespace Protocol
 		return connectFailed(last_error);
 	}
 
-	// One connect attempt against a single addrinfo entry. Returns true if this attempt
-	// owns a live socket (READY, or CONNECTING with the connect in progress). Returns false
-	// if this address failed: sock is closed and reset to -1 so the caller can try the next.
+	// One connect attempt: false when this address failed, with sock closed and -1 so the caller can try the next.
 	bool TCP::connectAddress(struct addrinfo *p)
 	{
 		auto fail = [this, p](const char *op) -> bool
@@ -208,8 +206,8 @@ namespace Protocol
 		if (!Net::connectInProgress(Net::lastError()))
 			return fail("connect");
 
-		// one look now catches a refusal already in, as on localhost, so the next address
-		// is tried without a wait; a layer that gave up in onConnect() is not a refusal
+		// a look now catches a refusal already in (localhost), so the next address is tried without a wait;
+		// a layer that gave up in onConnect() is not a refusal
 		state = CONNECTING;
 		checkConnecting();
 		return !(state == CONNECTING && sock == -1);
@@ -489,9 +487,8 @@ namespace Protocol
 	const int TLS::HANDSHAKE_TIME;
 
 #ifdef __ANDROID__
-	// Android ships no OpenSSL trust store, and names its CA files with the pre-1.0.0
-	// subject hash, so a CApath lookup by the modern hash finds nothing. Read them once
-	// and hand the certificates to every context we build.
+	// Android has no OpenSSL trust store and names its CA files by the pre-1.0.0 subject hash, so a CApath
+	// lookup finds nothing: read them once, for every context.
 	static const std::vector<X509 *> &androidCACertificates()
 	{
 		static std::vector<X509 *> certs;
@@ -532,10 +529,8 @@ namespace Protocol
 #endif
 
 #ifdef _WIN32
-	// The Windows build ships OpenSSL from vcpkg, whose compiled-in certificate directory
-	// is not on a user's machine, so the default verify paths find nothing. Read the
-	// system ROOT store once instead; it follows Windows Update. SSL_CERT_FILE and
-	// SSL_CERT_DIR stay honoured through the default paths added after these.
+	// vcpkg's OpenSSL has a compiled-in certificate directory that no user has: read the system ROOT store once
+	// instead; it follows Windows Update. The default paths added after keep SSL_CERT_FILE and SSL_CERT_DIR working.
 	static const std::vector<X509 *> &windowsCACertificates()
 	{
 		static std::vector<X509 *> certs;
@@ -1416,8 +1411,7 @@ namespace Protocol
 		if (buffer.empty())
 			buffer.resize(16384);
 
-		// 1 when the buffer starts with a whole packet, with its remaining length and where that
-		// begins; 0 when it needs more bytes; -1 for a packet that cannot be
+		// 1: a whole packet, with its remaining length and where that begins; 0: needs more bytes; -1: cannot be one
 		const auto whole = [&](int &length, int &i) -> int
 		{
 			if (buffer_ptr < 2)
@@ -1753,8 +1747,7 @@ namespace Protocol
 		return true;
 	}
 
-	// 1 once the reply is in and accepted, 0 while more is to come, -1 on failure; a read
-	// that waits would hold out for a full chunk, which a short reply never fills
+	// 1: accepted, 0: more to come, -1: failed. No read that waits: a short reply never fills the chunk.
 	int WebSocket::readUpgrade(int t)
 	{
 		const size_t MAX_HEADER_SIZE = 16384;

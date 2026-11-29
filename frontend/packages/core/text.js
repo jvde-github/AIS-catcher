@@ -40,8 +40,7 @@ export const formatDateTime = (timestamp) =>
     new Date(timestamp * 1000).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 export const getDeltaTimeVal = (s) => {
-    // Two units, the largest first: 2d 3h, 10h 26m, 1m 10s; under a minute the seconds
-    // alone. A zero second unit still shows (1d 0h), so a span always reads the same way.
+    // two units (2d 3h, 1m 10s), only seconds under a minute; a second unit of zero still shows (1d 0h)
     s = s > 0 ? Math.floor(s) : 0;
     const days = Math.floor(s / 86400);
     const hours = Math.floor((s % 86400) / 3600);

@@ -29,11 +29,8 @@
 namespace Tracking
 {
 
-	// What a vessel did while it lay still, gathered from its reports: the mean
-	// position and the spread around it, how steady the heading held, the draught
-	// and the destination on arrival. The record itself carries only when the rest
-	// began and whether it was told, and is saved with it; this is kept for the
-	// ships at rest and lost on a restart, which the move then says.
+	// What a vessel did while it lay still. Only idle_since and rest_told are saved, with the ship's record;
+	// this is lost on a restart, which the move then says.
 	class RestStore
 	{
 	public:

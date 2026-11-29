@@ -1,5 +1,4 @@
-// The GPS history from api/gnss.json, decoded for drawing. What it means (jams, gaps, jumps, the verdict)
-// is worked out by the server once a minute: the events come with the history, the verdict from api/health.
+// Decodes api/gnss.json for drawing. The server works out its events, and the verdict in api/health.
 
 export function decode(d) {
     if (!d || !d.reports) return null;
@@ -13,9 +12,7 @@ export function decode(d) {
     return d;
 }
 
-// A tail, the newest slots as api/gnss.json?last= tells them, laid over the history it continues: the
-// whole moves up by the slots that have passed and the tail takes its end. null when the tail does not
-// reach back to what the history holds: then the whole is asked for again.
+// Lays a tail (api/gnss.json?last=) over the history; null when the two do not meet: then ask for the whole.
 export function merge(d, tail) {
     if (!d || !tail || tail.interval !== d.interval) return null;
     const n = d.n, m = tail.n, k = Math.round((tail.end - d.end) / d.interval);

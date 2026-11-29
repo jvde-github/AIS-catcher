@@ -1,6 +1,4 @@
-/* ============================================================================
-   color.js — colour arithmetic that needs a canvas to normalise names
-   ========================================================================= */
+/* Colour arithmetic; a canvas normalises the colour names. */
 
 let ctx = typeof document !== "undefined" ? document.createElement("canvas").getContext("2d") : null;
 

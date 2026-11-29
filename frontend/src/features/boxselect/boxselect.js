@@ -1,6 +1,4 @@
-// Box select: drag a rectangle on the map to enable tracks for all vessels
-// inside it (issue #253). One-shot: activates from the context menu, restores
-// normal map panning after the drag or on Escape.
+// Box select (issue #253): drag a rectangle to show the tracks of all vessels inside. One-shot.
 
 import DragBox from 'ol/interaction/DragBox';
 import DragPan from 'ol/interaction/DragPan';

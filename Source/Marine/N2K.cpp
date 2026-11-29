@@ -91,8 +91,7 @@ namespace AIS
 		return radio;
 	}
 
-	// Text of a length of its own: the length, with its two leading bytes, and a type come
-	// first. A sender that leaves them out is read to the end of the message.
+	// Length (counting itself and the type), type, text; a sender that leaves the first two out is read to the end.
 	static std::string readVarStr(const N2KMsg &m, int &idx)
 	{
 		std::string s;
@@ -378,9 +377,7 @@ namespace AIS
 		finalize('A' + channel % 2, tag);
 	}
 
-	//----------------------------------------------------------------------
 	// PGN 129040: AIS Type 19 (Class B Extended Position Report)
-	//----------------------------------------------------------------------
 	void N2KtoMessage::onMsg129040(const N2KMsg &N2kMsg, TAG &tag)
 	{
 		char shipname[21] = {0};
@@ -441,9 +438,7 @@ namespace AIS
 		finalize('A' + channel, tag);
 	}
 
-	//----------------------------------------------------------------------
 	// PGN 129041: AIS Type 21 (Aid-to-Navigation Report)
-	//----------------------------------------------------------------------
 	void N2KtoMessage::onMsg129041(const N2KMsg &N2kMsg, TAG &tag)
 	{
 		char name_buffer[21] = {0};
@@ -518,9 +513,7 @@ namespace AIS
 		finalize('A' + (transceiver & 0x01), tag);
 	}
 
-	//----------------------------------------------------------------------
 	// PGN 129809: AIS Type 24, Part A (Static Data Report - Part A)
-	//----------------------------------------------------------------------
 	void N2KtoMessage::onMsg129809(const N2KMsg &N2kMsg, TAG &tag)
 	{
 		char shipname[21] = {0};
@@ -536,9 +529,7 @@ namespace AIS
 		finalize('A' + channel, tag);
 	}
 
-	//----------------------------------------------------------------------
 	// PGN 129810: AIS Type 24, Part B (Static Data Report - Part B)
-	//----------------------------------------------------------------------
 	void N2KtoMessage::onMsg129810(const N2KMsg &N2kMsg, TAG &tag)
 	{
 		char vendorid[8] = {0}, callsign[8] = {0};
@@ -576,9 +567,8 @@ namespace AIS
 		finalize(channel ? 'B' : 'A', tag);
 	}
 
-	// A frame of a message these handlers take. Each of them spans several frames, a fast
-	// packet: every frame starts with the sequence of the message and its place in it, and
-	// the first holds the length of the whole.
+	// Each of these messages is a fast packet of several frames: every frame starts with the message's sequence
+	// and its place in it, and the first holds the length of the whole.
 	void N2KtoMessage::frame(uint32_t id, const unsigned char *data, int len, TAG &tag)
 	{
 		static const struct
@@ -648,9 +638,8 @@ namespace AIS
 		}
 	}
 
-	// "16:29:27.082 R 09F8017F 50 C3 B8 13 47 D8 2B C6". What precedes the frame may be left
-	// out: a time, with its colons, and R for a frame received; one the gateway sent itself,
-	// T, is not for us.
+	// "16:29:27.082 R 09F8017F 50 C3 B8 13 47 D8 2B C6": the time (with colons) and R, for a frame received,
+	// may be left out; T, a frame the gateway sent itself, is not for us.
 	bool parseFrameLine(const char *s, uint32_t &id, unsigned char *data, int &len)
 	{
 		char *e = nullptr;

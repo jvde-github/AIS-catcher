@@ -1,28 +1,11 @@
-/* ============================================================================
-   chrome.js — where a floating panel may sit (layer 2)
+/* Where a floating panel may sit. The host's stylesheet says on the body what occupies each edge, in the
+   registered <length> properties --map-inset-top, -right, -bottom and -left:
+       body.ticker-open { --map-inset-top: calc(var(--size-map-gap) + var(--size-ticker)); }
+   A side panel is not an inset: it takes its slice out of the map pane, whose size freeBox() measures.
+   Controls that float inside that box are passed as create({ obstacles: [{ selector, edge }] }); freeBox()
+   reports what is left. */
 
-   An ES module, like components.js.
-
-   The host declares what occupies each edge in CSS, as registered <length>
-   properties on the document body:
-
-   :root                { --map-inset-top: var(--size-map-gap); }
-   body.ticker-open     { --map-inset-top: calc(var(--size-map-gap) + var(--size-ticker)); }
-
-   so a frontend with a ticker, a nav bar or nothing at all says so in its own
-   stylesheet, and nothing here needs to know which furniture exists. (A side
-   panel is not an inset: it takes its slice out of the map pane itself, and
-   the pane's own size is what freeBox() measures.)
-
-   Controls that float inside that box rather than reserving an edge are named
-   through configure({ obstacles }), and freeBox() reports what is left. The
-   placers below work off that one box, so a tooltip and a panel can never
-   disagree about where the map ends.
-   ========================================================================= */
-
-/* --- placement: geometry only ----------------------------------------------
-   Which side is preferred, whether a panel is pinned and what a host does
-   when nothing fits are policy, and stay with the host. */
+/* --- placement: geometry only; the side, pinning and what to do when nothing fits are up to the host --- */
 
 export function clamp(box, w, h, left, top) {
     let maxLeft = Math.max(box.left, box.left + box.width - w);
@@ -55,9 +38,7 @@ function alongCourse(box, w, h, at, distance, angle) {
     return clamp(box, w, h, p.left, p.top);
 }
 
-/* Beside `at` on whichever side has room, centred on it vertically.
-   Returns null when neither side fits, which is the host's cue to fall
-   back to wherever it docks panels that cannot float. */
+/* Beside `at` on a side with room, centred on it vertically; null when neither side fits. */
 function beside(view, w, h, at, opts) {
     opts = opts || {};
     let margin = opts.margin || 0;
@@ -75,9 +56,7 @@ function beside(view, w, h, at, opts) {
     return { left: left, top: top };
 }
 
-/* --- one map, one chrome ----------------------------------------------------
-   Everything that depends on which furniture a page has lives on an instance,
-   so two maps on one page can each describe their own. */
+/* --- one chrome per map: two maps on one page can each describe their own --- */
 
 export function create(opts) {
     let fallback = (opts && opts.fallback) || null;   // host hook for browsers without @property support
@@ -136,9 +115,7 @@ export function create(opts) {
         };
     }
 
-    /* availableBox() less the controls floating inside it. Recomputed only when
-       the chrome moves: hover asks for this once per feature the pointer
-       crosses, and the answer changes on resize and panel toggles only. */
+    /* availableBox() less the floating controls; cached, as hover asks once per feature the pointer crosses */
     function freeBox(parent, el) {
         for (let i = 0; i < freeCache.length; i++) {
             if (freeCache[i].parent === parent && freeCache[i].el === el) return freeCache[i].box;
@@ -168,11 +145,6 @@ export function create(opts) {
         freeCache.push({ parent: parent, el: el, box: box });
         return box;
     }
-
-    /* --- placement ---------------------------------------------------------
-
-       Geometry only. Which side is preferred, whether a panel is pinned and
-       what a host does when nothing fits are policy, and stay with the host. */
 
     /* the chrome moved: free boxes and insets are re-measured; the size tokens are constants */
     function invalidate() { freeCache = []; insetCache = []; }

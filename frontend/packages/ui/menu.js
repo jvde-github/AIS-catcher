@@ -1,24 +1,8 @@
-/* ============================================================================
-   menu.js — a context menu (layer 2)
-
-   A list of actions that opens at a point, beside an anchor, or centred, and
-   closes on the next click outside. Items carry data-action (the host
-   dispatches on it), data-group (a hairline separates runs of different
-   groups), and any tags the host uses to decide which items a context shows.
-
-       const menu = AISMenu.create({
-           mount: document.getElementById("context-menu"),
-           checks: { toggleLabels: () => settings.show_labels },     // action -> checked?
-       });
-       menu.add([
-           { action: "copyMmsi", icon: "content_copy", label: "Copy MMSI", group: "text", tags: ["ship"] },
-       ]);
-       menu.open({ x: e.pageX, y: e.pageY, tags: ["ship", "ship-map"], onClose });
-
-   open({ tags }) shows an item when one of its tags is in the list; an item
-   with no tags is always shown. `show(li)` instead decides per item (true,
-   false, or undefined to leave the tag rule's answer).
-   ========================================================================= */
+/* A context menu: opens at a point, beside an anchor or centred, and closes on the next click outside.
+   create({ mount, checks: { action: () => checked }, groupLabels, before }).
+   add([{ action, icon, label, group, tags }]): the host dispatches on data-action; a line separates runs of
+   different groups. open({ x, y, anchor, center, tags, show, meta, onClose }) shows an item when it has no
+   tags or one of them is in `tags`; show(li, byTag) can decide instead (undefined leaves the tag rule). */
 
 import { placeMenu, dismissOnce } from "./components.js";
 

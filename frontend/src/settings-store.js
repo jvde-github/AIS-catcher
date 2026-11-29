@@ -243,10 +243,7 @@ export const saveMapView = debounce(write, 250);
 
 // ─── what a change means ─────────────────────────────────────────────────────
 
-/* What a changed setting means beyond its value; the panel also redraws the map
-   after every change. Each owner registers its own with effects(), beside its
-   actions. A control that needs more than this keeps its own data-on-change
-   action. */
+/* What a change means beyond its value and the panel's redraw; each owner registers its own with effects(). */
 const SETTING_EFFECTS = {};
 
 export function effects(table) {

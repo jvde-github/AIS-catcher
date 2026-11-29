@@ -24,11 +24,9 @@
 
 #include "JSON/Writer.h"
 
-// What changed about a vessel rather than where it went: one block per ship,
-// claimed on its first change and returned when the slot is recycled. A field
-// changing again inside its window is the same episode (new value, same onset);
-// a numeric pair back where it began is no change; a draught baseline is kept
-// once so the chart has a start.
+// A vessel's field changes, one block per ship from its first change until its slot is recycled. A field that
+// changes again inside its window is the same episode (new value, same onset); a number back where it began is
+// no change. A draught baseline is kept once, so the chart has a start.
 
 class StaticStore
 {

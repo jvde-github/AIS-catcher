@@ -37,9 +37,8 @@ class PrometheusCounter : public StreamIn<JSON::JSON> {
 	float _distance = 0;
 	unsigned int _dropped = 0;
 
-	// A vessel as heard from any receiver or station: per channel the latest ppm
-	// and level, each with the type of the message that carried it, and the
-	// station of the latest message for the station_id label
+	// A vessel as heard anywhere: per channel the latest ppm and level, each with its message's type, and the
+	// station of the latest message, for the station_id label
 	struct Sample {
 		char channel[4];
 		uint8_t ppm_type[4], level_type[4];

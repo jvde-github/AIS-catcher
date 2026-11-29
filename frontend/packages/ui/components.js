@@ -1,9 +1,4 @@
-/* ============================================================================
-   components.js — shared UI behaviour (layer 2)
-
-   Companion to components.css. An ES module: the viewer bundles it, the hub
-   loads it through a module shim that publishes it as window.AISComponents.
-   ========================================================================= */
+/* Shared UI behaviour; components.css has its styles. */
 
 // Decode one layer for textContent sinks; never insert the result as HTML.
 export function decodeHTMLEntities(text) {
@@ -30,12 +25,9 @@ let ARROW = {
     right: '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 -960 960 960" fill="currentColor"><path d="M504-480 320-664l56-56 240 240-240 240-56-56 184-184Z"/></svg>'
 };
 
-/* Wraps a horizontally scrolling strip (a tab bar) in a container with
-   fade-out arrow buttons at each end, shown only when there is more to
-   scroll to. Works whether `nav` is already in the DOM or still detached.
-
-   Returns { wrap, update, destroy } — call update() after changing the strip's
-   contents, since neither scroll nor resize fires for that. */
+/* Puts an arrow button at each end of a scrolling strip (in the DOM or still detached), shown when there is
+   more to scroll to. Returns { wrap, update, destroy }: call update() after changing the strip's contents,
+   since neither scroll nor resize fires for that. */
 export function tabScroller(nav, extraClass) {
     let wrap = document.createElement("div");
     wrap.className = "tab-scroll-wrap" + (extraClass ? " " + extraClass : "");
@@ -137,9 +129,7 @@ let TOAST_TIME = { info: 5000, success: 5000, warning: 7000, error: 9000 };
 let TOAST_ICON = { info: "i", success: "✓", warning: "!", error: "\u2715" };
 let TOAST_MAX = 4;   /* a burst must not become a wall */
 
-/* Shows a transient message. `container` is the stack to append to; if the
-   element is missing it is created, so callers need not own one.
-   Returns a dismiss() so a caller can retract a toast it no longer means. */
+/* opts.container is the id of the stack, created when missing. Returns a function that dismisses the toast. */
 export function toast(type, message, opts) {
     opts = opts || {};
     let duration = opts.duration;
@@ -232,11 +222,8 @@ export function toast(type, message, opts) {
 
 /* --- modal ------------------------------------------------------------ */
 
-/* Card-in-scrim dialog shared by viewer and hub; the same id returns the
-   same instance. opts: { id, title, cardClass (extra card classes, e.g.
-   "modal-sm"/"modal-fit"), bodyClass, footerLabel (falsy = no footer
-   bar), onClose }.
-   Returns { root, card, body, foot, setTitle, open, close, isOpen }. */
+/* The same id returns the same instance. opts: { id, title, cardClass (extra card classes, e.g. "modal-sm" or
+   "modal-fit"), bodyClass, footerLabel (falsy: no footer bar), onClose }. */
 export function modal(opts) {
     let existing = document.getElementById(opts.id);
     if (existing && existing._modal) return existing._modal;
@@ -299,8 +286,8 @@ export function modal(opts) {
     }
 
     closeBtn.addEventListener("click", close);
-    /* a click that began on the scrim dismisses: a text selection ending on it must
-       not, nor the tap that opened the dialog, whose mouse events land on the new scrim */
+    /* Only a press that began on the scrim closes: not a text selection that ends on it, nor the tap that
+       opened the dialog, whose mouse events land on the new scrim. */
     let pressed = false;
     root.addEventListener("pointerdown", function (e) {
         pressed = e.target === root;
@@ -319,11 +306,7 @@ export function modal(opts) {
     return api;
 }
 
-/* ---------------------------------------------------------------------
-   floatingMenu — place an already-populated menu and keep it on screen.
-   What the menu contains, and which entries a context shows, stays with
-   the host; only the geometry and the dismiss lifecycle are shared.
-   --------------------------------------------------------------------- */
+/* --- menu: the host fills it; this places it on screen and dismisses it --- */
 export function placeMenu(menu, opts) {
     opts = opts || {};
     menu.style.display = "block";
@@ -392,10 +375,8 @@ export function dismissOnce(menu, onClose, opts) {
 }
 
 /* --- flag ------------------------------------------------------------------
-   A country flag as a <span class="flag fi fi-xx">. Needs the flag-icons
-   stylesheet (npm: flag-icons) loaded by the host; without it the span is
-   empty and harmless. `variant` picks a size treatment from components.css
-   (flag-card, flag-tooltip, flag-table). */
+   The host loads the flag-icons stylesheet (npm: flag-icons); without it the span is empty and harmless.
+   `variant` is a size class in components.css: flag-card, flag-tooltip or flag-table. */
 
 export function flag(country, variant, title) {
     let span = document.createElement("span");
@@ -412,9 +393,7 @@ export function flagHTML(country, variant, title) {
     return '<span class="flag fi fi-' + c + (variant ? " " + variant : "") + '"' + t + "></span>";
 }
 
-/* --- bucket chip -----------------------------------------------------------
-   One counter chip: a sprite icon (core/filter.js BUCKETS/CLASSES name the
-   cell, sprites.css draws it) and a count the host writes to. */
+/* --- bucket chip: a sprite icon (core/filter.js BUCKETS or CLASSES) and a count the host writes to --- */
 
 export function chipStyle(b) {
     const scale = b.scale || 0.65;
@@ -442,10 +421,7 @@ export function bucketChip(b, countId) {
     return { item: item, count: count };
 }
 
-/* --- draggable -------------------------------------------------------------
-   `handle` drags `target` (an absolutely positioned element); a move under
-   15px is a click, not a drag. Dispatches "moved" { left, top } on target
-   when a drag ends. */
+/* --- draggable: `target`, absolutely positioned, gets "moved" { left, top } when a drag ends --- */
 
 export function draggable(handle, target) {
     let threshold = 15;

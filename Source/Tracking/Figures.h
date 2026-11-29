@@ -133,8 +133,7 @@ struct Coverage
 	bool load(std::ifstream &f) { return hour.load(f) && day.load(f) && week.load(f); }
 };
 
-// What one stream of messages adds up to: totals kept across restarts and for
-// this run, and the figures by second, minute, hour and day. The tracker keeps
+// What one stream of messages adds up to: `total` across restarts, `session` for this run. The tracker keeps
 // one for everything it hears and one for each station.
 struct Figures : public StreamIn<JSON::JSON>
 {
@@ -144,14 +143,10 @@ struct Figures : public StreamIn<JSON::JSON>
 	History<168, 3600> hour;
 	History<365, 86400> day;
 
-	// The week by the UTC hour, Monday first: the vessels heard in each hour of
-	// each weekday added up, and the hours a message came in, so that the one
-	// over the other is the usual traffic of that hour.
+	// By weekday (Monday first) and UTC hour: the vessels added up, and the hours with a message to divide by.
 	uint32_t week_vessels[7][24], week_hours[7][24];
 
-	// The signal by the distance it came from, in bands of LEVEL_BAND_NM, the
-	// last holding all beyond: the levels added up and their messages, since the
-	// figures were first kept and since AIS-catcher started.
+	// Signal levels added up and their messages, by distance in bands of LEVEL_BAND_NM, the last for all beyond
 	static const int LEVEL_BANDS = 11, LEVEL_BAND_NM = 10;
 	struct Levels
 	{
@@ -285,11 +280,8 @@ struct Figures : public StreamIn<JSON::JSON>
 		return !reception || reception->load(f, version >= 4);
 	}
 
-	// The days of exceptional range, oldest first, today's when it is one: the
-	// day's farthest position at least twice the usual, the median of the 30
-	// days before of which at least 7 heard something, and 20 NM beyond it; and
-	// the third vessel beyond one and a half times the usual, so that one stray
-	// position makes no such day.
+	// The days of exceptional range, oldest first: the farthest at least 2x the usual (the median of the 30 days
+	// before, at least 7 with data) and 20 NM more, and the third vessel over 1.5x, so no stray position counts.
 	std::vector<Propagation> propagation()
 	{
 		struct Day

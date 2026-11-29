@@ -1,18 +1,8 @@
-/* ============================================================================
-   icons.css — Material Symbols as CSS mask shapes (layer 2)
-
-   Each icon is a single-colour silhouette masked over `background-color:
-   currentColor`, so it inherits the text colour of whatever it sits in and
-   themes for free. That is why these are inline masks rather than <img> or
-   separate .svg files — a file per icon would need a request each and would
-   lose currentColor.
-
-   The ship-class chips are NOT here: they are raster sheets in sprites.css
-   driven by background-position, a deliberately different mechanism.
-
-   To add one: paste the Material Symbols *Outlined* 24px path, add the class
-   to the shared block below, and give it a --svg line.
-   ========================================================================= */
+/* Material Symbols as inline CSS masks over `background-color: currentColor`, so an icon takes the text colour
+   around it; an .svg file per icon would cost a request each and lose that colour. The ship-class chips are
+   in sprites.css.
+   To add one: paste the Material Symbols *Outlined* 24px path, add the class to the shared block below, and
+   give it a --svg line. */
 
 .comment_icon,
 .mail_icon,

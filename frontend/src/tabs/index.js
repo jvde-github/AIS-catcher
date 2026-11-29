@@ -1,6 +1,4 @@
-// The viewer's tabs, one table. showTab is the one way to a tab. A lazy tab's
-// module is loaded once, when first wanted; it registers its own actions and
-// exports shown(), hidden(), update(). Until it has loaded, loaded(id) gives nothing.
+// showTab is the one way to a tab. A lazy module registers its actions and exports shown(), hidden(), update().
 
 import { settings } from '../core/state.js';
 import { config } from '../core/config.js';
@@ -17,10 +15,8 @@ export function wire(parts) {
     Object.assign(viewer, parts);
 }
 
-/* { id, label, title, icon: the menu entry; feature: the server's say, when it
-   has one; load: the lazy module; shown, hidden, refresh: when the tab has them
-   here rather than in its module (a module's own refresh is its update); action:
-   an entry that is a button, not a tab } */
+/* id, label, title, icon: the menu entry; feature: whether the server has it; load: the lazy module; action: a
+   button, not a tab; shown, hidden, refresh: those kept here, not in the module (whose refresh is update) */
 const TABS = [
     {
         id: 'map', label: 'Map', title: 'Live map of received vessels', icon: 'map',

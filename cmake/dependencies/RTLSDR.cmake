@@ -34,12 +34,8 @@ if(RTLSDR)
 
             include(CheckFunctionExists)
             if(STATIC)
-                # A static probe must link the FULL transitive chain or the
-                # feature test fails to link and reports a false negative.
-                # librtlsdr's .pc lists a bare "Libs.private: -lusb-1.0" (not
-                # "Requires.private: libusb-1.0"), so pkg-config does not recurse
-                # into libusb's own deps (udev). Append libusb's static chain so
-                # udev et al. are present for the probe link.
+                # librtlsdr's .pc has "Libs.private: -lusb-1.0", not "Requires.private: libusb-1.0", so pkg-config
+                # misses libusb's own deps (udev). Without them the probe fails to link: a false negative.
                 set(CMAKE_REQUIRED_LIBRARIES ${PKG_RTLSDR_STATIC_LIBRARIES} ${PKG_LIBUSB_STATIC_LIBRARIES})
             else()
                 set(CMAKE_REQUIRED_LIBRARIES ${RTLSDR_LIBRARIES})

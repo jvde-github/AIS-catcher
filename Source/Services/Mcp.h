@@ -28,11 +28,9 @@
 
 namespace Services
 {
-	// The Model Context Protocol on POST /mcp, over streamable HTTP without
-	// sessions: an assistant lists the tools and calls them. Every tool reads,
-	// none writes, and each is one route of /api/v1 with the same scope and
-	// filter as the server's api. On a server that offers the system, the
-	// installation's tools too, for a caller that may read the system.
+	// MCP on POST /mcp, over streamable HTTP without sessions. Every tool only reads, and is one /api/v1 route
+	// with the scope and filter of the server's api; where the server offers the system, a caller that may read
+	// it also gets the installation's tools.
 	class Mcp : public Service
 	{
 	public:

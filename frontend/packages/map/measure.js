@@ -1,24 +1,10 @@
-/* ============================================================================
-   measure.js — distance and bearing between two points or vessels (layer 2)
-
-   Owns the list of measures, the map layer that draws them and the rows of the
-   measure card. The host says what a vessel is, where the card is and how to
-   tell the user something:
-
-       const measure = create({
-           source: new VectorSource(),                    // the layer's source (host owns the layer)
-           rows: document.getElementById("measurecardInner"),
-           vessel: (id) => ({ lon, lat, name }) | null,   // null: out of range
-           notify: (text, kind) => ...,
-           ensureCard: () => ...,                         // show the card for a new measure
-           onChange: () => ...,                           // rows changed: persist, badge, ...
-           distance: { value: (nm) => "1.2", unit: () => "nm" },
-       });
-       measure.handleMapClick(vesselId | null, () => lonLat);   // one click per end
-       measure.preview(pixel) / measure.cancel();
-
-   A measure is { start_type, start_value, end_type?, end_value?, visible }.
-   ========================================================================= */
+/* Distance and bearing between two points or vessels: keeps the measures, draws them on `source` (the host owns
+   its layer) and fills `rows`, the body of the measure card.
+   create({ source, rows, map, vessel, notify, ensureCard, onChange, distance }): vessel(id) returns
+   { lon, lat, name }, or null when out of range; notify(text, kind) tells the user; ensureCard() shows the card
+   for a new measure; onChange() follows a change of the rows; distance is { value(nm), unit() }.
+   handleMapClick(vesselId or null, () => lonLat) takes one click per end; preview(pixel) and cancel().
+   A measure is { start_type, start_value, end_type?, end_value?, visible }. */
 
 import OlFeature from "ol/Feature.js";
 import Point from "ol/geom/Point.js";

@@ -15,14 +15,9 @@
         along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-// Single source of truth for all JSON keys.
-// This file is included multiple times with different X() macro definitions
-// to generate the enum, KeyMap array, and KeyInfoMap array.
-//
-// X(enum_name, full, minimal, sparse, aprs, setting, input, unit, description,
-// lookup)
-//
-// To add a new key: add one X() line here. That's it.
+// All JSON keys, included several times with other X() macros to make the enum, KeyMap and KeyInfoMap.
+// A new key takes one line here:
+// X(enum_name, full, minimal, sparse, aprs, setting, input, unit, description, lookup)
 
 X(KEY_CLASS, "class", "class", "class", "", "", "class", "",
   "Report class (always AIS, as in gpsd)", nullptr)
@@ -1193,9 +1188,7 @@ X(KEY_PORT_PARENT, "parent_unlocode", "", "", "", "parent_unlocode", "", "",
 X(KEY_PORT_SIZE, "size", "", "", "", "size", "", "",
   "Port size: 0 unknown or very small, 1 small, 2 medium, 3 large.", nullptr)
 
-// Persistent geographic place definitions (GeoJSON), read with
-// JSON_DICT_SETTING. Shared structural fields use KEY_SETTING_ID,
-// KEY_SETTING_NAME and KEY_SETTING_MODEL_TYPE.
+// GeoJSON places, read with JSON_DICT_SETTING; also KEY_SETTING_ID, KEY_SETTING_NAME, KEY_SETTING_MODEL_TYPE
 X(KEY_PLACE_GEOMETRY, "", "", "", "", "geometry", "", "",
   "Place definition metadata", nullptr)
 X(KEY_PLACE_COORDINATES, "", "", "", "", "coordinates", "", "",

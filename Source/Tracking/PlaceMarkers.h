@@ -21,9 +21,7 @@
 #include "Writer.h"
 #include <algorithm>
 
-// Owns the place marker feed and its immutable catalogue snapshot. The DB
-// supplies the shared feed sequence and handles ships in changed polygon
-// bounds.
+// The place marker feed. The DB supplies the shared feed sequence and handles the ships in changed bounds.
 class PlaceMarkers
 {
 	std::shared_ptr<const PlaceIndex> snapshot;

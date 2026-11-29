@@ -38,18 +38,14 @@
 #include "StationTable.h"
 #include "TrackingConfig.h"
 
-// The picture one process keeps of the world it hears: one ship table, in
-// which each ship knows the stations that heard it; the figures of everything
-// heard and of each station; the planes; and the journal of events. Fed by the
-// receivers of every engine session, read through the site's servers.
+// The ships, planes, figures and journal, fed by the receivers of every engine session, read through the servers.
 class Tracker
 {
 public:
 	Tracker();
 
-	// How ships are tracked. The first call sizes the table, before the first
-	// message; a later one applies what changes while messages flow, and a
-	// change of the table's size waits for a restart, as restartRequired says.
+	// The first call, before the first message, sizes the table. A later one applies while messages flow; a new
+	// table size waits for a restart, as restartRequired says.
 	void configure(const TrackingConfig &cfg);
 	// a tracker of a server's own takes what passes a filter on the message stream
 	void setFilter(const AIS::Filter &f) { db.setFilter(f); }
@@ -150,9 +146,7 @@ public:
 		return it == last_heard.end() ? (std::time_t)0 : it->second;
 	}
 
-	// The figures of everything heard, of one station, or of several as one;
-	// f runs under the figures' lock, except over several stations, whose sum
-	// is a copy of its own. False when none of the stations has any yet.
+	// f runs under the figures' lock, except over several stations, whose sum is a copy. False when none has any.
 	template <typename F>
 	void withAll(F f)
 	{

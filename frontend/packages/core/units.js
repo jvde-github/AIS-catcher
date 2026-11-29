@@ -1,12 +1,5 @@
-// Units and coordinate notation: the one place a host's preferences reach
-// the numbers. A host creates an instance with callables (or values) for the
-// unit system and coordinate style, so two instances can disagree on one page.
-//
-//     const u = units.create({ system: () => settings.metric, coordinates: () => settings.coords });
-//     u.getDistanceVal(12.3) + " " + u.getDistanceUnit()
-//
-// system: "DEFAULT" (nautical), "SI", or anything else for imperial.
-// coordinates: "decimal", "dms" or "ddm".
+// Units and coordinate notation. create({ system, coordinates }) takes values or getters:
+// system "DEFAULT" (nautical), "SI" or anything else for imperial; coordinates "decimal", "dms" or "ddm".
 
 import { getEtaVal, getStatusVal } from './text.js';
 

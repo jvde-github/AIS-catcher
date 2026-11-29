@@ -1,6 +1,4 @@
-/* The viewer's stylesheet, in cascade order: the libraries', the ui package's,
-   the viewer's own. Vite bundles the chain into lib.css; @import keeps the
-   order, where separate imports from a module would not. */
+/* In cascade order, which separate imports from a module would not keep. Vite bundles it into lib.css. */
 @import "ol/ol.css";
 @import "@aiscatcher/ui/css/index.css";
 @import "./style.css";

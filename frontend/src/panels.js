@@ -1,7 +1,4 @@
-// The panels around the map and their one state: the vessel card, the counts
-// card, the side table, the measure card and the replay bar, which of them
-// may be open together, and the layout they leave - the ticker, the toolbar,
-// the header's labels, the map pane's size. Features ask here what is open.
+// The panels around the map: which are open, which may be open together, and the layout they leave.
 
 import { settings, isAndroid, isKiosk } from './core/state.js';
 import { config } from './core/config.js';
@@ -79,9 +76,7 @@ function panelElements() {
     return panelEls;
 }
 
-// `reposition: false` when the caller places the targetcard itself straight after.
-// showTargetcard knows the pixel that was clicked and this does not - and it must
-// place the card after filling it, since the placement measures its height.
+// `reposition: false`: the caller places the targetcard itself, after filling it, as its height is measured.
 export function applyPanels(opts = {}) {
     const el = panelElements();
     const tickerOn = tickerWanted();

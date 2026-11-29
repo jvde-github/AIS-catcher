@@ -47,9 +47,8 @@
 class Tracker;
 #endif
 
-// What lives as long as the process: the stations, the tracker, the servers
-// and the deliveries; and, for as long as an engine runs, its outputs. An engine
-// session attaches to it when it starts and leaves it when it stops.
+// What lives as long as the process: stations, tracker, servers and deliveries. The outputs live only as
+// long as the engine, which attaches at its start and detaches at its stop.
 class Site
 {
 public:

@@ -43,8 +43,7 @@ option(AIRSPYHF "Include Airspy HF+ support" ON)
 option(HACKRF "Include HackRF support" ON)
 option(HYDRASDR "Include HydraSDR support" ON)
 option(HYDRASDR_STATIC "Statically link HydraSDR library" OFF)
-# MINIMAL: for small devices, the radios, the decoder and the plain outputs; the options below
-# default to off (an explicit -D<option>=ON still counts; in a fresh build directory)
+# MINIMAL only changes defaults: use a fresh build directory; an explicit -D<option>=ON still counts
 option(MINIMAL "Small build: no web viewer, API, databases, TLS or resamplers" OFF)
 if(MINIMAL)
     set(_full OFF)
@@ -117,8 +116,7 @@ if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" OR CMAKE_CXX_COMPILER_ID MATCHES "Clang"
         add_link_options(-fsanitize=thread)
     else()
         set(OPTIMIZATION_FLAGS "-O3 -ffast-math")
-        # stack canaries and checked libc calls; on Linux the relocation table is read-only as well.
-        # A compiler that checks libc calls by itself, as Ubuntu's does at level 3, keeps its level
+        # a compiler that checks libc calls by itself keeps its level, as Ubuntu's does at level 3
         if(NOT WIN32)
             add_compile_options(-fstack-protector-strong)
             include(CheckCXXSourceCompiles)

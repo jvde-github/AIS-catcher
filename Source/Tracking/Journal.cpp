@@ -21,9 +21,8 @@
 namespace
 {
 	const uint32_t JOURNAL_MAGIC = 0x4a524e4c;
-	// 3: an installation's event names its station and receiver, -1 for none; 2: kinds as the
-	// event stream numbers them, the station and receiver in `from` and `to`, 0 for none;
-	// 1 numbered the kinds as the ticker did
+	// 1: kinds numbered as the ticker did. 2: as the event stream does, a system event's station and receiver
+	// in `from` and `to`, 0 for none. 3: station and receiver of their own, -1 for none.
 	const uint32_t JOURNAL_VERSION = 3;
 
 	Tracking::Kind kindOfVersion1(uint8_t k)

@@ -36,9 +36,7 @@ export function renderVesselRows(ships, { distance = false, idAttribute = 'data-
     }).join('');
 }
 
-/* Moving between cells of one row keeps the map highlight steady. The host
-   resolves the row identifier against its map data; a server list may also
-   contain vessels the map has not loaded. */
+/* enter() and leave() fire per row, not per cell, with its id: it may be a vessel the map has not loaded. */
 export function bindVesselHover(body, { enter, leave, idAttribute = 'data-mmsi' }) {
     let hovered = null;
     const clear = () => {
@@ -75,10 +73,8 @@ export function bindVesselHover(body, { enter, leave, idAttribute = 'data-mmsi' 
     };
 }
 
-/* How many rows fit, measured from a row that is actually on screen: an
-   assumed row height is wrong the moment a column wraps or the type scale
-   changes. Returns 0 while the panel has no height yet, which is the case on
-   the frame it opens. */
+/* How many rows fit, measured from a row on screen, as a column can wrap and the type scale can change.
+   0 while the panel has no height yet, as on the frame it opens. */
 export function pageSize(inner, head, sampleRow) {
     let declared = inner ? parseFloat(getComputedStyle(inner).getPropertyValue('--vessel-row-height')) : NaN;
     let rowHeight = Math.max(18, sampleRow ? sampleRow.getBoundingClientRect().height : declared || 26);
@@ -99,7 +95,6 @@ export function rowsFitting(inner, rows) {
     }).length;
 }
 
-/* A stable footer: the visible range at left, page controls at right. */
 /* A scrollbar that is the pager: a drag, a click or the wheel turns pages through go(page). */
 export function pageRail(inner, go) {
     const rail = document.createElement('div');

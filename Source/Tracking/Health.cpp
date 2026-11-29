@@ -30,10 +30,6 @@ const char *Health::name(Status s)
 	return names[s];
 }
 
-// Every issue there is: whose it is, how bad, the seconds it must last to count and be gone to be
-// over, the check of a station's AIS it fails, and what the journal says of it as it begins. One
-// without words is told elsewhere: the lost device and the quiet station where they are noticed,
-// the stopped engine when it stops.
 namespace
 {
 	enum Of { OF_AIS, OF_GPS, OF_OUTPUT };
@@ -133,9 +129,7 @@ bool Health::counts(bool gps, int station, const char *code) const
 	return false;
 }
 
-// A receiver is down when its device is lost or it does not stream; one that streams and hears
-// nothing is not: a quiet connection is no failure. A station whose receivers stream and that
-// heard nothing for a quarter of an hour is degraded, as the journal says it.
+// a receiver that streams and hears nothing is not down: a quiet connection is no failure
 void Health::readReceivers(const SystemFacts &f)
 {
 	running = f.running;
@@ -237,9 +231,6 @@ static Measured measured(const MetricHistory *m, int key, std::time_t now, bool 
 	return best;
 }
 
-// Messages against the same hour on earlier days, both channels over a quarter of an hour, what
-// the receiver reports of the band: a noise floor far from its usual, or clipping, both of which
-// point at the gain or at something nearby, and how far off frequency the messages come in.
 void Health::readAIS(Station &s, Figures &f)
 {
 	std::vector<MessageStatistics::Values> minute;
@@ -381,9 +372,7 @@ void Health::readGPS(Station &s, const GnssHistory::Now &x, const AIS::Sky *sky,
 		note("spoofing_suspected", s.id).measured(std::round(x.off), "m", "position_offset");
 }
 
-// An output that dials out and is not connected is down. One that keeps dropping messages or
-// reconnecting, or that sent nothing for a quarter of an hour while messages came in, is degraded.
-// An output that never sent is not judged on sending: a file or the screen count no bytes.
+// an output that never sent is not judged on sending: a file or the screen count no bytes
 void Health::readOutputs(const SystemFacts &f, const std::vector<Output> &before)
 {
 	const bool receiving = std::any_of(stations.begin(), stations.end(), [](const Station &s) { return s.msgs > 0; });
@@ -511,8 +500,7 @@ std::vector<Health::Change> Health::settle()
 			s.gps.checks.position = "degraded";
 		}
 	}
-	// the outputs: each as bad as its worst issue, all of them down only when none that dials is connected;
-	// a server's trouble counts where the server is told, which is for whoever answers to say
+	// all down only when none that dials is connected; a server's trouble counts where the server is told
 	const auto has = [&](const Output &o, const char *code) {
 		return std::any_of(issues.begin(), issues.end(), [&](const Issue &i) { return i.active && i.output == o.index && i.code == code; });
 	};

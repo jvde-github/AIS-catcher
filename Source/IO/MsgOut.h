@@ -147,9 +147,8 @@ namespace IO
 		}
 
 		virtual bool readyToSend() { return true; }
-		// Unreachable by construction: the outputs with no sendFormatted all use a
-		// JSON format, so usesJSONStream() routes them elsewhere. Kept loud in case
-		// that wiring ever slips, since the alternative is silent total data loss.
+		// Unreachable: the outputs without sendFormatted use a JSON format, which usesJSONStream() routes elsewhere.
+		// Loud in case that slips: the alternative is silent total data loss.
 		bool warned_no_formatter = false;
 		virtual void sendFormatted(const char *, int, const AIS::Message *, TAG &)
 		{
@@ -344,9 +343,8 @@ namespace IO
 		}
 	};
 
-	// Stub base for output channels whose backing library is not compiled into this build.
-	// Configuration is silently accepted (so shared configs don't break across builds);
-	// any attempt to actually start the channel fails fast with a build-flag hint.
+	// For an output whose library is not compiled in: settings are silently accepted, so a shared config
+	// works across builds; starting it fails with a build-flag hint.
 	class OutputUnavailable : public OutputMessage
 	{
 		std::string build_flag;

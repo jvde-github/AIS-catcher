@@ -222,8 +222,7 @@ export class ConfigForm {
         return { head, name, title, onZones: routing ? this.routingLine(routing, dir, item) : null };
     }
 
-    // The routing line: "Sends to" (an input) or "Receives from" (an output), the zones as pills, and
-    // a link counting the other side that matches, which opens Flow. Returns a painter for the zones.
+    // The zones, and a link to Flow counting the other side that matches. Returns a painter for the zones.
     routingLine(box, dir, item) {
         let seq = 0;
         return zones => {
@@ -482,8 +481,7 @@ export function rowsLayout(form) {
             } },
             el('span', 'st-out__chev', { html: icon('chevronRight', '') }),
             nameEl,
-            // a zoned output says so in its header: a small tinted box with a dot per zone, the zone
-            // pill in miniature (a bare coloured dot would read as status, as it does elsewhere)
+            // a dot per zone in a tinted box: a bare coloured dot would read as status, as it does elsewhere
             ...(Array.isArray(item.zone) ? item.zone : []).map(z => {
                 const d = el('span', 'st-zone-dot', { title: `Zone ${z}`, 'aria-label': `zone ${z}` });
                 d.style.setProperty('--z', zoneCss(z));

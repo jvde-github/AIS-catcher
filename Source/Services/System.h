@@ -30,10 +30,9 @@
 
 namespace Services
 {
-	// The health, the same on /api/health and /api/v1/health: every station the server shows, its
-	// receivers and its GPS, and the issues behind a status that is not ok. 503 when nothing receives
-	// at all, and with `strict` when any station is down; a GPS never makes it 503. The statuses
-	// are of the last verdict, half a minute old at most; the ages are of now.
+	// The health, the same on /api/health and /api/v1/health, of the stations the server shows. 503 when nothing
+	// receives at all, with `strict` when any station is down, never for a GPS. The statuses are of the last
+	// verdict, half a minute old at most; the ages are of now.
 	struct HealthAsk
 	{
 		bool strict = false; // ?strict, however it is given, but for 0 and false

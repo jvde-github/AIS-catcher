@@ -96,8 +96,7 @@ namespace Services
 		openTiles(options.fsoverlay, true, false);
 	}
 
-	// Each setting a list of paths, comma separated as the command line has them;
-	// a layer is named by a hash of its path, so its name stays across restarts
+	// comma-separated paths; a layer is named by a hash of its path, so its name stays across restarts
 	void Ui::openTiles(const std::vector<std::string> &lists, bool overlay, bool mbtiles)
 	{
 		for (const auto &list : lists)
@@ -637,9 +636,8 @@ namespace Services
 		return out;
 	}
 
-	// What the page reloads its settings by: a hash of them, for a managed viewer whose
-	// settings the panel changes while it runs; any other viewer restarts with the engine,
-	// so it gives none and the page never asks again
+	// What the page reloads its settings by: a hash when managed, as the panel changes them while it runs; any
+	// other viewer restarts with the engine, so it gives none and the page never asks again
 	std::string Ui::configVersion()
 	{
 		return options.managed ? Util::SHA256::hex(pageConfig(false)).substr(0, 16) : std::string();

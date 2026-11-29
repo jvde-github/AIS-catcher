@@ -1,7 +1,5 @@
-// A station's activity as a strip of slots, each coloured by what the station did
-// then. Shared by the map's station card and a station's page, on the website and
-// in the viewer. `timeline`: { 'YYYY-MM-DD': [state, ...] }, a UTC day's slots
-// spread evenly over its 24 hours (the hub reports twelve, the viewer twenty-four).
+// A station's activity as a strip of coloured slots. `timeline`: { 'YYYY-MM-DD': [state, ...] }, a UTC day's
+// slots spread evenly over its 24 hours (the hub reports twelve, the viewer twenty-four).
 const STATES = {
     active: ['', 'Receiving'],
     connected: ['quiet', 'Connected'],

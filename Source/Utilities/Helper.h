@@ -30,9 +30,8 @@ namespace Util
 		static std::string readFile(const std::string &filename);
 		static std::string randomHex(size_t length);
 		static bool writeFileAtomic(const std::string &path, const std::string &content, std::string &error, bool owner_only = false);
-		// Makes the temp file a save writes to, afresh, so a link left at its name
-		// is not followed: with the target's mode; a new target as the umask leaves
-		// it, or 0600 when owner_only. False when it cannot be made.
+		// Makes a save's temp file afresh, so a link left at its name is not followed: with the target's mode, or
+		// for a new target the umask's, or 0600 when owner_only. False when it cannot be made.
 		static bool createTemp(const std::string &tmp, const std::string &target, bool owner_only = false);
 		static bool syncFile(const std::string &path);
 		static bool replaceFile(const std::string &from, const std::string &to);

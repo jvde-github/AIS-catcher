@@ -44,12 +44,8 @@ namespace AIS
 			: unit(u), description(d), lookup_table(lt) {}
 	};
 
-	// Lightweight string-view-like cell for KeyMap, also used as the parameter
-	// type for the JSON Writer's key/kv methods (replaces the older KeyRef).
-	// {ptr, length} pair: cell values are resolved at compile time via the
-	// X-macro; call sites passing literals deduce length via the array
-	// constructor (no runtime strlen). uint16_t length is ample for AIS keys
-	// (typically <30 chars; 64KB ceiling is hard to hit in practice).
+	// A string and its length: the cells of KeyMap, resolved at compile time, and the keys the Writer takes.
+	// uint16_t is ample for AIS keys (typically <30 chars).
 	struct KeyStr
 	{
 		const char *p;

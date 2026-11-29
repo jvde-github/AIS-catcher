@@ -30,10 +30,8 @@
 #include "JSON.h"
 #include "Writer.h"
 
-// Receiving stations told to the tracker over the control channel: one record
-// per station id, sequenced on the object feed's counter so the feed lists a
-// station only when it changed. A withdrawn station leaves a tombstone. The
-// registry keeps the order stations were first told in, the configuration's.
+// Receiving stations by id, in the order first told, the configuration's. Sequenced on the object feed's counter
+// so the feed lists one only when it changed; a withdrawn station leaves a tombstone.
 class StationRegistry
 {
 public:
@@ -42,8 +40,7 @@ public:
 	// what the control feed may add: far above any network's count, and each record short
 	static const std::size_t MAX_FEED_STATIONS = 16384, MAX_FEED_NAME = 128, MAX_FEED_COUNTRY = 8, MAX_TOMBSTONES = 1024;
 
-	// how a station is doing, as the host that runs it judges: unknown where the host cannot
-	// tell, receiving, quiet (nothing heard for a while), or down (its receivers are lost)
+	// as its host judges; unknown: it cannot tell, quiet: nothing heard for a while, down: its receivers are lost
 	enum State { STATE_UNKNOWN = 0, STATE_RECEIVING, STATE_QUIET, STATE_DOWN };
 	static const char *stateName(int state)
 	{
@@ -145,10 +142,8 @@ public:
 		tombstones.erase(std::remove_if(tombstones.begin(), tombstones.end(), [&](const std::pair<int, uint64_t> &t) { return t.first == s.id; }), tombstones.end());
 	}
 
-	// the rows that changed after `since`, in the object feed's row shape; kind 8 is a station
-	// `heard` says when a station last delivered a message, when the host counts that
-	// `shown` leaves out a station the reader does not see
-	// `located` says which stations' positions go out, each station's own share_loc without it
+	// The object feed's rows changed after `since`. heard: when a station last delivered a message; shown: the
+	// stations the reader sees; located: whose positions go out, each station's own share_loc without it.
 	void writeRows(JSON::Writer &w, uint64_t since, const std::function<std::time_t(int)> &heard = nullptr,
 				   const std::function<bool(int)> &shown = nullptr, const std::function<bool(int)> &located = nullptr) const
 	{
@@ -168,9 +163,7 @@ public:
 		}
 	}
 
-	// the station part of a row, after the fields every object row has
-	// heard: the station's last message, 0 when the host cannot tell; a connected station
-	// that has gone quiet is drawn apart from one that is receiving
+	// the station part of a row, after the fields every object row has; heard: its last message, 0 when unknown
 	static void writeFields(JSON::Writer &w, uint32_t mmsi, bool online, float rate, const std::string &country, std::time_t heard = 0, int state = STATE_UNKNOWN)
 	{
 		w.kv("ttl", KEEP_S).kv("mmsi", mmsi).kv("online", online).kv("rate", rate).kv("country", country);
@@ -180,8 +173,7 @@ public:
 			w.kv("state", stateName(state));
 	}
 
-	// a station's state; a change gives its row a new sequence number, so the next poll of the
-	// object feed carries it, and only then: a station that keeps receiving is not sent again
+	// only a change gets a new sequence number, so the object feed does not send an unchanged state again
 	void setState(int id, int state, uint64_t &next_seq)
 	{
 		auto it = stations.find(id);
@@ -238,9 +230,8 @@ public:
 		return it == by_mmsi.end() ? -1 : it->second;
 	}
 
-	// the record behind a station's key; one riding a vessel answers with that vessel's
-	// position, so a card or a search lands where the map draws it, and says so
-	// `located` -1 takes the station's own share_loc
+	// A station riding a vessel answers with that vessel's position, where the map draws it, and says so.
+	// located: whether its position goes out, -1 for the station's own share_loc.
 	bool writeOne(JSON::Writer &w, int id, bool riding = false, FLOAT32 at_lat = LAT_UNDEFINED, FLOAT32 at_lon = LON_UNDEFINED, std::time_t heard = 0,
 				  int located = -1) const
 	{

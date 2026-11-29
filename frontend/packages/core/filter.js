@@ -1,10 +1,5 @@
-// What a vessel filter means: the buckets, classes and statuses it can hide,
-// and whether a ship passes. Where the filter object lives is the host's: it
-// hands create() a getter for that object and a clock (server seconds), so
-// two filters can exist on one page and nothing here touches settings.
-//
-//     const f = filter.create({ state: () => settings.ship_filter, now: () => serverTime });
-//     if (f.shipPasses(ship)) ...
+// What a vessel filter can hide (buckets, classes, statuses) and whether a ship passes. The host keeps the
+// filter object: create({ state: () => settings.ship_filter, now: () => serverTime }), now in seconds.
 
 import { ShippingClass } from './constants.js';
 import { CELLS, CLASS_COLORS, spriteCSS } from './sprites.js';

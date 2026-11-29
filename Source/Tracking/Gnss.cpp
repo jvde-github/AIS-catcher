@@ -198,8 +198,7 @@ void GnssHistory::mark(int32_t t)
 			continue;
 		if (b == AIS::Sky::L1 && now)
 			levels.push_back(now);
-		// a signal gone while the GPS still reports is the deepest drop there is; one that was not there the
-		// slot before is a satellite that set, or one a jam already took
+		// an L1 signal gone since the last slot is a full drop; gone before that, it set or a jam already took it
 		if (!now && !(b == AIS::Sky::L1 && held(t - 1) && r.second.v[(t - 1) % DAY_SLOTS]))
 			continue;
 		// against its own half hour before; slots of a jam that goes on are passed over, not counted

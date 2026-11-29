@@ -1,25 +1,8 @@
-/* ============================================================================
-   settings.js — a persisted settings object (layer 2)
-
-   An ES module, like components.js.
-
-   What a host gets: a plain object it may read and write, kept in localStorage
-   under a key it chooses, merged over its own defaults on load, with a hook for
-   renaming keys between versions.
-
-   What stays with the host: which keys exist, what they mean, when to save, and
-   any state it wants to harvest before saving (a card's open rows, the active
-   receiver). This holds an object; it does not know what is in it.
-
-   var store = create({
-       key: "aiscatcher:" + stationId,   // namespaced: one origin, many stations
-       defaults: { dark_mode: false, metric: "DEFAULT" },
-       version: 2,                       // optional: an entry saved by an older version is discarded
-       migrate: function (s) { ... },    // optional, runs once after load
-   });
-   store.set("dark_mode", true);         // writes and saves
-   store.all().metric;                   // the live object
-   ========================================================================= */
+/* A plain settings object kept in localStorage, merged over the host's defaults on load. Which keys exist and
+   when to save stay with the host.
+   create({ key, defaults, target, version, migrate }): namespace `key` per station, as one origin can serve
+   many; with `version`, an entry saved by an older one is discarded; migrate(values) runs after a load, to
+   rename keys. set(k, v) writes and saves; all() is the live object. */
 
 export function create(opts) {
     if (!opts || !opts.key) throw new Error("settings.create needs a key");
@@ -86,9 +69,8 @@ export function create(opts) {
         save: save,
         load: load,
         upgraded: function () { return upgraded; },   // the last load discarded an older entry
-        /* in place: other modules hold a reference to this object.
-           applyDefaults does not persist — startup fills before it loads,
-           and writing there would erase what it is about to read. */
+        /* In place, as other modules hold this object. It must not save: startup fills before it loads, and
+           saving would erase what it is about to read. */
         applyDefaults: applyDefaults,
         reset: function () { applyDefaults(); save(); },
         onChange: function (fn) { listeners.push(fn); },

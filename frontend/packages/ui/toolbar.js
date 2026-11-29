@@ -1,21 +1,8 @@
-/* ============================================================================
-   toolbar.js — the map's buttons: a rail of pills, or one labelled bar
-
-   The same buttons live in either a vertical rail (.map-pill) or a horizontal
-   bar (.map-toolbar); which one depends on whether the bar fits and whether
-   the host wants it. This moves the buttons, labels them, and marks the
-   containers (bar.open / rail.folded for map.css). What the buttons do is
-   the host's: they carry data-action and the host dispatches.
-
-       const tb = toolbar.create({
-           bar: document.getElementById("maptoolbar"),
-           rail: document.querySelector(".map-pill:not(.map-bottom)"),
-           wantWide: () => settings.map_toolbar === "wide",
-           freeWidth: () => chrome.freeBox(mapEl).width,
-           onChange: () => chrome.invalidate(),
-       });
-       tb.apply();            // after layout changes
-   ========================================================================= */
+/* The map's buttons (button[data-label]) in a vertical rail (.map-pill) or, when wantWide() and it fits, in
+   one labelled bar (.map-toolbar). Moves and labels them and marks the containers (bar.open, rail.folded for
+   map.css); the host dispatches on their data-action.
+   create({ bar, rail, wantWide, freeWidth, reserve, gap, onChange }): freeWidth(), reserve() and gap() are in
+   px; onChange() follows a switch (invalidate the chrome there). Call apply() after layout changes. */
 
 export function create(opts) {
     let bar = opts.bar;

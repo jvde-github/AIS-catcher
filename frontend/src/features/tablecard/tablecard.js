@@ -1,7 +1,3 @@
-// The side table beside the map: the vessels sorted by a column, filtered by
-// name or MMSI, a page at a time sized to the panel, the selected vessel
-// marked, a hover on a row ringing the vessel on the map.
-
 import { settings } from '../../core/state.js';
 import * as filter from '../../core/filter.js';
 import { ships as shipsDB, clock, cardMmsi as card_mmsi, cardType as card_type, hoverMmsi as hoverMMSI, hoverType } from '../../core/store.js';

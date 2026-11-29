@@ -1,6 +1,5 @@
-// Inline-SVG charts for cards and panels: data in, markup out. Colour comes
-// from classes (.dim-*, .sc-*, .tl-*) so the same chart follows any theme.
-// Builders that print numbers take a units instance (core/units.js).
+// Inline-SVG charts: data in, markup out. Colours come from classes (.dim-*, .sc-*, .tl-*), so a chart follows
+// the theme. Builders that print numbers take a units instance (core/units.js).
 
 import { shipOutlineLocal } from './geo.js';
 import { CHANGE, CHANGE_LABEL, sanitizeString } from './text.js';

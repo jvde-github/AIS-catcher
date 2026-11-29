@@ -29,10 +29,8 @@
 #include "SystemFacts.h"
 #include "Tracker.h"
 
-// The station's state on an MQTT broker as retained topics, for Home Assistant
-// and anything else that reads them; with discovery on, Home Assistant finds the
-// sensors by itself. Polled from the site's heartbeat, which the journal wakes
-// for an event; the connection never blocks it.
+// The station's state as MQTT topics; with discovery on, Home Assistant finds the sensors by itself. Polled
+// from the site's heartbeat, which the journal wakes for an event; the connection never blocks it.
 //
 //   <topic>/availability        online | offline                    retained
 //   <topic>/state               vessels, message rate, engine        retained

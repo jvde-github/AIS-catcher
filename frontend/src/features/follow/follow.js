@@ -1,6 +1,4 @@
-// Following: the map kept centred on a vessel or on the station, the
-// station's own marker, and where a vessel is - in the replayed frame while
-// replay runs, else live.
+// Following a vessel or the station, the station's marker, and vessel positions: the replay's while it runs.
 
 import OlFeature from 'ol/Feature';
 import Point from 'ol/geom/Point';

@@ -33,10 +33,7 @@ namespace Services
 		return cursor("evt", {(long long)epoch, (long long)seq});
 	}
 
-	// One event of the journal as every reader gets it: the API's lists, the
-	// system's, a webhook's body, the MQTT event. A ship's event names the ship;
-	// an event of the installation says what happened in `event` and `text`.
-	// `lead` writes a reader's own fields first.
+	// A journal event as every reader gets it: API, webhook, MQTT. `lead` writes a reader's own fields first.
 	inline void writeEvent(JSON::Writer &w, const Journal::Entry &e, uint64_t epoch, const std::function<void(JSON::Writer &)> &lead = nullptr)
 	{
 		const EventRing::Entry &v = e.event;
@@ -74,10 +71,8 @@ namespace Services
 		w.endObject();
 	}
 
-	// A page of `limit` of the journal's events that `keep` passes, at `path`:
-	// without a cursor the newest, with one the oldest after it. The journal is
-	// read a chunk at a time until the page is full, and an event passed over
-	// still moves the cursor.
+	// A page of `limit` events that `keep` passes, at `path`: the newest, or with a cursor the oldest after it.
+	// Read a chunk at a time until full; an event passed over still moves the cursor.
 	inline Response pageEvents(const Request &request, const Journal &journal, const std::string &path,
 							   const std::function<bool(const Journal::Entry &)> &keep, long long limit)
 	{

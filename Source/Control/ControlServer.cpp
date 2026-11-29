@@ -350,8 +350,7 @@ std::string ControlServer::cookieAttributes() const
 		   "; HttpOnly; SameSite=Strict" + (hasTLS() ? "; Secure" : "");
 }
 
-// A name no web page can point at this machine from public DNS: an address, a
-// name without dots, or one under .local. A rebinding page's own name is none.
+// against DNS rebinding: an address, a dotless name or one under .local, which public DNS cannot point here
 static bool setupAddress(const std::string &host)
 {
 	if (!host.empty() && host[0] == '[')
@@ -735,10 +734,8 @@ void ControlServer::Request(IO::TCPServerConnection &c,
 	}
 	else if (path.compare(0, 9, "/api/try/") == 0 && (r.method == "GET" || r.method == "POST"))
 	{
-		// The API tester: a request made here on the station to one of its servers,
-		// with the key the panel sends, answered as that server answers it. Only
-		// the site's servers: the port must be one of them; a route the routes
-		// table lists or a feed, none of which streams; a POST only to MCP.
+		// The API tester: a request from here to one of the site's own servers, with the key the panel sends.
+		// Only their ports; only listed routes and feeds, none of which streams; a POST only to MCP.
 		const std::string rest = r.target.substr(9);
 		const std::size_t slash = rest.find('/');
 		const int port = slash == std::string::npos ? 0 : std::atoi(rest.substr(0, slash).c_str());

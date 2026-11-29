@@ -198,9 +198,8 @@ namespace Device
 		return true;
 	}
 
-	// R82x (R820T/R828D) tuner bandwidth control tables
-	// Taken from acarsdec and pioneered by T. Leconte: https://github.com/TLeconte/acarsdec
-	// HydraSDR RFOne uses R828D which is register-compatible with R820T
+	// R82x bandwidth tables, from acarsdec, pioneered by T. Leconte: https://github.com/TLeconte/acarsdec
+	// The HydraSDR RFOne has an R828D, register-compatible with the R820T.
 	static const unsigned int r82x_hf[] = {1953050, 1980748, 2001344, 2032592, 2060291, 2087988};
 	static const unsigned int r82x_lf[] = {525548, 656935, 795424, 898403, 1186034, 1502073, 1715133, 1853622};
 

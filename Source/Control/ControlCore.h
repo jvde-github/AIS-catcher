@@ -81,9 +81,8 @@ public:
 	}
 	void setViewerServing(bool on) { viewer_serving = on; }
 
-	// True once per config write from the control API. The managed loop polls it
-	// so live settings are applied by the owner, including while the receiver
-	// runs.
+	// True once per config write from the control API; the managed loop polls it, also while the receiver runs,
+	// so the owner applies the live settings.
 	bool consumeConfigChanged() { return config_dirty.exchange(false); }
 
 	ChannelActivity &getChannelActivity() { return channel_activity; }
@@ -170,9 +169,8 @@ private:
 	bool validate(const std::string &json, std::string &error);
 	bool writeFileAtomic(const std::string &path, const std::string &content,
 						 std::string &error);
-	// Read-modify-write of the config file under file_mtx. The callback returns
-	// false to leave the file untouched; a failure is logged as "cannot <what>",
-	// said in `error` too when given, and returns false.
+	// Read-modify-write of the config file under file_mtx; fn returns false to leave the file untouched.
+	// A failure is logged as "cannot <what>", put in `error` when given, and returns false.
 	bool mutateConfig(const char *what,
 					  const std::function<bool(JSON::Document &)> &fn,
 					  std::string *error = nullptr);

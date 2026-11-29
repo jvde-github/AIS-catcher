@@ -25,9 +25,8 @@
 
 namespace Services
 {
-	// Which stations' locations a server shows. A station kept home gives no position and
-	// nothing measured from there: distance and bearing, the vessel it rides, its range. So
-	// does a station that is not listed.
+	// Which stations' locations a server shows. A station kept home or not listed gives no position, nor
+	// anything measured from there: distance and bearing, the vessel it rides, its range.
 	struct Located
 	{
 		std::map<int, bool> station;

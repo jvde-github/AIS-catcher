@@ -60,10 +60,8 @@ namespace Protocol
 
 		std::string layer = "*";
 
-		// Nothing in a layer waits: connect(), send(), read() and isConnected() return at
-		// once, and poll(), called by the owner from a loop of its own, moves the
-		// connection on a step at a time. A caller that can wait loops poll() through
-		// waitConnected() and sendAll().
+		// Nothing in a layer waits: connect(), send(), read() and isConnected() return at once, and the owner calls
+		// poll() from its own loop to move on a step. A caller that can wait uses waitConnected() and sendAll().
 
 		// One stall budget for every layer, so back-pressure behaves the same
 		// whether or not TLS is in the chain.
@@ -73,9 +71,8 @@ namespace Protocol
 		std::string pending;
 		std::chrono::steady_clock::time_point pending_since;
 
-		// what the peer takes without waiting, or -1 after an error the layer handled;
-		// progress when some went out even if none of the caller's bytes count, as for
-		// a TLS record
+		// what the peer takes without waiting, or -1 after an error the layer handled; progress: some went out
+		// even if none of the caller's bytes count, as for a TLS record
 		virtual int sendSome(const char *data, int length, bool &progress) { return -1; }
 
 		// true once nothing is kept back; a peer that takes none of it for the stall
@@ -547,10 +544,8 @@ namespace Protocol
 	};
 #endif
 
-	// What makes a sender a device on an NMEA 2000 bus, over a layer that carries frame
-	// lines. It claims an address, holds it or gives way when another claims the same,
-	// answers who and what it is, and sends a heartbeat. The frames sent through it go out
-	// under the address it holds.
+	// A device on an NMEA 2000 bus, over a layer that carries frame lines: it claims an address, holds it or
+	// gives way to another, answers who it is and sends a heartbeat. Frames go out under its address.
 	class N2KNode : public ProtocolBase
 	{
 		enum State

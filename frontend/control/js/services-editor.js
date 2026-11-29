@@ -48,9 +48,7 @@ export function readersOf(data, bind) {
     return on(data.public) || !local(bind) ? 'Anyone' : 'This machine';
 }
 
-// A server is Open or Keys. Keys when it has them, or the owner chose Keys and has none yet
-// (`wantKeys`); open when it says `public`, or on this machine. Choosing Open on a server with
-// keys puts them aside (`stashed`) so that choosing Keys again before a save brings them back.
+// `wantKeys`: Keys chosen, none made yet; `stashed`: keys put aside by Open, for Keys again before a save.
 const wantKeys = new WeakSet();
 const stashed = new WeakMap();
 export function accessMode(data, bind) {
@@ -99,9 +97,8 @@ function fold(title, docs, { key, state = '', warn = '', open: openByDefault = f
     return sec;
 }
 
-// ---- HTTPS. `until`, from the station's status for a port that serves it, is when the
-// certificate in use expires, in seconds. A path outside the configuration's folder can only be
-// set in the file: the panel shows it and leaves it.
+// ---- HTTPS. `until`: when the certificate in use expires, in seconds, from the station's status.
+// A path outside the configuration's folder can only be set in the file; here it is read-only.
 const dayOf = seconds => new Date(seconds * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 
 export function tlsLine(data, until, now = Date.now() / 1000) {
@@ -136,11 +133,9 @@ function renderTLS(host, data, { until, folder, touched, foldKey }) {
         el('p', 'st-help', { text: 'Files you already have, in the configuration\'s folder; one elsewhere is set in the configuration file. A renewed certificate is picked up within a minute.' })));
 }
 
-// ---- Shows: what a server gives of where its stations are and of the places; Filter: which of
-// its tracker's ships, by station and MMSI. The filter writes `data.view`; terms set in the file
-// that it does not edit stay. `everyShip`: the main server, whose map shows every ship; `outlines`:
-// the server sends places; `byStation`: a server, whose stations are those its filter names with
-// `id`; a webhook has neither, and a filter alone.
+// ---- Shows: the locations and places a server gives. Filter: its ships, by station and MMSI, in `data.view`;
+// terms set in the file that it does not edit stay. `everyShip`: the main server, without a filter; `outlines`:
+// it sends places; `byStation`: a server, with its stations in its filter's `id`. A webhook: a filter alone.
 const EDITED = ['stations', 'mmsi_allow', 'mmsi_deny'];
 
 const idList = (v) => (Array.isArray(v) ? v : v === undefined || v === null || v === '' ? [] : String(v).split(','))
@@ -218,8 +213,7 @@ export function renderShows(host, data, { stations = [], touched, rerender, ever
     part('Filter', 'filter', state, kids);
 }
 
-// whether the server shows where its stations are: its share_loc, else what its stations say
-// one by one, true or false where they agree and null where they differ
+// the server's share_loc, else its stations': true or false where they agree, null where they differ
 function locations(data, stations) {
     if ('share_loc' in data) return on(data.share_loc);
     const named = filterStations(data);
@@ -564,8 +558,7 @@ export function createServicesEditor({ onSaved, onInvalid, onEdit, viewerFields 
         return out;
     }
 
-    // only what this page knows: Keys chosen with no key yet would save as open. The reader checks
-    // the ports and what a server serves, and its answer shows as the save's.
+    // Keys chosen with no key yet would save as open; the reader checks the rest, and the save shows its answer.
     function validate() {
         for (let i = 0; i < state.list.length; i++) {
             const s = state.list[i];

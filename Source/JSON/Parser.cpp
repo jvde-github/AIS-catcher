@@ -35,10 +35,7 @@
 
 namespace JSON
 {
-	// Generated from KeyDefs.h — one branch per X() entry whose input dict
-	// field is non-empty. The `sizeof(input) > 1` guard lets the compiler
-	// dead-code-eliminate the ~470 empty-input branches at compile time.
-	// Each remaining memcmp is folded into constant-size integer compares.
+	// one branch per key with an input name; `sizeof(input) > 1` lets the compiler drop the others
 	static inline int lookupInputKey(const char *s, int len)
 	{
 #define X(name, full, min, sparse, aprs, setting, input, unit, desc, lookup) \
@@ -271,10 +268,8 @@ namespace JSON
 		}
 	}
 
-	// Cold path: decode a string literal that contains escape sequences.
-	// Entered with p pointing at the first '\\' inside the string, tokenStart
-	// at the opening-quote+1. On return, escapedText holds the decoded value,
-	// p is past the closing quote, and tokenStart/tokenEnd are nulled.
+	// Entered with p at the first '\\' in the string and tokenStart just after the opening quote. On return
+	// escapedText holds the decoded value, p is past the closing quote, and tokenStart/tokenEnd are null.
 	void Parser::parse_string_escaped()
 	{
 		escapedText.clear();
@@ -375,9 +370,7 @@ namespace JSON
 		p++;
 	}
 
-	// Specialized tokenizer for object-member position: the next token must be
-	// a string key or '}'. Skips escape detection — keys never contain escapes
-	// in this protocol — so the SWAR scan only watches for the closing quote.
+	// For an object member, a string key or '}'. Stops at the first quote; extend_key() goes on if it was escaped.
 	void Parser::next_key()
 	{
 		skip_whitespace();
@@ -576,9 +569,8 @@ namespace JSON
 		}
 		case TokenType::FloatingPoint:
 		{
-			// One integer mantissa with a decimal exponent: while the mantissa stays
-			// below 2^53 and the power of ten is exact, a single IEEE division or
-			// multiplication is correctly rounded on every platform.
+			// with a mantissa below 2^53 and an exact power of ten, one IEEE division or multiplication is
+			// correctly rounded on every platform
 			const char *s = tokenStart;
 			bool neg = (*s == '-');
 			if (neg)

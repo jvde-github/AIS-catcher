@@ -26,10 +26,7 @@
 #include "Stream.h"
 #include "Writer.h"
 
-// An event as one JSON object, the shape the AIS and GPS lines have: `class`
-// says what it is, the envelope in front, then the key names and units the
-// scaled AIS JSON uses, so a reader of those lines reads these with the same
-// code. A value the ship did not report is left off the line.
+// Envelope, key names and units as in the scaled AIS JSON. A value the ship did not report is left out.
 namespace Tracking
 {
 

@@ -1,7 +1,4 @@
-// Which vessels show a track: the ones picked (markerTracks in core/store.js),
-// every vessel, the selected vessel's while the settings ask for that, the
-// hovered one's likewise, and from what time on. The points themselves are
-// fetched by data.js. Also the Tracks page of the settings panel.
+// Which vessels show a track, and from when; data.js fetches the points. Also the Tracks page of the settings.
 
 import { settings } from './core/state.js';
 import {

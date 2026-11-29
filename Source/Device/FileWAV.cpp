@@ -22,9 +22,6 @@
 namespace Device
 {
 
-	//---------------------------------------
-	// WAV file, FLOAT only
-	//
 	// Source: https://www.recordingblogs.com/wiki/wave-file-format
 
 	struct RIFFHeader

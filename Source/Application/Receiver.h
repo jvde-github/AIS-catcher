@@ -198,12 +198,10 @@ public:
 	void logSummary() const;
 };
 
-// its own name, else its kind of device with its place among the receivers of that kind
-// ("RTL-SDR #1"), as the control panel names it; the console is "Console"
+// its own name, else its kind with its place among that kind, as the panel names it: "RTL-SDR #1", "Console"
 std::string receiverLabel(const std::vector<std::unique_ptr<Receiver>> &receivers, std::size_t k);
 bool anyZoned(const std::vector<std::unique_ptr<Receiver>> &receivers);
-// Zones are routes. An output with zones takes the receivers that share one; once any receiver
-// is in a zone, an output without zones takes only the receivers without one. Narrowing only:
-// what an output already keeps out, as the community feed keeps out network inputs, stays out.
-// The group mask that is left of groups_in; a warning names `what` when nothing is.
+// What is left of groups_in; a warning names `what` when nothing is. Zones are routes: an output with zones
+// takes the receivers that share one; once any receiver is in a zone, one without takes only those without.
+// It only narrows: what an output already keeps out, as the community feed does network inputs, stays out.
 uint64_t routeGroups(const std::vector<std::unique_ptr<Receiver>> &receivers, const std::vector<std::string> &zones, uint64_t groups_in, const std::string &what);

@@ -86,9 +86,7 @@ namespace AIS
 				Run(data[i], tag);
 		}
 
-		// Per-bit kernel: Receive() loops over this; the V2 engine calls it
-		// directly. Returns FOUNDMESSAGE on the completing bit, else the
-		// resting state.
+		// One bit; the V2 engine calls it directly. FOUNDMESSAGE on the completing bit, else the resting state.
 		State Run(FLOAT32 sample, TAG &tag)
 		{
 			// NRZI

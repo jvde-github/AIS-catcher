@@ -30,9 +30,7 @@
 
 namespace Services
 {
-	// The viewer's files and its own endpoints: not the API, undocumented and
-	// changed with the viewer. It answers only for what it has, so /api/v1 on the
-	// same server gets everything else.
+	// The viewer's files and its own, undocumented endpoints. It answers only for these: the rest is /api/v1's.
 	class Ui : public Service
 	{
 	public:
@@ -70,9 +68,8 @@ namespace Services
 		std::string configVersion();
 		bool viewerData(const Request &request, Response &response);
 		std::string statJSON(const std::vector<int> &focus, const DB::Keep &keep);
-		// The stations the page looks through, by the `stations` it sends: their
-		// numbers, separated by commas; none, or -1, for all. Its ships are those
-		// they heard within the time a ship stays on the map.
+		// The stations in the page's `stations`, numbers separated by commas; none, or -1, for all. Its ships are
+		// those they heard within the time a ship stays on the map.
 		std::vector<int> focusOf(const Request &request);
 		// whose figures the page reads: the stations in focus, else the server's
 		// stations; empty for everything

@@ -1,11 +1,6 @@
 #!/bin/bash
-#
-# build-debian.sh - Build AIS-catcher Debian package
-#
 # Usage: ./build-debian.sh [-o output_dir] [-j jobs] [--skip-deps]
-#
 # Environment: RUN_NUMBER - Build number for versioning (default: 0)
-#
 
 set -euo pipefail
 

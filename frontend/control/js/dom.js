@@ -1,7 +1,6 @@
 import { icon } from './icons.js';
 
-// A property of the element is set as one, anything else is an attribute (true for a bare one);
-// a string for a boolean property (spellcheck: 'false', open: '') is an attribute too.
+// Sets properties, else attributes; a string for a boolean property (spellcheck: 'false') is an attribute.
 export function el(tag, cls, attrs, ...kids) {
     const n = document.createElement(tag);
     if (cls) n.className = cls;

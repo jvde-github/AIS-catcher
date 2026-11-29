@@ -1,6 +1,5 @@
-// AIS sends the rate of turn as 4.733 times the square root of the degrees a minute, signed,
-// starboard positive; 127 or -127 is "faster than 10 a minute" from a transponder without a
-// rate sensor, -128 or nothing is not known
+// AIS rate of turn: 4.733 times the square root of the degrees a minute, starboard positive. 127 or -127 is
+// "faster than 10 a minute" from a transponder without a rate sensor; -128 or none is not known.
 const KN = 1852 / 3600;
 const DEG = Math.PI / 180;
 

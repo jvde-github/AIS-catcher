@@ -20,13 +20,9 @@
 #include <string>
 #include <vector>
 
-// Fixed-capacity record table with LRU recycling and hashed key lookup.
-// Records are pure data in a flat array sized once at setup; all list
-// structure lives in a parallel slot table. Every slot is always on the LRU
-// list, so untouched slots sit at the tail and are consumed before any live
-// record is evicted - the LRU doubles as the free list. key == 0 marks a slot
-// that has never been claimed. h_prev holds either a slot index or
-// BUCKET_BIT | bucket, so unlinking from a hash chain never needs the old key.
+// Fixed-capacity record table with LRU recycling and hashed key lookup. Every slot is always on the LRU list,
+// also the free list: free slots (key == 0) sit at its tail, used before any live record is evicted.
+// h_prev holds a slot index or BUCKET_BIT | bucket, so unlinking from a hash chain never needs the old key.
 
 template <typename T, typename Key>
 class SlotTable
@@ -61,9 +57,7 @@ public:
 
 	Key key(int h) const { return slots[h].key; }
 
-	// Keyed slots form a contiguous prefix of the LRU, newest first (validate
-	// checks this), so iteration stops at the first empty slot. `f` returns
-	// false to stop early.
+	// newest first; keyed slots are a contiguous prefix of the LRU (validate checks this); f returns false to stop
 	template <typename F>
 	void forEach(F f) const
 	{
@@ -84,9 +78,7 @@ public:
 		return NIL;
 	}
 
-	// Claim a slot for a key that is not currently in the table. Recycles the
-	// LRU victim, rehashes it and moves it to the front. The record still holds
-	// the evicted entry's data: the caller decides what clearing means.
+	// Claims the LRU tail for a key not in the table. Its record keeps the evicted data, for the caller to clear.
 	int create(Key k)
 	{
 		int h = tail;
@@ -102,9 +94,7 @@ public:
 		return h;
 	}
 
-	// Unkeys the slot holding `k` and sends it to the LRU tail, so it is the next
-	// one recycled. The record keeps its data until a create() claims the slot:
-	// as with create(), what clearing means is the caller's business.
+	// Frees the slot of `k` as the next one recycled. Its record keeps its data, for the caller to clear.
 	bool remove(Key k)
 	{
 		int h = find(k);

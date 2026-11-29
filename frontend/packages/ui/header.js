@@ -1,25 +1,10 @@
-/* ============================================================================
-   header.js — the header's tab pill: names or icons, and what fits
-
-   Each pill item is an icon with the tab's name inside (<span class="mb-name">);
-   mode() picks which shows: "names", "icons", or "adaptive", which starts with
-   names and falls back to icons once they no longer fit. When the row is still
-   too narrow a chip beside the title, when there is one, takes its short form
-   (class fit-short) and then leaves the row (fit-hidden), a "fit" event on it
-   telling the host, which may show it elsewhere; then the pill sheds tabs from
-   the end (never the active one, never below three), then the pill goes, then
-   the title; the icons on the right of the header always stay. The gaps that
-   survive are --header-gap and --header-title-gap (header.css).
-
-       var hdr = header.create({
-           box: document.querySelector(".header-title"),
-           title: document.querySelector(".header-title > :first-child"),
-           pill: document.getElementById("menubar_mini"),
-           chip: document.getElementById("header-focus"),         // optional
-           mode: function () { return settings.menu_labels; },   // names | icons | adaptive
-       });
-       hdr.apply();     // after the setting or the set of tabs changed
-   ========================================================================= */
+/* The header's tab pill; each item is an icon with the tab's name in <span class="mb-name">.
+   create({ box, title, pill, chip, mode, minTabs }): box is .header-title and title its first child; chip is
+   optional; mode() gives "names", "icons" or "adaptive" (names, or icons once those no longer fit).
+   Call apply() after the mode or the set of tabs changed. When the row is still too narrow, in this order: the
+   chip takes its short form (fit-short) and then leaves the row (fit-hidden; its "fit" event lets the host show
+   it elsewhere), tabs go from the end (never the active one, never below three), then the pill, then the title.
+   The icons on the right always stay. The gaps are --header-gap and --header-title-gap (header.css). */
 
 export function create(opts) {
     let box = opts.box, title = opts.title, pill = opts.pill, chip = opts.chip;

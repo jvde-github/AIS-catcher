@@ -1,5 +1,4 @@
-// Puts the page together: index.html is the shell, and a feature's markup sits
-// beside its code, included where the shell says <!-- @include tabs/x/x.html -->.
+// Fills in each <!-- @include tabs/x/x.html --> line of the page.
 //     node assemble-html.mjs src/index.html dist/index.html
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';

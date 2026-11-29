@@ -39,10 +39,8 @@ export default defineConfig({
           // importing the other's entry point (which would run startup twice).
           if (id.includes('vite/preload-helper')) return 'preload';
           if (id.endsWith('/features/server-config/server-config.js')) return 'configuration';
-          // core/ and the packages are one chunk, shared by the viewer, its
-          // lazy tabs and the hub. A lazy tab imports the rest of the viewer
-          // from the chunk bootstrap.js loads, never from the entry the page
-          // names (script.js?hash=...), which the browser would run twice.
+          // core/ and the packages are one chunk for the viewer, its lazy tabs and the hub. A lazy tab never
+          // imports the entry the page names (script.js?hash=...): the browser would run it twice.
           if (id.includes('/frontend/src/core/') || id.includes('/frontend/packages/')) return 'core';
           if (id.includes('/frontend/src/overlays/pollingtile')) return 'core';
 

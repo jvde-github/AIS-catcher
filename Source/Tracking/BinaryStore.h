@@ -138,9 +138,8 @@ public:
 	int process(const JSON::JSON &data, FLOAT32 sender_lat, FLOAT32 sender_lon,
 				int ack_index = 0);
 
-	// An item without a marker badges on the ship it is about: the addressee when
-	// known, else the sender; a status report is about its transmitter. `known`
-	// says whether an MMSI is in the table.
+	// An item without a marker badges on its addressee when `known` (in the table), else on its sender;
+	// a report on its own transmitter always badges on the sender.
 	template <typename Known> void settle(int h, Known known)
 	{
 		Item &b = items[h];
@@ -159,11 +158,8 @@ public:
 	// safety related (13)
 	static bool isAck(int type) { return type == 7 || type == 13; }
 
-	// the ship row's packed badge: count (4b) | newest kind (3b) | age bucket
-	// (2b), over what is about the ship and what it sent, an item on both chains
-	// once. Badge-worthy messages come first; a ship with none keeps the summary
-	// of its acknowledgments and AtoN status, for hovers. Bit 9 marks an
-	// acknowledgment, for which the frontend draws no badge.
+	// The ship row's packed badge: bits 0-3 count, 4-6 newest kind, 7-8 age bucket, 9 acknowledgment (the
+	// frontend draws no badge). Acknowledgments and AtoN status count only when the ship has nothing else.
 	uint16_t badge(uint32_t mmsi, std::time_t now) const
 	{
 		int c = owners.find(mmsi);
@@ -792,9 +788,8 @@ inline int BinaryStore::process(const JSON::JSON &data, FLOAT32 sender_lat,
 		item.lat = item.lon = LAT_UNDEFINED;
 	else if (name.empty())
 		item.hash = hashPosition(item.hash, item.lat, item.lon);
-	// the transmitter is part of the identity for what is about the transmitter,
-	// and for anything with neither a name nor a place; a placed sensor reading
-	// merges across towers
+	// the sender is part of the identity only for a report on itself, or for what has no name and no place,
+	// so a placed sensor reading merges across towers
 	if (aboutSender(item.kind) ||
 		(name.empty() && !isValidCoord(item.lat, item.lon)))
 		item.sender = item.mmsi;
@@ -850,9 +845,7 @@ inline int BinaryStore::process(const JSON::JSON &data, FLOAT32 sender_lat,
 		b.seq = ++next_seq;
 	}
 
-	// a located item stands on its own marker unless it sits on its sender;
-	// anything else belongs to a ship (addressee or sender); the sent chain holds
-	// it either way
+	// only a located item away from its sender gets a marker; the sent chain holds every item
 	Item &b = items[h];
 	if (b.sent_by != b.mmsi)
 	{

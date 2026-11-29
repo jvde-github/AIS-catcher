@@ -26,12 +26,9 @@
 struct Figures;
 struct SystemFacts;
 
-// Whether the installation works, station by station: AIS from its receivers and what they hear,
-// the GPS from its fix and its signals, and the outputs, which are the installation's, from their
-// connections and counters. Worked out every half minute, roughly, from figures kept
-// anyway. A status is ok, degraded or down, and down only when something stopped working: a lost
-// device, a GPS gone silent. Little traffic, noise or a doubtful position degrade. Everything
-// behind a status is an issue, which holds from when it was first seen until it is over.
+// Whether the installation works, judged about every half minute: AIS and GPS per station, and the outputs.
+// Down only when something stopped working (a lost device, a silent GPS); little traffic, noise or a doubtful
+// position degrade. Behind every status is an issue, which holds from first seen until it is over.
 struct Health
 {
 	enum Status { OK, DEGRADED, DOWN };
@@ -144,8 +141,7 @@ struct Health
 
 	struct Output
 	{
-		// It sends without a connection of its own, as UDP, HTTP or a file; it dials out and holds a
-		// connection; it listens for clients; or it is a server of the installation, numbered after the outputs.
+		// SENDER: no connection kept (UDP, HTTP, a file); CONNECTION: dials out; SERVICE: numbered last
 		enum Kind { SENDER, CONNECTION, LISTENER, SERVICE };
 		int index = 0;
 		Kind kind = SENDER;
@@ -196,8 +192,7 @@ struct Health
 
 	void readReceivers(const SystemFacts &f);
 	void readAIS(Station &s, Figures &f);
-	// x: what the history of the station's GPS tells; sky: its sky when it is fresh; placed: the station has
-	// a configured place to hold the fix against; moves: it rides a vessel and has none
+	// sky: null unless fresh; placed: a configured place to hold the fix against; moves: rides a vessel, has none
 	void readGPS(Station &s, const GnssHistory::Now &x, const AIS::Sky *sky, bool placed, bool moves);
 	// after the stations were read; before: the outputs of the verdict before this one
 	void readOutputs(const SystemFacts &f, const std::vector<Output> &before);

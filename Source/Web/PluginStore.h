@@ -22,9 +22,8 @@
 #include <utility>
 #include <vector>
 
-// The JS and CSS the station owner adds on top of the built-in viewer, plus the
-// "about" text. Loading is best-effort: a broken plugin is reported to the
-// frontend through the manifest rather than taking the viewer down.
+// The owner's JS and CSS on top of the built-in viewer, and the "about" text. Best-effort: a broken plugin
+// is reported to the frontend through the manifest and does not take the viewer down.
 class PluginStore
 {
 	std::string code;

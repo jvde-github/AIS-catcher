@@ -1,7 +1,3 @@
-// The replay bar: opening it hands the map over from the live layers to
-// replay.js, its play button, its scrubber and the time labels that follow
-// the playhead.
-
 import { settings } from '../../core/state.js';
 import { debounce } from '@aiscatcher/ui/components.js';
 import { formatTime } from '@aiscatcher/core/text.js';
@@ -20,9 +16,7 @@ export function wire(parts) {
     stopHover = parts.stopHover;
 }
 
-// While replay owns the map the live layers step aside, so the two never draw
-// the same vessel twice. Exiting just puts them back and lets the normal
-// refresh rebuild from shipsDB.
+// Off during replay, so no vessel is drawn twice; on exit the normal refresh rebuilds them from shipsDB.
 export function setLiveLayersVisible(on) {
     [markerLayer, trackLayer, labelLayer, shapeLayer, mapObjects.objectLayer]
         .forEach(l => l.setVisible(on));
@@ -83,9 +77,7 @@ function replayScrubTime(value) {
     return tl.start + (tl.end - tl.start) * (Number(value) / 1000);
 }
 
-// Dragging the slider is the primary way in: the labels follow immediately,
-// and shortly after the drag settles the fleet for that moment is loaded and
-// drawn. Play then only starts the clock on what is already on screen.
+// Dragging the slider loads and draws the fleet for that moment; Play then only starts the clock.
 const replayLoadAt = debounce((at) => replayShowAt(at), 250);
 
 function replaySeek(el) {
@@ -136,9 +128,7 @@ function replayRemain(sec) {
     return h > 0 ? h + ":" + String(m).padStart(2, "0") + ":" + ss : m + ":" + ss;
 }
 
-// Runs at animation rate while playing, so element lookups are cached and every
-// write is guarded: most of the bar only changes on discrete events, and the
-// time labels only when the displayed second does.
+// Runs at animation rate while playing: lookups are cached and only changes are written.
 let replayEls = null;
 const replayShown = {};
 

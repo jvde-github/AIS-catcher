@@ -275,9 +275,7 @@ export const receiverSchema = {
     })
 };
 
-// The process's standard output: the journal under systemd, the container log
-// under Docker. Managed mode keeps it silent unless set here; the levels are
-// those of the command line's -o.
+// Standard output: the journal or container log. Silent in managed mode unless set; the levels are -o's.
 export const screenSchema = fields({
     screen: { label: 'Screen Output', type: 'select', defaultValue: '0', tooltip: 'Messages printed to the console or log',
         options: opts(['0', 'Off'], ['1', 'NMEA'], ['2', 'NMEA + details'], ['3', 'JSON with NMEA'], ['4', 'JSON (compact)'], ['5', 'JSON (full)']) },
@@ -304,10 +302,8 @@ export const mqttStateSchema = stored({
     watch: { section: 'Vessels', label: 'Watched vessels', type: 'list', defaultValue: [], width: 50, placeholder: '244123456', tooltip: 'MMSIs to track, one per line' }
 });
 
-// In the order the rail, the Outputs pages and Flow list them. `value` is also the configuration's
-// section for a kind kept in a list (`list`); `flow`: its name in Flow where shorter; `stats`: the
-// types its statistics report under; `add`: what it is for, on Add an output. The community map
-// and the screen are one setting each.
+// In the order of the rail, the Outputs pages and Flow. `value`: also the config section, if a `list`; `flow`:
+// a shorter name in Flow; `stats`: the types its statistics report under; `add`: what it is for, on Add an output.
 export const OUTPUT_TYPES = [
     { value: 'sharing', label: 'Community', schema: sharingSchema, docs: 'configuration/output/community-feed/' },
     { value: 'udp', list: true, label: 'UDP', schema: udpSchema, stats: ['UDP'], essentials: ['host', 'port'],

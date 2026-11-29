@@ -1,9 +1,5 @@
-/* tooltip.js — one floating label for icon-only map buttons. The rail pills
-   clip ::after bubbles, so a fixed element follows the hovered button; a
-   title is moved to aria-label so the browser does not add a second bubble.
-
-       tooltip.create({ selector: ".map-pill .map-button" }).prepare();
-   ========================================================================= */
+/* One floating label for icon-only map buttons: a fixed element, as the rail pills clip ::after bubbles.
+   create({ selector }).prepare() moves each title to aria-label, so the browser adds no second bubble. */
 
 export function create(opts) {
     opts = opts || {};

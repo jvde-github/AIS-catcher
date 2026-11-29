@@ -1,6 +1,5 @@
-// The station checks the files before it keeps them, and the next connection is the new kind, so
-// the page then goes to the other address. Set on the command line, it only shows. A path outside
-// the configuration's folder stays as the file has it.
+// The station checks the files before it keeps them. The next connection is then the new kind, so the page
+// goes to the other address.
 
 import { api } from './api.js';
 import { App } from './config-store.js';

@@ -42,9 +42,7 @@ namespace Services
 {
 	namespace
 	{
-		// a station and where it is now, as far as the site lets it be told:
-		// configured, by GPS on its input, or riding its vessel
-		// `located`: whether this server shows where the station is
+		// a station and where it is now; `located`: whether this server shows where that is
 		void writeStation(JSON::Writer &w, const StationRegistry::Station &s, const Tracker::Position &at, int vessels, bool located)
 		{
 			w.kv("id", s.id);
@@ -350,10 +348,8 @@ namespace Services
 			w.endObject();
 		}
 
-		// A ship's visits in reading order: the stays under way first, the berth
-		// before the terminal before the port before the water and the smaller
-		// first within a kind, as the ship card names them; then the past ones,
-		// the newest first.
+		// As on the ship card: the stays under way first, berth before terminal, port and water, the smaller first
+		// within a kind; then the past ones, the newest first.
 		struct VisitRow
 		{
 			bool inside;
@@ -839,9 +835,8 @@ namespace Services
 
 	namespace
 	{
-		// What /api/v1/vessels asks of a vessel. A term is named after the field
-		// it tests and takes the values that field shows; several values
-		// separated by commas match any of them, and min_ and max_ bound a number.
+		// What /api/v1/vessels asks of a vessel. A term takes the name and the values of the field it tests;
+		// comma-separated values match any of them, and min_ and max_ bound a number.
 		struct VesselQuery
 		{
 			std::string q, destination;
@@ -1096,10 +1091,8 @@ namespace Services
 		};
 	}
 
-	// A listing pages from the newest heard to the oldest; a vessel heard
-	// again meanwhile has left its place in it and comes with `poll`, which
-	// asks for what changed since the listing began. A cursor with only a
-	// time is such a poll.
+	// Pages go from the newest heard to the oldest. A vessel heard again meanwhile has left its place and comes
+	// with `poll`, a cursor with only a time: what changed since the listing began.
 	Response ApiV1::vessels(const Request &request)
 	{
 		long long limit = 0;

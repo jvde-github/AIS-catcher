@@ -48,11 +48,7 @@ export function createPortDialog(host) {
     function openTable(places, tab) {
         const place = places[0];
         const isPort = !place.place_type || place.place_type === 'port';
-        // Nearby answers for every place, including the thousands that are a
-        // point and can never hold a visit; Expected reads a port's reported
-        // destinations. Whether the four visit tabs are worth showing follows
-        // from the outline, which the marker row already knows - a count of
-        // zero is a quiet hour, not a reason to take a tab away mid-read.
+        // Without an outline a place holds no visits. A count of zero is a quiet hour, so it never hides a tab.
         const drawn = place.has_geometry !== false;
         const tabs = [...(drawn ? ['Inside', 'Left', 'Arrived', 'Visits'] : []),
                       'Closest', ...(isPort ? ['Expected'] : [])];
@@ -275,8 +271,7 @@ export function createPortDialog(host) {
         perPage = capacity();
         return load();
     }
-    // A host with a card of its own for places may take the click, and opens
-    // the table later through the function it is handed, on the tab it names.
+    // A host with its own place card may take the click and open the table later, on the tab it names.
     return function openPlaces(places) {
         if (host.openPlaceCard?.(places[0], tab => openTable(places, tab))) return;
         return openTable(places);

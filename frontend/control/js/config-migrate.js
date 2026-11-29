@@ -1,15 +1,11 @@
-// An older file is brought to the current layout each time it is fetched, so whatever a page
-// saves is in that layout; nothing is written until a page saves.
-//   - the default station is station 0 of `stations`, not the viewer section's station keys
-//   - the main server (beside the control panel) is the entry of `services` marked main, not
-//     `control.viewer`; how ships are kept is `tracking`
-//   - a web viewer of the `server` section is an entry of `services`: on the site's ships, or on
-//     ships of its own behind its message filter, which goes under its `tracking`
-//   - a receiver's settings at the top of the file are a receiver of the list; its kind of device
-//     is in capitals, its model is its engines; the sensitivity switch is gone
-//   - an output's json and json_full switches are its msgformat; a server's message switch is msg;
-//     replay_time is track_time
-//   - whether a server shows where its stations are is its own share_loc, not each station's
+// An older file is brought to the current layout at each fetch; nothing is written until a page saves.
+//   - the viewer section's station keys: station 0 of `stations`
+//   - `control.viewer`: the entry of `services` marked main; how ships are kept: `tracking`
+//   - a web viewer of `server`: an entry of `services`, with a `tracking` of its own behind a filter
+//   - receiver settings at the top: in the list, the device kind in capitals, the model as engines,
+//     without the sensitivity switch
+//   - an output's json and json_full: msgformat; a server's message: msg; replay_time: track_time
+//   - share_loc: each server's own, not each station's
 
 import { isActive, on } from './dom.js';
 import { num, validPos } from './stations.js';
@@ -21,9 +17,7 @@ const RECEIVER_KEYS = ['serial', 'input', 'verbose', 'model', 'engines', 'meta',
 const STATION_KEYS = ['station', 'lat', 'lon', 'alt', 'share_loc', 'use_gps', 'own_mmsi'];
 const TRACKING_KEYS = ['file', 'backup', 'history', 'track_time', 'replay_time', 'track_memory', 'max_ships', 'cutoff',
     'expire', 'server_mode', 'places'];
-// what the viewer section took that means nothing on the main server: its own port and address
-// (the main server's are the control panel's), its per-receiver views and the receivers it
-// showed, and switches that did nothing
+// viewer keys the main server has no use for: its port and address are the control panel's
 const DROPPED_KEYS = ['port', 'port_min', 'port_max', 'ip_bind', 'split', 'zone', 'groups_in', 'cdn', 'msgs', 'zlib',
     'reuse_port', 'stats_on_close'];
 // the terms of a message filter, older names too; a web viewer's, and what picked its receivers: a tracker of its own
@@ -34,10 +28,8 @@ const ROUTE_KEYS = ['zone', 'groups_in'];
 // what the viewer of the `server` section took that a server has no use for
 const VIEWER_DROPPED = ['port_min', 'port_max', 'split', 'cdn', 'msgs', 'zlib', 'reuse_port', 'stats_on_close'];
 
-// A web viewer of the `server` section as an entry of `services`. One behind a filter, or on
-// some receivers, keeps ships of its own: its tracking goes with it. Any other reads the site's
-// ships: its tracking keys are the site's `tracking`, its station keys station 0's, where
-// nothing says otherwise yet.
+// A web viewer behind a filter or on some receivers keeps its own ships and tracking. Any other reads
+// the site's: its tracking and station keys go to `tracking` and station 0, where not set yet.
 function serverFromViewer(v, cfg) {
     const entry = {};
     const own = {};
@@ -76,8 +68,7 @@ function serverFromViewer(v, cfg) {
     return entry;
 }
 
-// the default station as the viewer section said it: GPS unless use_gps said off, as the
-// engine took it; 0, 0 is no position, as the panel once wrote it
+// GPS unless use_gps said off, as the engine took it; 0, 0 is no position, as the panel once wrote it
 function stationFromViewer(v) {
     const s = { id: 0 };
     if (String(v.station || '').trim()) s.name = String(v.station).trim();
@@ -149,8 +140,7 @@ export function filterStations(sv) {
     return [...(on(sv.filter) ? ids(sv) : []), ...ids(t)].map(x => String(x).trim()).filter(Boolean).map(Number);
 }
 
-// A server without share_loc of its own goes by each station's; where its stations agree it gets
-// its own, where they differ it stays until its switch is set.
+// A server without share_loc takes its stations' where they agree; where they differ it stays unset.
 function migrateShareLoc(cfg) {
     const stations = Array.isArray(cfg.stations) ? cfg.stations.filter(s => s && typeof s === 'object') : [];
     const shares = id => on(stations.find(s => Number(s.id) === id)?.share_loc);

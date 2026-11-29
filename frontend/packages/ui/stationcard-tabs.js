@@ -20,10 +20,8 @@ function chart(panel, label, id, cls) {
     return row;
 }
 
-/* `o.fields` are the host's rows of fields ([{ key, label }] each), the first
-   the figures above the tabs; `o.tab` and `o.onTab` as card-tabs.js has them.
-   The charts draw into `<prefix>timeline` and `<prefix>msgrate`. Returns the
-   value cells by key, the chart rows by name (activity, msgrate) and the tabs. */
+/* `o.fields` are rows of fields ([{ key, label }] each), the first the figures above the tabs; `o.tab` and
+   `o.onTab` as in card-tabs.js. The charts draw into `<prefix>timeline` and `<prefix>msgrate`. */
 export function build(mount, prefix, o) {
     const shell = buildTabs(mount, prefix, {
         ...o, label: 'Station details',

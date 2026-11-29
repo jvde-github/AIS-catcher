@@ -20,9 +20,7 @@
 #include <string>
 #include <vector>
 
-// The classic command line: build one engine from the arguments (and any
-// config file "-C" names) and run it once. Mirrors Managed::run(), which
-// supervises engines in a loop instead.
+// The classic command line: one engine from the arguments (and any config file "-C" names), run once.
 namespace CommandLine
 {
 	// an invocation that prints one bare answer and goes: -K, -h JSON, -h BUILD

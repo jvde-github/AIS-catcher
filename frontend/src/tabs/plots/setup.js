@@ -1,6 +1,4 @@
-// The empty state of an optional part of the station, as a GPS: what it would show,
-// the one thing to do about it, and the command line for those who start the program by hand.
-// Nothing is wrong when it shows, and it says so by staying small.
+// The empty state of an optional part, as a GPS. Kept small: nothing is wrong when it shows.
 
 import { config } from '../../core/config.js';
 
@@ -16,9 +14,8 @@ export const ART = {
     gps: '<circle cx="50" cy="50" r="46" class="sc-disc"/><g class="sc-rings"><circle cx="50" cy="50" r="14"/><circle cx="50" cy="50" r="27"/><circle cx="50" cy="50" r="40"/><path d="M10 50H90M50 10V90"/></g><g class="sc-dots"><circle cx="29" cy="28" r="4.5"/><circle cx="61" cy="21" r="4.5"/><circle cx="78" cy="48" r="4.5"/><circle cx="33" cy="70" r="4.5"/><circle cx="60" cy="78" r="4.5"/></g><circle cx="50" cy="50" r="7" class="sc-centre"/>',
 };
 
-// opts: art, title, text, features [[icon, words]], action (the button's words), docs (the guide's path on
-// docs.aiscatcher.org), methods [{name, command, hint}]. With a control panel the button opens it and the
-// guide is a link beside; without one the guide is the thing to do.
+// opts: art, title, text, features [[icon, words]], action (the words of the control panel's button), docs
+// (the guide's path on docs.aiscatcher.org), methods [{name, command, hint}]
 export function setup(host, opts) {
     if (host.dataset.ready) return;
     host.dataset.ready = "1";

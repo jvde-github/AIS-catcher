@@ -1,18 +1,8 @@
-/* ============================================================================
-   sprites.css — the map's sprite sheet for HTML: a chip in a table, a filter
-   row, a counter, a search result.
+/* The map's sprite sheet (icons-tint-2x.png, beside the host's stylesheet) for chips in HTML.
+   core/sprites.js spriteCSS() writes a cell's position, size and colour; core/filter.js names the chips. */
 
-   icons-tint-2x.png, the map markers' sheet, beside the host's stylesheet:
-   white cells with a grey outline, coloured where they are shown.
-   core/sprites.js spriteCSS() writes a cell's position, size and colour, and
-   core/filter.js names the chips the counters and filter rows show. The
-   map's own markers are the host's business (markers.js), not these.
-   ========================================================================= */
-
-/* A cell in a colour: the white body takes --sprite-color and the grey outline
-   a darker shade of it, as on the map; without a colour the cell shows as
-   drawn. The sheet is the background and the mask at once, so the colour
-   stays inside the shape. */
+/* The white body takes --sprite-color and the grey outline a darker shade of it; without one the cell shows as
+   drawn. The sheet is the background and the mask at once, so the colour stays inside the shape. */
 :root {
     --sprite-sheet: url("icons-tint-2x.png");
 }

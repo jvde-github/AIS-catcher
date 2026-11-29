@@ -1,8 +1,5 @@
-// Replaces every flag SVG in <flags-dir> whose gzipped size exceeds THRESHOLD
-// with an 80x60 palette PNG (emblem-heavy flags are ~10x smaller as PNG at the
+// Replaces flag SVGs over THRESHOLD with 80x60 palette PNGs (~10x smaller for emblem-heavy flags at the
 // ~21 px render size) and prints the converted country codes, one per line.
-//
-// Usage: node tools/optimize-flags.mjs <flags-dir>
 
 import { readdirSync, readFileSync, writeFileSync, unlinkSync } from 'fs';
 import { join, basename } from 'path';

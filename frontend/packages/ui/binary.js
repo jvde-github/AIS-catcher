@@ -1,8 +1,6 @@
 import { ANCHOR_SVG } from '@aiscatcher/core/icons.js';
-// Application-specific (binary) AIS messages, the part that is the same on the
-// viewer and the site: which DAC/FI payload is what, and the HTML a message or
-// a list of them renders to. The host says how a category is coloured and how a
-// vessel is named and linked; everything else is data in, markup out.
+// Application-specific (binary) AIS messages, for the viewer and the website: which DAC/FI payload is what, and
+// its HTML. With init() the host sets the category colours and how a vessel is named and linked.
 
 import { sanitizeString, formatTime, formatDateTime } from '@aiscatcher/core/text.js';
 import { hasValidCoords } from '@aiscatcher/core/geo.js';
@@ -61,8 +59,8 @@ const periodSuffix = (p) => (p != null ? `, ${p}s` : '');
 const pad2 = (n) => String(n).padStart(2, '0');
 const text = (v) => sanitizeString(String(v));
 
-// one row of a card; a row function returns a falsy value when its field is absent
-// While a summary is being made (`gathered` set) a row is kept as its two parts and not drawn.
+// One row of a card; a row function returns a falsy value when its field is absent.
+// While summaryOf() sets `gathered`, rows are collected there as [label, value] and not drawn.
 let gathered = null;
 const meteoRow = (label, value) => {
     if (gathered) { gathered.push([label, value]); return ''; }
@@ -228,9 +226,7 @@ const PERSONS_ROWS = [
 
 const ACK_NOTE = '<div style="font-size: 11px; opacity: 0.6;">Reception acknowledged by AIS equipment</div>';
 
-// Every kind in one place: how a message is recognised (first match wins, in
-// this order), what the card is called, and what its rows are. `label` and
-// `rows` take the message payload; `label` also gets the whole item.
+// The first match wins. `test`, `label` and `rows` take the payload; `test` and `label` also the whole item.
 const KINDS = [
     { cat: 'safety', name: 'Safety acknowledgement', test: (m, item) => item.type === 13,
       label: () => 'Safety message acknowledgement', rows: () => ACK_NOTE },
@@ -280,8 +276,8 @@ const kindOf = (msg) => (msg.message && KINDS.find((k) => k.test(msg.message, ms
 
 // ─── urgency ─────────────────────────────────────────────────────────────────
 
-// A safety message has no priority field: a distress device sending it (AIS-SART
-// 970, man-overboard 972, EPIRB 974) or the words used for something serious say it matters.
+// A safety message has no priority field, so its words decide or its sender: AIS-SART 970, man-overboard
+// 972 or EPIRB 974.
 const DISTRESS_DEVICE = /^97[024]/;
 const URGENT_WORDS = /\b(MAYDAY|PAN ?PAN|SECURITE|MOB|MAN ?OVER ?BOARD|OVERBOARD|SOS|DISTRESS|EMERGENCY|ACCIDENT|COLLISION|AGROUND|GROUND(ING)?|FIRE|SINKING|CAPSIZ|DANGER|WARNING|KEEP AWAY|STAY AWAY|KEEP CLEAR|NOT UNDER COMMAND|NUC)\b/i;
 const isDistressDevice = (mmsi) => DISTRESS_DEVICE.test(String(mmsi));
@@ -322,8 +318,6 @@ export function decorate(msg) {
 // the bar's width is the host's: 3px in a list, the band width in a hover card
 export const cardOpen = (cat) => `<div class="meteo-tooltip" style="border-left-color: ${host.color(cat)}">`;
 
-// which way the message went, seen from the vessel the card is about: in when
-// it was addressed to it, out when it sent it (to a station or a map point)
 const dirIcon = (m, ctx) => {
     if (!ctx || !ctx.mmsi) return '';
     if (m.anchor && m.anchor === ctx.mmsi) return '<span class="msg-dir" title="addressed to this vessel">&#8601;</span>';
@@ -331,9 +325,7 @@ const dirIcon = (m, ctx) => {
     return '';
 };
 
-// The head of every card: the kind's disc, as the map draws it, and what the message is; at the
-// end what it is on the map, as Area, when that says more than the title, or on a list card a pin
-// to the message's place. When it was heard stands in the foot.
+// The head of a card: the kind's glyph, the title and, as `end`, what it is on the map or a pin to its place.
 const meteoHeader = (label, icon = '', cat = null, end = '', square = false) =>
     `<div class="msg-head">${cat ? glyphImg(cat, square) : ''}<span class="msg-title">${icon}${label}</span>${end}</div>`;
 
@@ -375,16 +367,14 @@ const footLine = (m, time) => (m.count > 1
     ? `<div class="msg-foot" title="First seen ${formatDateTime(m.first)}">${m.count} reports &middot; ${time}</div>`
     : `<div class="msg-foot">${time}</div>`);
 
-// The caption of a message no kind claims: its application id when the payload or the
-// store's row carries one, else what the message type is (a type 6 with no data at all).
+// The caption of a message no kind claims; the application id can be in the payload or in the store's row.
 const unknownLabel = (m, item) => {
     const dac = m.dac != null ? m.dac : item.dac, fi = fiOf(m) != null ? fiOf(m) : item.fi;
     if (dac != null && fi != null && (dac || fi)) return `DAC ${dac}, FI ${fi}`;
     return item.type == 6 ? 'Binary Message (addressed), no application data' : item.type == 8 ? 'Binary Message, no application data' : `Message type ${item.type}`;
 };
 
-// A message in one line, for a hover: its first two rows, a number with what it measures and
-// words by themselves; a text message's own words when it has no rows.
+// One line for a hover: the first two rows, with the label only before a number; without rows, the text.
 function summaryOf(kind, m) {
     if (!kind) return '';
     gathered = [];
@@ -395,10 +385,8 @@ function summaryOf(kind, m) {
     return line.charAt(0).toUpperCase() + line.slice(1);
 }
 
-// One card for a kind: the newest of `messages` gives the caption and rows.
-// `ctx.mmsi` names the vessel the card is about. A card that stands for an object on the map is
-// headed by what the message is, with what the object is at the end (`ctx.tag`) and who sent it
-// under the title (`ctx.source`), each once. `ctx.brief` asks for the short form of a hover.
+// One card, from the newest of `messages`. `ctx.mmsi` is the vessel it is about; for a map object `ctx.tag`
+// says what the object is and `ctx.source` who sent it. `ctx.brief` asks for the short form of a hover.
 function card(kind, messages, ctx) {
     const sorted = [...messages].sort((a, b) => b.timestamp - a.timestamp);
     const item = sorted[0], m = item.message;
@@ -415,9 +403,8 @@ function card(kind, messages, ctx) {
         (kind ? kind.rows(m) : '') + footLine(item, item.formattedTime) + routeLine(item, ctx) + '</div>';
 }
 
-// The sections of a hover card: one per kind present, in KINDS order. Text
-// only where asked for, since a map point never carries any. What a map object
-// is and who sent it is told on the first card alone.
+// A hover's cards, one per kind in KINDS order; only the first gets ctx.tag and ctx.source. Text only where
+// asked for: a map point never carries any.
 export function tooltipSections(messages, includeText = false, ctx = null) {
     if (!messages || messages.length === 0) return '';
     let content = '';
@@ -488,14 +475,12 @@ export function getBinaryMessageTabs(messages, mmsi, ctx = null) {
 
 // ─── marks on the map ────────────────────────────────────────────────────────
 
-// What a message is, as a small white glyph: a thermometer for a sensor, a
-// padlock for a lock, the AtoN diamond, three lights for a signal, a frame for
-// an area, a figure for persons on board, a bubble for text. `s` is the half size.
 const ANTENNA_D = 'M198-278q-60-58-89-133T80-560q0-74 29-149t89-133l35 35q-50 49-76.5 116.5T130-560q0 63 26.5 130.5T233-313l-35 35Zm92-92q-40-37-59-89.5T212-560q0-48 19-100.5t59-89.5l35 35q-29 29-46 72.5T262-560q0 35 17.5 79.5T325-405l-35 35Zm4 290 133-405q-17-12-27.5-31T389-560q0-38 26.5-64.5T480-651q38 0 64.5 26.5T571-560q0 25-10.5 44T533-485L666-80h-59l-29-90H383l-30 90h-59Zm108-150h156l-78-238-78 238Zm268-140-35-35q29-29 46-72.5t17-82.5q0-35-17.5-79.5T635-715l35-35q39 37 58.5 89.5T748-560q0 47-19.5 100T670-370Zm92 92-35-35q49-49 76-116.5T830-560q0-63-27-130.5T727-807l35-35q60 58 89 133t29 149q0 75-27.5 149.5T762-278Z';
 let antenna = null;
 
 let placeAnchor;
 
+// a kind as a small white glyph; `s` is the half size
 export function kindGlyph(ctx, cat, x, y, s) {
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.95)';
     ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
@@ -668,9 +653,8 @@ export function kindGlyph(ctx, cat, x, y, s) {
     }
 }
 
-// The mark of a kind. Standing on the map by itself it is a disc, as a station is. Carried by a
-// vessel, as its badge or at the head of its message card, it is a square with rounded corners
-// (`square`), so that the badge is not taken for a second marker.
+// A mark on the map is a disc. One carried by a vessel (its badge, or at the head of its message card) is a
+// rounded `square`, so that the badge is not taken for a second marker.
 function disc(ctx, cat, cx, cy, R, [r, g, b], fade, ring = `rgba(255, 255, 255, ${MAP_MARKER_BORDER_ALPHA * fade})`, square = false) {
     ctx.beginPath();
     if (square) {
@@ -705,9 +689,8 @@ export function discCanvas(cat, rgb, fade = 1, ring, square = false) {
     return { canvas, size: SIZE };
 }
 
-// The badge on a vessel marker: a small mark at the upper left, clear of the name on the right,
-// with a hairline to the vessel's centre, kept well under the marker's own size so that the vessel
-// stays the thing looked at. The canvas is centred on the vessel; the host wraps it in an icon.
+// The badge on a vessel marker: at the upper left, clear of the name on the right, and well under the marker's
+// own size. The canvas is centred on the vessel; the host wraps it in an icon.
 export function badgeCanvas(cat, rgb, fade = 1) {
     const scale = window.devicePixelRatio || 1;
     const R = 6, OFF = 8, SIZE = 2 * (OFF + R + 2);
@@ -848,8 +831,7 @@ export function pillCanvas(label, color) {
 
 const glyphUrls = new Map();
 
-// a kind's disc as a data URL, for a card header or a cell
-// Card-header discs use a subtle black edge in day mode and a white edge in dark mode.
+// a kind's mark as a data URL: a subtle black edge in day mode, a white one in dark mode
 function glyphURL(cat, square) {
     const dark = document.documentElement.classList.contains('dark');
     const key = cat + (dark ? ':dark' : ':light') + (square ? ':square' : '');
