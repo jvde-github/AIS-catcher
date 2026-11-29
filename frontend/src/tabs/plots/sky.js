@@ -1,5 +1,6 @@
 
-import { cssvar, angle, compassName, frame, disc, spokes, ring, rim, pill, compass, line, placeTip, legendItem } from './polar.js';
+import { cssvar, angle, compassName, frame, disc, spokes, ring, rim, pill, compass, legendItem } from './polar.js';
+import { tooltip } from './tip.js';
 
 // a satellite as the server sends it; SIGNAL is of L1, the other bands after it
 export const SYSTEM = 0, ID = 1, ELEVATION = 2, AZIMUTH = 3, SIGNAL = 4, USED = 5, L2 = 6, L5 = 7;
@@ -7,10 +8,11 @@ export const SYSTEMS = {
     1: ["GPS", "--gnss-gps"], 3: ["Galileo", "--gnss-galileo"], 2: ["GLONASS", "--gnss-glonass"], 4: ["BeiDou", "--gnss-beidou"],
     5: ["QZSS", "--color-chart-3"], 6: ["NavIC", "--color-text-muted"], 7: ["SBAS", "--color-text-muted"], 0: ["Other", "--color-text-muted"],
 };
+export const BAND_NAME = { 1: ["L1", "L2", "L5"], 2: ["G1", "G2", "G3"], 3: ["E1", "E5b", "E5a"], 4: ["B1", "B3", "B2a"] };
 const ORDER = [1, 3, 2, 4, 5, 6, 7, 0];
 const FIX = { 2: "2D fix", 3: "3D fix" };
 
-let canvas, tip, legend, sub, panel;
+let canvas, retell, legend, sub, panel;
 let data = null, hover = null, placed = [];
 
 const system = (s) => SYSTEMS[s[SYSTEM]] || SYSTEMS[0];
@@ -55,43 +57,35 @@ function draw() {
     compass(f);
 }
 
-function point(e) {
-    const box = canvas.getBoundingClientRect(), x = e.clientX - box.left, y = e.clientY - box.top;
-    let best = null, near = 14;
-    for (const p of placed) {
-        const d = Math.hypot(p.x - x, p.y - y) - p.r;
-        if (d < near) { near = d; best = p; }
-    }
-    return best ? { p: best, x, y } : null;
+export function satellite(s) {
+    const names = BAND_NAME[s[SYSTEM]] || BAND_NAME[1];
+    const bands = [SIGNAL, L2, L5].map((k, i) => [names[i], s[k]]).filter(([, v]) => v > 0);
+    const known = s[ELEVATION] >= 0 && s[AZIMUTH] >= 0;
+    return {
+        title: system(s)[0] + " " + s[ID],
+        rows: [
+            ...(bands.length ? bands.map(([name, v]) => [name, v + " dB-Hz"]) : [["Signal", "—"]]),
+            ["Elevation", known ? s[ELEVATION] + "°" : "—"],
+            ["Direction", known ? compassName(s[AZIMUTH]) + ", " + s[AZIMUTH] + "°" : "—"],
+            [s[USED] ? "Used for the position" : "Not used"],
+        ],
+    };
 }
 
-function showTip(e) {
-    const at = point(e), s = at ? at.p.s : null;
-    if (s === hover) {
-        if (at) placeTip(tip, canvas, at);
-        return;
-    }
+function mark(s) {
+    if (s === hover) return;
     hover = s;
     draw();
-    if (!s) {
-        tip.hidden = true;
-        return;
-    }
-    tip.replaceChildren();
-    line(tip, "polar-tip-value", system(s)[0] + " " + s[ID]);
-    const bands = [["L1", s[SIGNAL]], ["L2", s[L2] ?? -1], ["L5", s[L5] ?? -1]].filter(([, v]) => v > 0);
-    line(tip, "polar-tip-row", bands.length ? bands.map(([b, v]) => b + " " + v + " dB-Hz").join(", ") : "no signal reported");
-    line(tip, "polar-tip-row", s[ELEVATION] + "° up, toward " + compassName(s[AZIMUTH]) + " (" + s[AZIMUTH] + "°)");
-    line(tip, "polar-tip-row", s[USED] ? "used for the position" : "seen only");
-    tip.hidden = false;
-    placeTip(tip, canvas, at);
 }
 
-function hideTip() {
-    if (!hover) return;
-    hover = null;
-    tip.hidden = true;
-    draw();
+function point(x, y) {
+    let over = null, near = 14;
+    for (const p of placed) {
+        const d = Math.hypot(p.x - x, p.y - y) - p.r;
+        if (d < near) { near = d; over = p.s; }
+    }
+    mark(over);
+    return over && satellite(over);
 }
 
 function describe() {
@@ -116,22 +110,19 @@ function key() {
 
 function refresh() {
     hover = null;
-    tip.hidden = true;
     describe();
     key();
     draw();
+    retell();
 }
 
 export function init() {
     canvas = document.getElementById("chart-sky");
     if (!canvas) return;
     panel = canvas.closest(".polar-panel");
-    tip = panel.querySelector(".polar-tip");
     legend = panel.querySelector(".polar-legend");
     sub = panel.querySelector(".polar-sub");
-    canvas.addEventListener("pointermove", showTip);
-    canvas.addEventListener("pointerdown", showTip);
-    canvas.addEventListener("pointerleave", hideTip);
+    retell = tooltip(canvas.parentElement, point, () => mark(null));
     if (window.ResizeObserver) new ResizeObserver(draw).observe(canvas.parentElement);
 }
 

@@ -1,8 +1,12 @@
 import { compact } from './chart.js';
+import { tooltip } from './tip.js';
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
-let panel, grid, sub, ring = null, measure = "messages";
+let panel, grid, sub, frame, retell, ring = null, measure = "messages";
+const tips = new Map();
+
+const clock = (h) => String(h).padStart(2, "0") + ":00";
 
 const mean = (list) => (list.length ? list.reduce((a, b) => a + b, 0) / list.length : null);
 
@@ -29,9 +33,6 @@ const day = (d) => d.getFullYear() * 400 + d.getMonth() * 32 + d.getDate();
 // counted over the hour, so the hour under way is not whole yet
 const COUNTED = ["messages", "vessels"];
 
-// Today against the six days before it, hour by hour on the grid's own columns: the band runs from
-// their lowest to their highest with the median in it, the line is today up to now. With fewer than
-// three earlier days there is no band yet.
 function trend(cells, word, W) {
     const at = (back, h) => {
         const d = new Date();
@@ -48,7 +49,6 @@ function trend(cells, word, W) {
     const lo = COUNTED.includes(measure) ? 0 : Math.min(...all), hi = Math.max(...all), H = 84, cw = (W - 46) / 24;
     const x = (h) => h * (cw + 2) + cw / 2, y = (v) => 8 + (H - 16) * (1 - (hi > lo ? (v - lo) / (hi - lo) : 0.5));
     const p = (h, v) => `${x(h).toFixed(1)} ${y(v).toFixed(1)}`;
-    // a run of hours that all have a value, drawn as one stroke
     const runs = (has) => {
         const out = [];
         for (const h of hours) if (has(h)) has(h - 1) ? out[out.length - 1].push(h) : out.push([h]);
@@ -56,13 +56,38 @@ function trend(cells, word, W) {
     };
     const usual = runs((h) => !!band[h]);
     let g = usual.map((r) => `<path class="busy-band" d="M${r.map((h) => p(h, band[h][2])).join("L")}L${r.slice().reverse().map((h) => p(h, band[h][0])).join("L")}Z"/>`).join("");
-    // dotted along the lowest and the highest, dashed along the median
     for (const [k, cls] of [[0, "busy-edge"], [1, "busy-median"], [2, "busy-edge"]]) g += usual.map((r) => `<path class="${cls}" d="M${r.map((h) => p(h, band[h][k])).join("L")}"/>`).join("");
     g += runs((h) => h <= whole && today[h] !== undefined).map((r) => `<path class="busy-today" d="M${r.map((h) => p(h, today[h])).join("L")}"/>`).join("");
     if (today[now] !== undefined) g += `<circle class="${whole < now ? "busy-now" : "busy-now whole"}" cx="${x(now).toFixed(1)}" cy="${y(today[now]).toFixed(1)}" r="3.5"/>`;
     const short = (v) => word(v).split(" ")[0];
-    g += hours.map((h) => (band[h] || today[h] !== undefined ? `<rect x="${(h * (cw + 2)).toFixed(1)}" y="0" width="${cw.toFixed(1)}" height="${H}" fill="transparent"><title>${String(h).padStart(2, "0")}:00${today[h] !== undefined ? ` · today ${word(today[h])}${h > whole ? ", so far" : ""}` : ""}${band[h] ? ` · the days before ${short(band[h][0])} to ${word(band[h][2])}` : ""}</title></rect>` : "")).join("");
+    for (const h of hours) {
+        const rows = [];
+        if (today[h] !== undefined) rows.push(["Today", word(today[h]) + (h > whole ? ", so far" : "")]);
+        if (band[h]) rows.push(["Before", `${short(band[h][0])} to ${word(band[h][2])}`]);
+        if (!rows.length) continue;
+        tips.set(clock(h), rows);
+        g += `<rect data-hour="${h}" data-tip="${clock(h)}" x="${(h * (cw + 2) - 1).toFixed(1)}" y="0" width="${(cw + 2).toFixed(1)}" height="${H}" fill="transparent"/>`;
+    }
     return [`<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${g}</svg>`, short(hi), short(lo), usual.length > 0];
+}
+
+function unmark() {
+    frame.remove();
+    grid.querySelector(".busy-at")?.classList.remove("busy-at");
+}
+
+function point(x, y, target) {
+    unmark();
+    const over = target?.closest("[data-tip]");
+    if (!over) return null;
+    const { hour, tip: title } = over.dataset, column = [...grid.querySelectorAll(`.busy-cell[data-hour="${hour}"]`)];
+    const cells = over.matches(".busy-cell") ? [over] : column;
+    const [box, spot, first, last, foot] = [grid, over, cells[0], cells[cells.length - 1], column[column.length - 1]].map((e) => e.getBoundingClientRect());
+    const left = first.left - box.left, top = first.top - box.top;
+    frame.style.cssText = `left:${left}px;top:${top}px;width:${first.width}px;height:${last.bottom - first.top}px`;
+    grid.append(frame);
+    grid.querySelector(`rect[data-hour="${hour}"]`)?.classList.add("busy-at");
+    return { title, rows: tips.get(title), left, right: left + first.width, top: spot.top - box.top, floor: foot.bottom - box.top };
 }
 
 function draw() {
@@ -76,6 +101,7 @@ function draw() {
     const values = [...cells.values()], lo = Math.min(...values), hi = Math.max(...values);
 
     grid.replaceChildren();
+    tips.clear();
     const add = (cls, text = "") => {
         const e = document.createElement("span");
         e.className = cls;
@@ -91,18 +117,20 @@ function draw() {
         add("busy-day", DAYS[d.getDay()] + " " + d.getDate());
         for (let h = 0; h < 24; h++) {
             const v = cells.get(day(d) * 24 + h), cell = add("busy-cell");
+            cell.dataset.hour = h;
             if (v === undefined) continue;
             cell.style.opacity = hi > lo ? 0.15 + (0.85 * (v - lo)) / (hi - lo) : 1;
             cell.classList.add("busy-value");
-            cell.title = `${DAYS[d.getDay()]} ${d.getDate()}, ${String(h).padStart(2, "0")}:00 · ${word(v)}`;
+            cell.dataset.tip = `${DAYS[d.getDay()]} ${d.getDate()}, ${clock(h)}`;
+            tips.set(cell.dataset.tip, [[word(v)]]);
         }
     }
-    // the strip's own scale stands beside it, where the grid has its days
     const label = add("busy-day busy-scale"), strip = add("busy-trend");
     const [svg, top = "", bottom = "", ranged] = values.length ? trend(cells, word, strip.clientWidth) : [""];
     strip.innerHTML = svg;
     label.innerHTML = `<small>${top}</small>Today<small>${bottom}</small>`;
     label.hidden = strip.hidden = !svg;
+    retell();
     sub.textContent = values.length ? `Lighter to darker: ${word(lo)} to ${word(hi)}, by local hour. Line: today${ranged ? ", over the range of the six days before" : svg ? "; the range of the days before shows after three of them" : ""}` : none + " in the last 7 days";
 }
 
@@ -111,6 +139,9 @@ export function init() {
     if (!grid) return;
     panel = grid.closest(".graph-panel");
     sub = panel.querySelector(".polar-sub");
+    frame = document.createElement("div");
+    frame.className = "busy-frame";
+    retell = tooltip(grid, point, unmark);
     // the strip under the grid is drawn to the grid's width
     let width = 0;
     if (window.ResizeObserver) new ResizeObserver(() => grid.clientWidth !== width && ((width = grid.clientWidth), draw())).observe(grid);

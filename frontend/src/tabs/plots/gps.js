@@ -5,18 +5,18 @@ import { cssvar } from './polar.js';
 import { decode, merge } from './gnss-data.js';
 import { head, figure } from './head.js';
 import { setup, ART } from './setup.js';
-import { SYSTEMS, SYSTEM, ID, SIGNAL, USED, L2, L5 } from './sky.js';
+import { SYSTEMS, BAND_NAME, SYSTEM, ID, SIGNAL, USED, L2, L5, satellite } from './sky.js';
+import { tooltip } from './tip.js';
 import { gpsTitle } from '../../features/status/health-data.js';
 import { sanitizeString } from '@aiscatcher/core/text.js';
 
 const ORDER = [1, 2, 3, 4];
-const BAND_NAME = { 1: ["L1", "L2", "L5"], 2: ["G1", "G2", "G3"], 3: ["E1", "E5b", "E5a"], 4: ["B1", "B3", "B2a"] };
 const FIX = { 0: "—", 1: "No fix", 2: "2D", 3: "3D" };
 const SPAN = { "1h": ["day", 30], "3h": ["day", 90], "24h": ["day", 720], "7d": ["week", 1008] };
 
-let root = null, range = "24h", band = 0, allRows = false, selected = null, hover = null, chosen = false, last = [null, -1];
+let root = null, range = "24h", band = 0, allRows = false, selected = null, chosen = false, last = [null, -1];
 let day = null, week = null, sky = null, verdict = null, hidden = false, fetchedAt = 0, askedAt = 0, fetchedFor = null, tailAt = 0, events = [];
-let geometry = null;
+let geometry = null, bars = [], tips = [];
 // the page polls far more often than what is shown changes: the card and the signals are drawn again
 // with a new sky or verdict, the charts of the history only with a new history, range or choice
 let stale = true, shown = "";
@@ -345,36 +345,26 @@ function waterfall() {
     });
 }
 
-function cross() {
-    const tip = $("gps-tip"), line = $("gps-crossline");
-    if (hover === null || !geometry) {
-        tip.hidden = true;
-        line.hidden = true;
-        return;
-    }
-    const { d, X, cw } = geometry, i = hover, xpos = X(i) + cw / 2;
-    line.hidden = false;
-    line.style.left = xpos + "px";
-    const rows = lines(d).map((l) => (l.s[i] ? `<div class="gps-tr"><i class="gps-line" style="border-color:${l.color};border-top-style:${l.b ? "dashed" : "solid"}"></i>${l.label}<em>${l.s[i]}</em></div>` : "")).join("");
-    const p = d.position[i], ev = d === day ? events.find((e) => i >= e.from && i <= e.to) : null;
-    tip.innerHTML = `<b>${dayClock(d.time(i))}</b>${ev ? ` · <span style="color:var(${KINDS[ev.kind][1]})">${KINDS[ev.kind][0].toLowerCase()}</span>` : ""}` +
-        (d.reports[i] === null ? `<div class="gps-tr">No receiver data</div>` : rows +
-            `<div class="gps-tr gps-tsep">Satellites used<em>${d.used[i] ?? "—"} of ${d.seen[i] ?? "—"}</em></div><div class="gps-tr">Fix<em>${FIX[d.fix[i]] || "—"}</em></div>` +
-            `<div class="gps-tr">HDOP<em>${d.hdop[i] ? (d.hdop[i] / 10).toFixed(1) : "—"}</em></div><div class="gps-tr">Position deviation<em>${p ? Math.hypot(...p).toFixed(1) + " m" : "—"}</em></div>`);
-    tip.hidden = false;
-    const host = $("gps-hist-plot").getBoundingClientRect();
-    tip.style.left = Math.max(0, Math.min(host.width - tip.offsetWidth - 4, xpos < host.width / 2 ? xpos + 14 : xpos - tip.offsetWidth - 14)) + "px";
-    tip.style.top = (geometry.lanes.sig[0] + 8) + "px";
-}
+const retell = () => tips.forEach((show) => show());
 
-function onPoint(e) {
-    if (!geometry) return;
-    const box = $("gps-hist-plot").getBoundingClientRect(), px = e.clientX - box.left, { L, pw, from, n } = geometry;
-    const i = Math.floor(((px - L) / pw) * n) + from;
-    const next = px < L || px > L + pw || i < from || i >= from + n ? null : i;
-    if (next === hover) return;
-    hover = next;
-    cross();
+function sample(x) {
+    if (!geometry) return null;
+    const { d, X, L, pw, cw, from, n, lanes } = geometry, i = Math.floor(((x - L) / pw) * n) + from;
+    if (x < L || i < from || i >= from + n) return null;
+    const left = X(i) + cw / 2, p = d.position[i], ev = d === day ? events.find((e) => i >= e.from && i <= e.to) : null, rows = [];
+    $("gps-crossline").hidden = false;
+    $("gps-crossline").style.left = left + "px";
+    if (ev) rows.push([KINDS[ev.kind][0], "", `var(${KINDS[ev.kind][1]})`]);
+    if (d.reports[i] !== null)
+        rows.push(
+            ...lines(d).filter((l) => l.s[i]).map((l) => [l.label, l.s[i], l.color, l.b]),
+            ["Satellites used", `${d.used[i] ?? "—"} of ${d.seen[i] ?? "—"}`],
+            ["Fix", FIX[d.fix[i]] || "—"],
+            ["HDOP", d.hdop[i] ? (d.hdop[i] / 10).toFixed(1) : "—"],
+            ["Position deviation", p ? Math.hypot(...p).toFixed(1) + " m" : "—"],
+        );
+    else if (ev?.kind !== "gap") rows.push(["No receiver data"]);
+    return { title: dayClock(d.time(i)), rows, left, top: lanes.sig[0] + 8 };
 }
 
 // ---------- now: signals ----------
@@ -387,7 +377,6 @@ function signals() {
     }
     const W = host.clientWidth, x0 = 30, y0 = 8, ph = 200, H = ph + y0 + 44, y = (v) => y0 + ph - (ph * Math.min(v, 55)) / 55;
     const sats = ORDER.flatMap((id) => sky.satellites.filter((s) => s[SYSTEM] === id && (s[SIGNAL] > 0 || s[L2] > 0 || s[L5] > 0)).sort((a, b) => a[ID] - b[ID]));
-    // too narrow for every band: L1 alone, the second bands in the tooltips of the wider screens
     const room = (list, gapSat, gapSys) => Math.floor((W - x0 - 12 - (sats.length - 1) * gapSat - (groups - 1) * gapSys - (list - sats.length)) / Math.max(1, list));
     const groups = new Set(sats.map((s) => s[SYSTEM])).size, all = sats.reduce((n, s) => n + [s[SIGNAL], s[L2], s[L5]].filter((v) => v > 0).length, 0);
     const wide = room(all, 5, 14) >= 4, gapSat = wide ? 5 : 2, gapSys = wide ? 14 : 8;
@@ -400,7 +389,8 @@ function signals() {
     g += `<line x1="${x0}" x2="${W - 4}" y1="${y(0)}" y2="${y(0)}" stroke="${cssvar("--color-border-strong")}"/>`;
     let x = x0 + 6, prev = null, gx = x;
     const label = (id, from, to) => `<text x="${(from + to) / 2}" y="${y(0) + 36}" text-anchor="middle" fill="${cssvar("--color-text")}" font-weight="600">${wide ? SYSTEMS[id][0] : SYSTEMS[id][0].slice(0, 3)}</text>`;
-    for (const s of sats) {
+    bars = sats;
+    for (const [k, s] of sats.entries()) {
         if (prev !== null && prev !== s[SYSTEM]) {
             g += label(prev, gx, x - gapSat);
             x += gapSys;
@@ -409,12 +399,12 @@ function signals() {
         prev = s[SYSTEM];
         const c = cssvar(SYSTEMS[s[SYSTEM]][1]), sx = x;
         for (const [v, b] of bands(s)) {
-            const tip = `${SYSTEMS[s[SYSTEM]][0]} ${s[ID]} ${BAND_NAME[s[SYSTEM]][b]}: ${v} dB-Hz${s[USED] ? "" : ", not used"}`;
-            g += s[USED] ? `<rect x="${x}" y="${y(v)}" width="${bw}" height="${y(0) - y(v)}" rx="2" fill="${c}" fill-opacity="${b ? 0.55 : 1}"><title>${tip}</title></rect>`
-                : `<rect x="${x + 0.75}" y="${y(v)}" width="${bw - 1.5}" height="${y(0) - y(v) - 0.75}" rx="2" fill="none" stroke="${c}" stroke-width="1.5" stroke-dasharray="${b ? "3 2" : ""}"><title>${tip}</title></rect>`;
+            g += s[USED] ? `<rect x="${x}" y="${y(v)}" width="${bw}" height="${y(0) - y(v)}" rx="2" fill="${c}" fill-opacity="${b ? 0.55 : 1}"/>`
+                : `<rect x="${x + 0.75}" y="${y(v)}" width="${bw - 1.5}" height="${y(0) - y(v) - 0.75}" rx="2" fill="none" stroke="${c}" stroke-width="1.5" stroke-dasharray="${b ? "3 2" : ""}"/>`;
             x += bw + 1;
         }
         x -= 1;
+        g += `<rect data-sat="${k}" x="${sx - gapSat / 2}" y="${y0}" width="${x - sx + gapSat}" height="${ph}" fill="transparent"/>`;
         if (bw >= 7) g += `<text x="${(sx + x) / 2}" y="${y(0) + 13}" text-anchor="middle" fill="${ink}" font-size="${bw >= 12 ? 10 : 9}">${s[ID]}</text>`;
         x += gapSat;
     }
@@ -543,27 +533,27 @@ function draw(history = true) {
     status();
     if (bare) return;
     signals();
-    if (!history) return;
+    if (!history) return retell();
     stale = false;
     document.querySelectorAll("#gps [data-gps-range]").forEach((b) => b.classList.toggle("active", b.dataset.gpsRange === range));
     eventList();
     timeline();
     waterfall();
     position();
-    cross();
+    retell();
 }
 
 export function init() {
     root = $("gps");
     if (!root || root.dataset.ready) return;
     root.dataset.ready = "1";
-    const plot = $("gps-hist-plot");
-    plot.addEventListener("pointermove", onPoint);
-    plot.addEventListener("pointerdown", onPoint);
-    plot.addEventListener("pointerleave", () => {
-        hover = null;
-        cross();
-    });
+    tips = [
+        tooltip($("gps-hist-plot"), sample, () => ($("gps-crossline").hidden = true)),
+        tooltip($("gps-signals-plot"), (x, y, target) => {
+            const s = bars[target?.dataset.sat];
+            return s && satellite(s);
+        }),
+    ];
     if (window.ResizeObserver) {
         let width = 0;
         new ResizeObserver(() => {
@@ -597,14 +587,13 @@ export function repaint() {
 export const actions = {
     setGpsRange: (e, d) => {
         range = d.gpsRange;
-        hover = null;
         stale = true;
         update(...last);
     },
     toggleGpsLine: (e, d) => {
         hiddenLines.has(d.line) ? hiddenLines.delete(d.line) : hiddenLines.add(d.line);
         timeline();
-        cross();
+        retell();
     },
     toggleGpsGroup: (e, d) => {
         const id = +d.system;

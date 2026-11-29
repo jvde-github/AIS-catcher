@@ -1,3 +1,5 @@
+import { tooltip } from './tip.js';
+
 const NS = "http://www.w3.org/2000/svg";
 const TEXT = 6.2;
 
@@ -58,9 +60,9 @@ function logarithmic(values) {
 
 export function chart(host, options = {}) {
     host.classList.add("chart");
-    const legend = html("div", "chart-legend", host), svg = node("svg", { role: "img" }, host), tip = html("div", "chart-tip", host);
-    let data = null, width = 0;
-    tip.hidden = true;
+    const legend = html("div", "chart-legend", host), svg = node("svg", { role: "img" }, host);
+    let data = null, width = 0, guide = null, point = () => null;
+    const retell = tooltip(host, (...at) => point(...at), () => guide?.setAttribute("visibility", "hidden"));
 
     function draw(next) {
         if (next) data = next;
@@ -151,34 +153,18 @@ export function chart(host, options = {}) {
             label(svg, m.l + 6 + w / 2, y + 4, mark.text);
         }
 
-        const guide = node("line", { y1: m.t, y2: bottom, class: "chart-guide", visibility: "hidden" }, svg);
+        guide = node("line", { y1: m.t, y2: bottom, class: "chart-guide", visibility: "hidden" }, svg);
         const over = node("rect", { x: m.l, y: m.t, width: pw, height: ph, fill: "none", "pointer-events": "all" }, svg);
-        over.onpointerleave = () => {
-            tip.hidden = true;
-            guide.setAttribute("visibility", "hidden");
-        };
-        over.onpointermove = (e) => {
-            const box = svg.getBoundingClientRect(), px = e.clientX - box.left, v = x0 + ((px - m.l) / pw) * (x1 - x0);
-            const x = xs.reduce((best, c) => (Math.abs(c - v) < Math.abs(best - v) ? c : best), xs[0]);
-            if (x === undefined) return;
+        point = (px, py, target) => {
+            if (target !== over || !xs.length) return null;
+            const v = x0 + ((px - m.l) / pw) * (x1 - x0), x = xs.reduce((best, c) => (Math.abs(c - v) < Math.abs(best - v) ? c : best));
             guide.setAttribute("x1", X(x));
             guide.setAttribute("x2", X(x));
             guide.setAttribute("visibility", "visible");
-            tip.replaceChildren();
-            html("b", "", tip, data.title ? data.title(x) : String(x));
-            for (const s of shown) {
-                const i = s.points.findIndex((p) => p.x === x);
-                if (i < 0 || !Number.isFinite(s.points[i].y)) continue;
-                const row = html("div", "", tip);
-                paint(html("i", "", row), "background", s.color);
-                row.append(`${s.label}: ${compact(s.points[i].y)}`);
-            }
-            tip.hidden = false;
-            const top = host.getBoundingClientRect().top, y = e.clientY - top, h = tip.offsetHeight;
-            tip.style.top = (y + 12 + h <= Math.min(host.clientHeight, innerHeight - top) ? y + 12 : Math.max(0, y - 12 - h)) + "px";
-            tip.style.left = px > W / 2 ? "" : px + 12 + "px";
-            tip.style.right = px > W / 2 ? W - px + 12 + "px" : "";
+            const read = shown.map((s) => [s, s.points.find((p) => p.x === x)?.y]).filter(([, y]) => Number.isFinite(y));
+            return { title: data.title ? data.title(x) : String(x), rows: read.map(([s, y]) => [s.label, compact(y), `var(${s.color})`]) };
         };
+        retell();
     }
 
     new ResizeObserver(() => {

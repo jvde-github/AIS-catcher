@@ -1,13 +1,14 @@
 
 import { getDistanceConversion, getDistanceUnit } from '../../core/units.js';
-import { cssvar, angle, compassName, frame, disc, spokes, ring, rim, pill, compass, line, placeTip, legendItem } from './polar.js';
+import { cssvar, angle, compassName, frame, disc, spokes, ring, rim, pill, compass, legendItem } from './polar.js';
+import { tooltip } from './tip.js';
 
 const STEPS = 9;
 const TOWARD = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"];
 const ROUND = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000];
 const PERIODS = { hour: ["minute", 60], day: ["hour", 24], week: ["day", 7] };
 
-let canvas, tip, legend, sub, panel;
+let canvas, retell, legend, sub, panel;
 let data = null, history = null, period = "day", measure = "n", hover = null, geometry = null;
 
 const hex = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
@@ -134,43 +135,30 @@ function band(r) {
     return distance(edge(r)) + " to " + distance(edge(r + 1)) + " " + unit;
 }
 
-function point(e) {
+function cellAt(px, py) {
     if (!geometry || !shown()) return null;
-    const box = canvas.getBoundingClientRect(), x = e.clientX - box.left - geometry.cx, y = e.clientY - box.top - geometry.cy;
+    const x = px - geometry.cx, y = py - geometry.cy;
     const r = Math.floor((Math.hypot(x, y) / geometry.R) * geometry.rings);
     if (r >= geometry.rings) return null;
     const deg = ((Math.atan2(y, x) * 180) / Math.PI + 90 + 360) % 360;
     const a = Math.min(data.directions - 1, Math.floor((deg * data.directions) / 360));
-    return shown().n[cell(a, r)] ? { a, r, x: e.clientX - box.left, y: e.clientY - box.top } : null;
+    return shown().n[cell(a, r)] ? { a, r } : null;
 }
 
-function showTip(e) {
-    const at = point(e);
-    if ((at && hover && at.a === hover.a && at.r === hover.r) || (!at && !hover)) {
-        if (at) placeTip(tip, canvas, at);
-        return;
-    }
+function mark(at) {
+    if (at?.a === hover?.a && at?.r === hover?.r) return;
     hover = at;
     draw();
-    if (!at) {
-        tip.hidden = true;
-        return;
-    }
-    const s = shown(), i = cell(at.a, at.r), w = 360 / data.directions, level = s.level[i];
-    tip.replaceChildren();
-    line(tip, "polar-tip-value", measure === "n" ? count(s.n[i]) + " messages" : level === null ? "no signal level" : level.toFixed(1) + " dB");
-    line(tip, "polar-tip-row", compassName((at.a + 0.5) * w) + ", " + at.a * w + "° to " + (at.a + 1) * w + "°");
-    line(tip, "polar-tip-row", band(at.r));
-    line(tip, "polar-tip-row", measure === "n" ? (level === null ? "no signal level" : "average " + level.toFixed(1) + " dB") : count(s.n[i]) + " messages");
-    tip.hidden = false;
-    placeTip(tip, canvas, at);
 }
 
-function hideTip() {
-    if (!hover) return;
-    hover = null;
-    tip.hidden = true;
-    draw();
+function point(x, y) {
+    mark(cellAt(x, y));
+    if (!hover) return null;
+    const { a, r } = hover, s = shown(), i = cell(a, r), w = 360 / data.directions, level = s.level[i];
+    return {
+        title: compassName((a + 0.5) * w) + ", " + a * w + "° to " + (a + 1) * w + "°",
+        rows: [["Distance", band(r)], ["Messages", count(s.n[i])], ["Average signal", level === null ? "—" : level.toFixed(1) + " dB"]],
+    };
 }
 
 function describe() {
@@ -218,22 +206,19 @@ function refresh() {
     panel.querySelectorAll("[data-period]").forEach((b) => b.classList.toggle("active", b.dataset.period === period));
     panel.querySelectorAll("[data-measure]").forEach((b) => b.classList.toggle("active", b.dataset.measure === measure));
     hover = null;
-    if (tip) tip.hidden = true;
     describe();
     key();
     draw();
+    retell();
 }
 
 export function init() {
     canvas = document.getElementById("chart-coverage");
     if (!canvas) return;
     panel = canvas.closest(".graph-panel");
-    tip = panel.querySelector(".polar-tip");
     legend = panel.querySelector(".polar-legend");
     sub = panel.querySelector(".polar-sub");
-    canvas.addEventListener("pointermove", showTip);
-    canvas.addEventListener("pointerdown", showTip);
-    canvas.addEventListener("pointerleave", hideTip);
+    retell = tooltip(canvas.parentElement, point, () => mark(null));
     if (window.ResizeObserver) new ResizeObserver(draw).observe(canvas.parentElement);
 }
 

@@ -91,19 +91,6 @@ export function compass(f) {
     });
 }
 
-export function line(parent, cls, text) {
-    const el = document.createElement("div");
-    el.className = cls;
-    el.textContent = text;
-    parent.append(el);
-}
-
-export function placeTip(tip, canvas, at) {
-    const box = canvas.getBoundingClientRect();
-    tip.style.left = Math.max(0, Math.min(box.width - tip.offsetWidth, at.x + 12)) + "px";
-    tip.style.top = Math.max(0, Math.min(box.height - tip.offsetHeight, at.y + 12)) + "px";
-}
-
 export function legendItem(legend, cls, text, color) {
     if (cls) {
         const mark = document.createElement("span");

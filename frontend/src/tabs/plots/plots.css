@@ -65,10 +65,6 @@
     border: none;
 }
 
-.chart {
-    position: relative;
-}
-
 .chart svg {
     display: block;
     width: 100%;
@@ -122,29 +118,44 @@
     background: color-mix(in srgb, currentColor 30%, transparent);
 }
 
-.chart-tip {
+.plot-tip {
     position: absolute;
     z-index: 2;
-    padding: 6px 8px;
-    border: 1px solid var(--color-tooltip-border);
+    padding: 6px 9px;
+    border: 1px solid var(--color-border);
     border-radius: var(--radius-md);
-    background: var(--color-tooltip);
-    color: var(--color-chart-ink);
-    font-size: 12px;
+    background: var(--color-surface-raised);
+    box-shadow: var(--shadow-sm);
+    color: var(--color-text-muted);
+    font-size: var(--fs-sm);
+    line-height: 1.5;
+    text-align: left;
     white-space: nowrap;
     pointer-events: none;
 }
 
-.chart-tip b {
-    display: block;
-    margin-bottom: 2px;
+.plot-tip b {
+    color: var(--color-text-strong);
+    font-size: var(--fs-md);
+    font-weight: var(--fw-semibold);
 }
 
-.chart-tip i {
-    display: inline-block;
-    width: 10px;
-    height: 10px;
-    margin-right: 6px;
+.plot-tip div {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.plot-tip i {
+    width: 14px;
+}
+
+.plot-tip em {
+    margin-left: auto;
+    padding-left: 10px;
+    color: var(--color-text-strong);
+    font-style: normal;
+    font-variant-numeric: tabular-nums;
 }
 
 :root {
@@ -214,7 +225,6 @@
 }
 
 .polar-plot {
-    position: relative;
     max-width: 640px;
     margin: 10px auto 6px;
     aspect-ratio: 1;
@@ -222,26 +232,6 @@
 
 .polar-plot canvas {
     display: block;
-    touch-action: none;
-}
-
-.polar-tip {
-    position: absolute;
-    padding: 6px 9px;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
-    background: var(--color-surface-raised);
-    box-shadow: var(--shadow-sm);
-    color: var(--color-text-muted);
-    font-size: var(--fs-sm);
-    white-space: nowrap;
-    pointer-events: none;
-}
-
-.polar-tip-value {
-    color: var(--color-text-strong);
-    font-size: var(--fs-md);
-    font-weight: var(--fw-semibold);
 }
 
 .polar-legend {
@@ -349,13 +339,32 @@
 }
 
 .busy-cell {
+    position: relative;
     height: 22px;
     border-radius: 3px;
     background: var(--color-surface-alt);
 }
 
+.busy-cell::before {
+    content: "";
+    position: absolute;
+    inset: -1px;
+}
+
 .busy-cell.busy-value {
     background: var(--color-chart-4);
+}
+
+.busy-frame {
+    position: absolute;
+    border-radius: 3px;
+    outline: 2px solid var(--color-text-strong);
+    pointer-events: none;
+}
+
+.busy-at {
+    fill: var(--color-chart-ink);
+    fill-opacity: 0.18;
 }
 
 .busy-hour {
@@ -366,7 +375,6 @@
     white-space: nowrap;
 }
 
-/* today against the days before, on the columns of the grid */
 .busy-trend {
     grid-column: 2 / -1;
     margin-top: 6px;
