@@ -657,8 +657,8 @@ namespace Services
 		const Route *r = route(path);
 		if (!offered(r))
 		{
-			response = Response::problem(404, "Not found", "Not offered here: this server lists the vessels within an area (" + href("/api/v1/vessels") +
-																	 "?bbox=west,south,east,north) and one vessel (" + href("/api/v1/vessels/{mmsi}") + ").");
+			response = Response::problem(404, "Not found", "Not offered here: this server lists vessels by area or MMSI (" + href("/api/v1/vessels") +
+																	 "?bbox=west,south,east,north or ?mmsi=a,b,c) and one vessel (" + href("/api/v1/vessels/{mmsi}") + ").");
 			response.cors = true;
 			return true;
 		}
@@ -1129,11 +1129,19 @@ namespace Services
 		}
 		if (query.nearest && !query.circle)
 			return Response::problem(400, "Bad request", "sort=distance needs near.");
-		if (spec.area_only)
+		if (spec.area_only && !query.mmsi.empty())
+		{
+			if (query.mmsi.size() > (std::size_t)ROWS_A_CALL)
+				return Response::problem(400, "Bad request", "mmsi takes at most " + std::to_string(ROWS_A_CALL) + " MMSIs here.");
+			// with a box the hub reads its snapshot, without one the table under its lock
+			if (!query.box)
+				query.area = ShipSource::Box{-180, -90, 180, 90}, query.box = true;
+		}
+		else if (spec.area_only)
 		{
 			const std::string side = std::to_string(AREA_MAX_DEG) + " degrees a side";
 			if (!query.box || query.circle)
-				return Response::problem(400, "Bad request", "This server lists vessels within an area: give bbox=west,south,east,north, at most " + side + ".");
+				return Response::problem(400, "Bad request", "This server lists vessels by area or MMSI: give bbox=west,south,east,north, at most " + side + ", or mmsi=a,b,c.");
 			const ShipSource::Box &a = query.area;
 			if ((a.west <= a.east ? a.east - a.west : 360 - (a.west - a.east)) > AREA_MAX_DEG || a.north - a.south > AREA_MAX_DEG)
 				return Response::problem(400, "Bad request", "bbox may span at most " + side + " here.");
