@@ -894,7 +894,8 @@ namespace Services
 					long long x = 0;
 					if (!Util::Parse::Digits(part, x, 10) || x > max)
 						return false;
-					out.push_back(x);
+					if (!has(out, x))
+						out.push_back(x);
 				}
 				return true;
 			}
@@ -1129,15 +1130,9 @@ namespace Services
 		}
 		if (query.nearest && !query.circle)
 			return Response::problem(400, "Bad request", "sort=distance needs near.");
-		if (spec.area_only && !query.mmsi.empty())
-		{
-			if (query.mmsi.size() > (std::size_t)ROWS_A_CALL)
-				return Response::problem(400, "Bad request", "mmsi takes at most " + std::to_string(ROWS_A_CALL) + " MMSIs here.");
-			// with a box the hub reads its snapshot, without one the table under its lock
-			if (!query.box)
-				query.area = ShipSource::Box{-180, -90, 180, 90}, query.box = true;
-		}
-		else if (spec.area_only)
+		if (spec.area_only && query.mmsi.size() > (std::size_t)ROWS_A_CALL)
+			return Response::problem(400, "Bad request", "mmsi takes at most " + std::to_string(ROWS_A_CALL) + " MMSIs here.");
+		if (spec.area_only && query.mmsi.empty())
 		{
 			const std::string side = std::to_string(AREA_MAX_DEG) + " degrees a side";
 			if (!query.box || query.circle)
@@ -1148,7 +1143,8 @@ namespace Services
 		}
 
 		DB &db = tracker.ships();
-		const std::time_t now = std::time(nullptr), shown = now - db.timeHistory();
+		// vessels asked for by MMSI come however long ago they were heard
+		const std::time_t now = std::time(nullptr), shown = query.mmsi.empty() ? now - db.timeHistory() : 0;
 		std::time_t start = now, floor = shown;
 		bool full = true;
 		Heard after{0, 0};
@@ -1170,16 +1166,22 @@ namespace Services
 		else if (!from.empty())
 			return badCursor();
 
-		// the rows of this page under one lock, written under the next: a ship
-		// gone between the two is left out, one changed is written as it is now
+		// the rows are picked first and written under a later lock: a ship gone in between is left out,
+		// one changed is written as it is now
 		std::vector<Heard> rows;
-		const std::time_t as_of = ships.forEachShip(now, floor, query.box ? &query.area : nullptr, [&](const Ship &s) {
-			if (!view.passes(s, now) || !query.passes(s, now))
+		const auto take = [&](const Ship &s) {
+			if (s.last_signal < floor || !view.passes(s, now) || !query.passes(s, now))
 				return;
 			const Heard h{query.order(s), s.mmsi};
 			if (!paging || after < h)
 				rows.push_back(h);
-		});
+		};
+		std::time_t as_of = now;
+		if (query.mmsi.empty())
+			as_of = ships.forEachShip(now, floor, query.box ? &query.area : nullptr, take);
+		else
+			for (long long m : query.mmsi)
+				db.withShip((uint32_t)m, [&](const Ship &s, int) { take(s); });
 		if (!paging)
 			start = as_of;
 		const bool more = (long long)rows.size() > limit;

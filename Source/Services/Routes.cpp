@@ -110,7 +110,7 @@ namespace Services
 
 		std::vector<Route> make()
 		{
-			const Param LIMIT = query("limit", integer(1, 1000, 100), "Rows on a page. A limited server gives 100 unless asked for more, 1000 at most; every 100 rows of a page count as one call, and a page larger than the hour has left is cut to what is left");
+			const Param LIMIT = query("limit", integer(1, 1000, 100), "Rows on a page. A limited server gives 100 unless asked for more, 1000 at most, or 300 if area_only; every 100 rows of a page count as one call, and a page larger than the hour has left is cut to what is left");
 			const Param CURSOR = query("cursor", TEXT, "What meta.next or meta.poll gave; without one a listing starts");
 			const Param VIEW = query("view", oneOf({"brief", "full"}) + ",\"default\":\"full\"", "brief answers a short form with only the main fields, and says how to get the rest; a limited server answers short rows and refuses full");
 			const Param EVENT_CURSOR = query("cursor", TEXT, "An event's id, or what meta.next or meta.poll gave: the events after it. Without one, the newest page");
@@ -140,7 +140,7 @@ namespace Services
 					 query("bbox", TEXT, "west,south,east,north in degrees: vessels inside the box"),
 					 query("near", TEXT, "lat,lon in degrees: vessels within radius_nm of it"),
 					 query("radius_nm", "\"type\":\"number\",\"exclusiveMinimum\":0,\"maximum\":1000,\"default\":10", "With near: nautical miles"),
-					 list("mmsi", integer(0, 999999999), "Only these vessels"),
+					 list("mmsi", integer(0, 999999999), "Only these vessels, however long ago they were heard"),
 					 list("stations", integer(0, 2147483647), "Vessels one of these stations heard in the last hour"),
 					 list("class", oneOf(names(VESSEL_CLASSES, N_VESSEL_CLASSES)), "Vessels of these classes"),
 					 list("nav_status", oneOf(names(NAV_STATUSES, N_NAV_STATUSES)), "Vessels with these navigational statuses"),
