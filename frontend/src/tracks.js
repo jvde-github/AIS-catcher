@@ -237,12 +237,11 @@ function updateTrackColorInputs() {
     }
 }
 
-// Only one of the two coloring blocks is on screen at a time: the per-class
-// pickers, or the palette with its scale.
+// The per-class pickers, or the palette with its scale; the predictor's lines use the scale too.
 function updateTrackColorModeUI() {
     const speed = settings.track_color_mode === "speed";
     document.querySelectorAll(".track-class-color").forEach((el) => el.classList.toggle("hidden", speed));
-    document.querySelectorAll(".track-speed-color").forEach((el) => el.classList.toggle("hidden", !speed));
+    document.querySelectorAll(".track-speed-color").forEach((el) => el.classList.toggle("hidden", !speed && !settings.show_predictor));
     updateSpeedLegend();
 }
 
@@ -297,6 +296,7 @@ effects({
     track_speed_max: () => updateSpeedLegend(),
     track_speed_palette: () => updateSpeedLegend(),
     track_color_mode: () => updateTrackColorModeUI(),
+    show_predictor: () => updateTrackColorModeUI(),
 });
 
 register({

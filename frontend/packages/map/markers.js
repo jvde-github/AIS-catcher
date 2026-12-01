@@ -15,6 +15,7 @@ import Text from "ol/style/Text.js";
 import Polygon from "ol/geom/Polygon.js";
 import Point from "ol/geom/Point.js";
 import LineString from "ol/geom/LineString.js";
+import MultiLineString from "ol/geom/MultiLineString.js";
 import { fromLonLat } from "ol/proj.js";
 
 import { calcOffset1M, calcMove, shipOutlineLocal } from "@aiscatcher/core/geo.js";
@@ -257,28 +258,28 @@ export function create(opts) {
 
         // an AIS target's vector, minute marks, heading line and turn flag as SN.1/Circ.243 draws them
         if (feature.predictedAt) {
-            const dark = "rgba(0, 0, 0, 0.7)", light = "rgba(255, 255, 255, 0.95)";
+            // the speed colour half way to white: the dark ends of the scales are lost on the edge
+            const edge = "rgba(16, 32, 44, 0.65)", ink = `rgb(${hexToRgb(feature.speedColor).map(v => Math.round((v + 255) / 2))})`;
             const px = n => n * resolution;
-            const cased = (geometry, width, dash) => [
-                new Style({ geometry, stroke: stroke(dark, width + 2, dash) }),
-                new Style({ geometry, stroke: stroke(light, width, dash) })];
             const from = (p, bearing, len) => new LineString([p, [p[0] + len * Math.sin(bearing * DEG), p[1] + len * Math.cos(bearing * DEG)]]);
             const across = (p, bearing, len) => from([p[0] - len / 2 * Math.cos(bearing * DEG), p[1] + len / 2 * Math.sin(bearing * DEG)], bearing + 90, len);
-            const styles = cased(undefined, 2, [4, 4]);
             const start = feature.getGeometry().getFirstCoordinate(), [ex, ey] = feature.predictedAt;
             const reach = Math.hypot(ex - start[0], ey - start[1]);
-            const marks = feature.marks || [];
-            if (reach / (marks.length + 1) >= px(16))
-                for (const m of marks)
-                    styles.push(...cased(across(m.at, m.bearing, px(7)), 1.5));
-            // a minute of the ship's way rather than the standard's fixed length: in proportion at every zoom
-            const minute = reach / (feature.minutes || 6);
-            const heading = from(start, feature.heading, Math.min(Math.max(minute, px(12)), px(48 * (s.icon_scale || 1))));
-            styles.push(...cased(heading, 1.25));
+            // half a minute of the ship's way: in proportion at every zoom, the flag clear of the first mark
+            const heading = from(start, feature.heading, Math.min(Math.max(reach / (feature.minutes || 6) / 2, px(12)), px(30 * (s.icon_scale || 1))));
+            const thin = [heading];
             if (feature.turning)
-                styles.push(...cased(from(heading.getLastCoordinate(), feature.heading + (feature.turning === "starboard" ? 90 : -90), px(8)), 1.25));
-            styles.push(new Style({ geometry: new Point(feature.predictedAt), image: new CircleStyle({ radius: 3.5, fill: new Fill({ color: light }), stroke: new Stroke({ color: dark, width: 1.5 }) }) }));
-            return styles;
+                thin.push(from(heading.getLastCoordinate(), feature.heading + (feature.turning === "starboard" ? 90 : -90), px(8)));
+            const marks = feature.marks || [];
+            if (reach / (marks.length + 1) >= px(24))
+                for (const m of marks) thin.push(across(m.at, m.bearing, px(7)));
+            const lines = new MultiLineString(thin);
+            return [
+                new Style({ stroke: stroke(edge, 4.5, undefined, "round") }),
+                new Style({ geometry: lines, stroke: stroke(edge, 3.5, undefined, "round") }),
+                new Style({ stroke: stroke(ink, 2, [4, 4]) }),
+                new Style({ geometry: lines, stroke: stroke(ink, 1.25) }),
+                new Style({ geometry: new Point(feature.predictedAt), image: new CircleStyle({ radius: 3, fill: new Fill({ color: ink }), stroke: new Stroke({ color: edge, width: 1.25 }) }) })];
         }
         const line = new Style({ stroke: stroke(c, w, feature.isDashed ? [6, 6] : undefined) });
         if (feature.isDashed) return line;

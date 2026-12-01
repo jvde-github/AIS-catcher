@@ -80,6 +80,8 @@ export function redraw() {
 
     const zoom = map.getView().getZoom();
     const showShapeOutlines = zoom > 11.5;
+    const speedPalette = validPalette(settings.track_speed_palette);
+    const speedTop = Number(settings.track_speed_max) || 20;
     const showPredictor = settings.show_predictor, predictorMinutes = Number(settings.predictor_minutes) || 6;
     const includeLabels = (settings.show_labels === "dynamic" && showShapeOutlines) || settings.show_labels === "always";
 
@@ -122,6 +124,7 @@ export function redraw() {
                 feature.marks = path.marks.map(m => ({ at: fromLonLat(m.at), bearing: m.bearing }));
                 feature.heading = ship.heading ?? ship.cog;
                 feature.minutes = predictorMinutes;
+                feature.speedColor = bucketColor(speedPalette, speedBucket(ship.speed, speedTop));
                 feature.turning = turnSide(ship.turn);
                 trackVector.addFeature(feature);
             }
@@ -156,8 +159,6 @@ export function redraw() {
 
     const cutoff = trackWindowStart();
     const speedMode = settings.track_color_mode === "speed";
-    const speedPalette = validPalette(settings.track_speed_palette);
-    const speedTop = Number(settings.track_speed_max) || 20;
 
     // Speeds are in tenths of a knot. Unknown is neutral: the bottom of the ramp would read as "stopped".
     const legBucket = (newer, older) => {
