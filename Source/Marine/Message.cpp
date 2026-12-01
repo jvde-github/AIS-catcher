@@ -440,6 +440,25 @@ namespace AIS
 		if (mmsi() == 0)
 			return false;
 
+		// the latitude follows the longitude, one bit shorter; 181 and 91 degrees say not available
+		int at = 0, bits = 28, degree = 600000;
+		switch (type())
+		{
+		case 1: case 2: case 3: case 9: at = 61; break;
+		case 4: case 11: at = 79; break;
+		case 18: case 19: at = 57; break;
+		case 21: at = 164; break;
+		case 28: at = 44; break;
+		case 17: at = 40; bits = 18; degree = 600; break;
+		case 27: at = 44; bits = 18; degree = 600; break;
+		}
+		if (at)
+		{
+			const int lon = getInt(at, bits), lat = getInt(at + bits, bits - 1);
+			if ((std::abs(lon) > 180 * degree && lon != 181 * degree) || (std::abs(lat) > 90 * degree && lat != 91 * degree))
+				return false;
+		}
+
 		int expected = 0;
 		switch (type())
 		{

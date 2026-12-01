@@ -12,6 +12,7 @@
 #
 # Options:
 #   -p, --package    Install from pre-built package (faster, recommended)
+#   -u, --update     Update and keep the installed mode, package or source build
 #   -i, --interactive Source build with interactive feature selection
 #   --no-systemd     Skip systemd service installation (useful for containers)
 #   -h, --help       Display this help message
@@ -39,6 +40,8 @@ Options:
   --package-file FILE        Install this .deb or .rpm instead of downloading one; no source fallback
   -i, --interactive          Source build with interactive feature selection (forces source path)
   -b, --branch               Specify git branch to clone (default: main)
+  -u, --update               Update and keep what is installed: managed or manual mode, package or source build,
+                             and a stopped service stays stopped. Add -p for the package or -b main for a source build
   -M, --managed              Run the service in managed mode (-E ${MANAGED_CONFIG_FILE} ${MANAGED_BIND})
   --no-systemd               Skip systemd service installation (useful for containers)
   --no-user                  Skip user creation and run as root (useful for containers)
@@ -50,6 +53,7 @@ Options:
 
 Examples:
   sudo $0 --package                    # Install from pre-built package
+  sudo $0 --update                     # Update, keeping the mode and the package or source build
   sudo $0                              # Build and install from source (main branch)
   sudo $0 -i                           # Source build, asks per-feature what to include
   sudo $0 -b develop                   # Build from develop branch
@@ -110,6 +114,8 @@ readonly MAKE_JOBS
 
 # Global variables
 INSTALL_PACKAGE=false
+SOURCE_REQUESTED=false
+UPDATE=false
 PACKAGE_FILE=""
 INTERACTIVE=false
 SKIP_SYSTEMD=false
@@ -698,13 +704,14 @@ download_and_install_pkg() {
     log "INFO" "Installing package and dependencies..."
     local install_success=false
     if [[ "$package" == *.rpm ]]; then
-        if dnf -y install "$DEB_TMP_DIR/$package"; then
+        # dnf skips a version already installed, also when a source build replaced its binary
+        if dnf -y install "$DEB_TMP_DIR/$package" && { binary_from_package || dnf -y reinstall "$DEB_TMP_DIR/$package"; }; then
             install_success=true
             log "INFO" "Package installed successfully"
         fi
     else
         # Use --allow-downgrades to handle version conflicts and better error handling
-        local apt_opts=(-y --allow-downgrades -o Dpkg::Options::=--force-confnew)
+        local apt_opts=(-y --reinstall --allow-downgrades -o Dpkg::Options::=--force-confnew)
         if DEBIAN_FRONTEND=noninteractive apt-get install "${apt_opts[@]}" "$DEB_TMP_DIR/$package"; then
             install_success=true
             log "INFO" "Package installed successfully"
@@ -784,6 +791,17 @@ setup_aiscatcher_user() {
         log "INFO" "User aiscatcher already exists"
     fi
     
+    # The receivers' udev rules need plugdev, which Fedora lacks; udev looks it up when it loads them
+    if ! getent group plugdev &>/dev/null; then
+        log "INFO" "Creating plugdev group"
+        if groupadd --system plugdev; then
+            udevadm control --reload-rules 2>/dev/null || true
+            udevadm trigger --subsystem-match=usb 2>/dev/null || true
+        else
+            log "WARN" "Failed to create plugdev group"
+        fi
+    fi
+
     # Add user to necessary groups for SDR device access
     for group in plugdev dialout; do
         if getent group "$group" &>/dev/null; then
@@ -959,8 +977,12 @@ StartLimitBurst=${burst}
     if [ "$SKIP_USER" = false ]; then
         service_content+="
 User=aiscatcher
-Group=aiscatcher
-SupplementaryGroups=plugdev dialout"
+Group=aiscatcher"
+        local group groups=""
+        for group in plugdev dialout; do
+            if getent group "$group" &>/dev/null; then groups+=" $group"; fi
+        done
+        if [[ -n "$groups" ]]; then service_content+=$'\n'"SupplementaryGroups=${groups# }"; fi
     fi
 
     local exec_start="/usr/bin/AIS-catcher -G level debug -o 0 -C ${CONFIG_FILE} @${CMD_FILE}"
@@ -1103,12 +1125,14 @@ parse_arguments() {
             -i|--interactive)
                 log "INFO" "Interactive feature selection requested (forces source build)"
                 INTERACTIVE=true
+                SOURCE_REQUESTED=true
                 INSTALL_REQUESTED=true
                 shift
                 ;;
             -b|--branch)
                 if [[ -n "${2:-}" && "${2:0:1}" != "-" ]]; then
                     BRANCH="$2"
+                    SOURCE_REQUESTED=true
                     INSTALL_REQUESTED=true
                     log "INFO" "Will clone branch: ${BRANCH}"
                     shift 2
@@ -1119,6 +1143,12 @@ parse_arguments() {
             -M|--managed)
                 log "INFO" "Managed mode service requested (-E ${MANAGED_CONFIG_FILE} ${MANAGED_BIND})"
                 MANAGED=true
+                INSTALL_REQUESTED=true
+                shift
+                ;;
+            -u|--update)
+                log "INFO" "Update requested"
+                UPDATE=true
                 INSTALL_REQUESTED=true
                 shift
                 ;;
@@ -1171,6 +1201,10 @@ parse_arguments() {
         esac
     done
 
+    if [[ "$UPDATE" == true && "$MANAGED" == true ]]; then
+        error_exit "--update keeps the installed mode: use --update without -M, or -M without --update to switch to managed mode"
+    fi
+
     # Warn if --branch is ignored because --package was also specified
     if [[ "$INSTALL_PACKAGE" == true && "$BRANCH" != "main" ]]; then
         log "WARN" "--branch is ignored when --package is used (pre-built packages are always Edge)"
@@ -1184,6 +1218,44 @@ parse_arguments() {
 }
 
 
+
+# A source build replaces the package's binary: only the checksum shows it
+binary_from_package() {
+    local binary="/usr/bin/AIS-catcher" changed
+    if [[ "$PKG_MANAGER" == "apt" ]]; then
+        dpkg-query -S "$binary" &>/dev/null || return 1
+        changed=$(dpkg --verify ais-catcher 2>/dev/null) || true
+    else
+        rpm -qf "$binary" &>/dev/null || return 1
+        changed=$(rpm -V ais-catcher 2>/dev/null) || true
+    fi
+    # rpm also reports a changed mode, owner or time: only the checksum (5) or a missing file counts
+    ! grep -qE "^(..5|missing).* ${binary}$" <<< "$changed"
+}
+
+detect_installation() {
+    # with --no-systemd there is no service to read the mode and the user from
+    if [ "$SKIP_SYSTEMD" = false ]; then
+        local unit
+        unit=$(systemctl show "$SERVICE_NAME" --property=ExecStart --property=User) || unit=""
+        if [[ ! "$unit" =~ argv\[\]=[^\ ]*/AIS-catcher(\ [^\;]*)?\; ]]; then
+            error_exit "Cannot tell how ${SERVICE_NAME} runs; nothing was changed. Run the installer with -p -M for managed mode or -p for manual mode"
+        fi
+        if [[ "${BASH_REMATCH[1]}" == *" -E "* ]]; then
+            MANAGED=true
+        fi
+        # a service installed with --no-user runs as root
+        if [[ $'\n'"$unit"$'\n' == *$'\nUser=\n'* ]]; then
+            SKIP_USER=true
+        fi
+    fi
+
+    if [[ "$SOURCE_REQUESTED" == false ]] && { [[ ! -e /usr/bin/AIS-catcher ]] || binary_from_package; }; then
+        INSTALL_PACKAGE=true
+    fi
+
+    log "INFO" "Updating: managed mode ${MANAGED}, package ${INSTALL_PACKAGE}, no user ${SKIP_USER}"
+}
 
 # Install from source
 install_from_source_method() {
@@ -1420,6 +1492,9 @@ main() {
     # Phase 2: Parse arguments first — ensures --help exits cleanly and standalone
     # toggle flags don't hit the installation pre-flight checks unnecessarily.
     parse_arguments "$@"
+    if [[ "$UPDATE" == true ]]; then
+        detect_installation
+    fi
 
     # Phase 3: Cancel any pending watchdog — must happen before any service state change,
     # whether we're on the standalone-toggle path or the full-install path.
@@ -1469,8 +1544,8 @@ main() {
     if [ "$SKIP_SYSTEMD" = false ]; then
         setup_systemd_service
 
-        # Managed installs (-M) are enabled and started by default, regardless of prior state.
-        if [ "$MANAGED" = true ]; then
+        # Managed installs (-M) are enabled and started by default, regardless of prior state, unless updating.
+        if [[ "$MANAGED" == true && "$UPDATE" == false ]]; then
             log "INFO" "Managed mode: enabling and starting ${SERVICE_NAME} by default"
             SERVICE_STATE="true,true"
         fi
