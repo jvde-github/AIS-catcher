@@ -311,7 +311,7 @@ namespace Services
 "destination":{"type":["string","null"],"description":"The destination it broadcasts"},
 "class":{"enum":@CLASSES@,"description":"What it is, as the map draws it"},
 "ship_type":{"type":["integer","null"],"description":"The AIS ship and cargo type, 1 to 99, or an inland ERI type of four digits"},
-"mmsi_type":{"enum":@MMSI_TYPES@,"description":"What kind of station its MMSI and messages say it is"},
+"transponder_type":{"enum":@MMSI_TYPES@,"description":"What kind of AIS transponder its MMSI and messages say it is"},
 "country":{"type":["string","null"],"description":"The flag from the MMSI, ISO 3166 alpha-2"},
 "lat":{"type":["number","null"],"description":"Its last position, degrees"},
 "lon":{"type":["number","null"],"description":"Its last position, degrees"},
@@ -390,12 +390,13 @@ namespace Services
 			{"PlaceVisit", R"J({"allOf":[{"type":"object","required":["mmsi","name"],"properties":{
 "mmsi":{"type":"integer","description":"The vessel's MMSI"},
 "name":{"type":["string","null"],"description":"The name it broadcasts"}}},{"$ref":"#/components/schemas/Stay"}]})J"},
-			{"VesselBrief", R"J({"type":"object","required":["mmsi","class","mmsi_type","last_seen","age_s"],"description":"A vessel as a short row, as view=brief and a limited server answer; a field that is not known is left out","properties":{
+			{"VesselBrief", R"J({"type":"object","required":["mmsi","class","transponder_type","last_seen","age_s"],"description":"A vessel as a short row, as view=brief and a limited server answer; a field that is not known is left out","properties":{
 "mmsi":{"type":"integer","description":"The vessel's MMSI"},
 "name":{"type":"string","description":"The name it broadcasts"},
+"callsign":{"type":"string","description":"Its call sign"},
 "class":{"enum":@CLASSES@,"description":"What it is, as the map draws it"},
 "ship_type":{"type":"integer","description":"The AIS ship and cargo type, 1 to 99, or an inland ERI type of four digits"},
-"mmsi_type":{"enum":@MMSI_TYPES@,"description":"What kind of station its MMSI and messages say it is"},
+"transponder_type":{"enum":@MMSI_TYPES@,"description":"What kind of AIS transponder its MMSI and messages say it is"},
 "country":{"type":"string","description":"The flag from the MMSI, ISO 3166 alpha-2"},
 "lat":{"type":"number","description":"Its last position, degrees"},
 "lon":{"type":"number","description":"Its last position, degrees"},
@@ -406,6 +407,7 @@ namespace Services
 "heading_deg":{"type":"number","description":"True heading, degrees"},
 "nav_status":{"enum":@NAV_STATUSES@,"description":"Its navigational status"},
 "length_m":{"type":"integer","description":"From bow to stern, metres"},
+"beam_m":{"type":"integer","description":"Its beam, from port to starboard, metres"},
 "destination":{"type":"string","description":"The destination it broadcasts"},
 "bound_for":{"type":"string","description":"The name of the port its destination names, when one is recognised"},
 "station_id":{"type":"integer","description":"The station that heard it last, where the caller may see the stations"},

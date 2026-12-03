@@ -91,7 +91,7 @@ namespace Services
 			textOrNull(w, "destination", s.destination);
 			w.kv("class", VESSEL_CLASSES[classOf(s)]);
 			w.kv_or_null("ship_type", s.shiptype, s.shiptype > 0);
-			w.kv("mmsi_type", mmsiTypeOf(s));
+			w.kv("transponder_type", mmsiTypeOf(s));
 			w.kv_or_null("country", s.country_code, s.country_code[0] != 0);
 
 			const bool placed = isValidCoord(s.lat, s.lon);
@@ -201,10 +201,11 @@ namespace Services
 			};
 			w.beginObject().kv("mmsi", (long long)s.mmsi);
 			text("name", s.shipname);
+			text("callsign", s.callsign);
 			w.kv("class", VESSEL_CLASSES[classOf(s)]);
 			if (s.shiptype > 0)
 				w.kv("ship_type", s.shiptype);
-			w.kv("mmsi_type", mmsiTypeOf(s));
+			w.kv("transponder_type", mmsiTypeOf(s));
 			if (s.country_code[0])
 				w.kv("country", std::string(s.country_code));
 			if (isValidCoord(s.lat, s.lon))
@@ -225,6 +226,8 @@ namespace Services
 				w.kv("nav_status", NAV_STATUSES[s.status]);
 			if (s.to_bow != DIMENSION_UNDEFINED && s.to_stern != DIMENSION_UNDEFINED)
 				w.kv("length_m", (int)s.to_bow + (int)s.to_stern);
+			if (s.to_port != DIMENSION_UNDEFINED && s.to_starboard != DIMENSION_UNDEFINED)
+				w.kv("beam_m", (int)s.to_port + (int)s.to_starboard);
 			text("destination", s.destination);
 			if (!bound_for.empty())
 				w.kv("bound_for", bound_for);
