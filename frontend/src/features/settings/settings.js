@@ -15,12 +15,12 @@ import { register } from '../../actions.js';
 
 // everything back to the defaults but the platform, the theme and the vessel filter
 function applyDefaultSettings() {
-    const { tab, android, dark_mode, ship_filter } = settings;
+    const { tab, android, theme, ship_filter } = settings;
     restoreDefaultSettings();
 
     settings.tab = tab;
     settings.android = android;
-    settings.dark_mode = dark_mode;
+    settings.theme = theme;
     if (ship_filter) settings.ship_filter = ship_filter;
     settings.welcome = false;
 
@@ -98,6 +98,7 @@ export function buildSettingsTabs() {
 }
 
 export function syncThemedSettings() {
+    settingsPanel.sync();
     refreshBaseMapRows();
     updateLabelColorRows();
 }

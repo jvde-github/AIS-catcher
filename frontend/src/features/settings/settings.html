@@ -25,9 +25,15 @@
 		</section>
 		<section>
 			<div class="noandroid">
-				<span>Dark Mode</span><span>
-					<input type="checkbox" id="settings_darkmode" data-setting="dark_mode" />
+				<span>Theme</span><span>
+					<select id="settings_theme" data-setting="theme">
+						<option value="light">Light</option>
+						<option value="dark">Dark</option>
+						<option value="system">System</option>
+						<option value="night">Dark at night</option>
+					</select>
 				</span>
+				<small class="st-desc">System follows this device; at night is from 18:00 to 09:00</small>
 			</div>
 			<div>
 				<span>Header tabs</span><span>

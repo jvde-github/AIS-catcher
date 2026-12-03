@@ -85,7 +85,8 @@ const DEFAULT_SETTINGS = {
         targetcard_pinned: false,
         targetcard_pinned_x: null,
         targetcard_pinned_y: null,
-        dark_mode: false,
+        dark_mode: false, // follows theme
+        theme: "",
         show_station: true,
         show_ports: true,
         show_places: true,
@@ -170,6 +171,8 @@ function updateForLegacySettings() {
         if (settings.binary_messages === "highlight") settings.binary_messages = "badge";
     }
 
+    if (!settings.theme) settings.theme = settings.dark_mode ? "dark" : "light";
+
     if (!("showPlanesAtFirst" in settings)) {
         settings.showPlanesAtFirst = true;
         settings.map_overlay.push("Aircraft");
@@ -207,6 +210,7 @@ export function loadSettingsFromURL() {
     }
 
     convertStringSettingsToActual();
+    if (urlParams.has("dark_mode") && !urlParams.has("theme")) settings.theme = settings.dark_mode ? "dark" : "light";
 }
 
 // ─── writing ─────────────────────────────────────────────────────────────────
