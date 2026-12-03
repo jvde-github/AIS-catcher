@@ -67,6 +67,7 @@ namespace Services
 		}
 
 		int classOf(const Ship &s) { return s.shipclass >= 0 && s.shipclass < N_VESSEL_CLASSES ? s.shipclass : 0; }
+		const char *mmsiTypeOf(const Ship &s) { return s.mmsi_type >= 0 && s.mmsi_type < N_MMSI_TYPES ? MMSI_TYPES[s.mmsi_type] : "other"; }
 		int validatedOf(const Ship &s) { return s.getValidated() == 1 || s.getValidated() == 2 ? s.getValidated() : 0; }
 
 		// a two-bit field as the ship keeps it: 0 unknown, 1 one way, 2 the other
@@ -90,7 +91,7 @@ namespace Services
 			textOrNull(w, "destination", s.destination);
 			w.kv("class", VESSEL_CLASSES[classOf(s)]);
 			w.kv_or_null("ship_type", s.shiptype, s.shiptype > 0);
-			w.kv("mmsi_type", s.mmsi_type >= 0 && s.mmsi_type < N_MMSI_TYPES ? MMSI_TYPES[s.mmsi_type] : "other");
+			w.kv("mmsi_type", mmsiTypeOf(s));
 			w.kv_or_null("country", s.country_code, s.country_code[0] != 0);
 
 			const bool placed = isValidCoord(s.lat, s.lon);
@@ -201,6 +202,9 @@ namespace Services
 			w.beginObject().kv("mmsi", (long long)s.mmsi);
 			text("name", s.shipname);
 			w.kv("class", VESSEL_CLASSES[classOf(s)]);
+			if (s.shiptype > 0)
+				w.kv("ship_type", s.shiptype);
+			w.kv("mmsi_type", mmsiTypeOf(s));
 			if (s.country_code[0])
 				w.kv("country", std::string(s.country_code));
 			if (isValidCoord(s.lat, s.lon))

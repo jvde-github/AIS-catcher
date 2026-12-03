@@ -390,6 +390,30 @@ namespace Services
 			{"PlaceVisit", R"J({"allOf":[{"type":"object","required":["mmsi","name"],"properties":{
 "mmsi":{"type":"integer","description":"The vessel's MMSI"},
 "name":{"type":["string","null"],"description":"The name it broadcasts"}}},{"$ref":"#/components/schemas/Stay"}]})J"},
+			{"VesselBrief", R"J({"type":"object","required":["mmsi","class","mmsi_type","last_seen","age_s"],"description":"A vessel as a short row, as view=brief and a limited server answer; a field that is not known is left out","properties":{
+"mmsi":{"type":"integer","description":"The vessel's MMSI"},
+"name":{"type":"string","description":"The name it broadcasts"},
+"class":{"enum":@CLASSES@,"description":"What it is, as the map draws it"},
+"ship_type":{"type":"integer","description":"The AIS ship and cargo type, 1 to 99, or an inland ERI type of four digits"},
+"mmsi_type":{"enum":@MMSI_TYPES@,"description":"What kind of station its MMSI and messages say it is"},
+"country":{"type":"string","description":"The flag from the MMSI, ISO 3166 alpha-2"},
+"lat":{"type":"number","description":"Its last position, degrees"},
+"lon":{"type":"number","description":"Its last position, degrees"},
+"distance_nm":{"type":"number","description":"From the station that heard it, nautical miles"},
+"near_nm":{"type":"number","description":"With near: from that point, nautical miles"},
+"speed_kn":{"type":"number","description":"Speed over ground, knots"},
+"course_deg":{"type":"number","description":"Course over ground, degrees"},
+"heading_deg":{"type":"number","description":"True heading, degrees"},
+"nav_status":{"enum":@NAV_STATUSES@,"description":"Its navigational status"},
+"length_m":{"type":"integer","description":"From bow to stern, metres"},
+"destination":{"type":"string","description":"The destination it broadcasts"},
+"bound_for":{"type":"string","description":"The name of the port its destination names, when one is recognised"},
+"station_id":{"type":"integer","description":"The station that heard it last, where the caller may see the stations"},
+"last_seen":{"type":"string","format":"date-time","description":"When it was last heard"},
+"age_s":{"type":"integer","description":"Seconds since it was last heard"}}})J"},
+			{"VesselList", R"J({"type":"object","required":["data","meta"],"properties":{
+"data":{"type":"array","items":{"anyOf":[{"$ref":"#/components/schemas/Vessel"},{"$ref":"#/components/schemas/VesselBrief"}]}},
+"meta":{"$ref":"#/components/schemas/VesselListMeta"}}})J"},
 			{"VesselDetail", R"J({"allOf":[{"$ref":"#/components/schemas/Vessel"},{"type":"object","required":["destination_port","changes","visits"],"properties":{
 "destination_port":{"type":["object","null"],"description":"The port its destination names, when one is recognised","properties":{
  "unlocode":{"type":"string","description":"The port's UN/LOCODE"},
@@ -562,7 +586,6 @@ namespace Services
 		// the lists: their rows and their meta
 		const char *const LISTS[][3] = {
 			{"StationList", "Station", "ListMeta"},
-			{"VesselList", "Vessel", "VesselListMeta"},
 			{"Track", "TrackPoint", "TrackMeta"},
 			{"VesselVisitList", "VesselVisit", "ListMeta"},
 			{"PlaceList", "Place", "ListMeta"},
@@ -582,6 +605,7 @@ namespace Services
 				const std::pair<std::string, std::string> enums[] = {
 					{"@CLASSES@", quoted(names(VESSEL_CLASSES, N_VESSEL_CLASSES))},
 					{"@MMSI_TYPES@", quoted(names(MMSI_TYPES, N_MMSI_TYPES))},
+					{"@NAV_STATUSES@", nav},
 					{"@NAV_STATUS_OR_NULL@", nav.substr(0, nav.size() - 1) + ",null]"},
 					{"@VALIDATED@", quoted(names(VALIDATED, N_VALIDATED))},
 					{"@BINARY_KINDS@", quoted(names(BINARY_KINDS, N_BINARY_KINDS))},
