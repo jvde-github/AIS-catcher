@@ -392,6 +392,10 @@
     display: none;
 }
 
+.settings-main section div#settings_day {
+    margin-top: var(--space-2);
+}
+
 .settings-main section div.dr-track {
     display: block;
     position: relative;
