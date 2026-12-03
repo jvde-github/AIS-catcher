@@ -30,10 +30,17 @@
 						<option value="light">Light</option>
 						<option value="dark">Dark</option>
 						<option value="system">System</option>
-						<option value="night">Dark at night</option>
+						<option value="scheduled">Scheduled</option>
 					</select>
 				</span>
-				<small class="st-desc">System follows this device; at night is from 18:00 to 09:00</small>
+				<div class="dualrange" id="settings_day" hidden>
+					<div class="dr-track"><div class="dr-fill"></div>
+						<input type="range" class="dr-min" data-setting="day_start" min="0" max="24" step="0.5" />
+						<input type="range" class="dr-max" data-setting="day_end" min="0" max="24" step="0.5" />
+					</div>
+				</div>
+				<small class="st-desc" id="settings_day_label" hidden></small>
+				<small class="st-desc" id="settings_system_desc">System follows the light or dark setting of this device</small>
 			</div>
 			<div>
 				<span>Header tabs</span><span>

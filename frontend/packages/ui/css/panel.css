@@ -388,6 +388,10 @@
     margin: 0;
 }
 
+.settings-main section div.dualrange[hidden] {
+    display: none;
+}
+
 .settings-main section div.dr-track {
     display: block;
     position: relative;

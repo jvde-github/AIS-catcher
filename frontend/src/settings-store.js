@@ -87,6 +87,8 @@ const DEFAULT_SETTINGS = {
         targetcard_pinned_y: null,
         dark_mode: false, // follows theme
         theme: "",
+        day_start: 9,
+        day_end: 18,
         show_station: true,
         show_ports: true,
         show_places: true,
