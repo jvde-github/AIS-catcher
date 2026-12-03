@@ -9,13 +9,6 @@ export function turnRate(turn) {
     return turn < 0 ? -r : r;
 }
 
-export function turnSide(turn) {
-    if (turn === 127) return "starboard";
-    if (turn === -127) return "port";
-    const rate = turnRate(turn);
-    return rate >= 1 ? "starboard" : rate <= -1 ? "port" : null;
-}
-
 // an arc stops at half a turn: past that a rate of turn foretells nothing, and a wrong one
 // would draw a spiral
 export function predictorPath(lat, lon, speedKn, cogDeg, turn, minutes) {

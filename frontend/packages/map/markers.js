@@ -256,7 +256,7 @@ export function create(opts) {
             c = `rgba(${r}, ${g}, ${b}, ${o})`;
         }
 
-        // an AIS target's vector, minute marks, heading line and turn flag as SN.1/Circ.243 draws them
+        // an AIS target's vector, minute marks and heading line as SN.1/Circ.243 draws them
         if (feature.predictedAt) {
             // the speed colour half way to white: the dark ends of the scales are lost on the edge
             const edge = "rgba(16, 32, 44, 0.65)", ink = `rgb(${hexToRgb(feature.speedColor).map(v => Math.round((v + 255) / 2))})`;
@@ -265,11 +265,9 @@ export function create(opts) {
             const across = (p, bearing, len) => from([p[0] - len / 2 * Math.cos(bearing * DEG), p[1] + len / 2 * Math.sin(bearing * DEG)], bearing + 90, len);
             const start = feature.getGeometry().getFirstCoordinate(), [ex, ey] = feature.predictedAt;
             const reach = Math.hypot(ex - start[0], ey - start[1]);
-            // half a minute of the ship's way: in proportion at every zoom, the flag clear of the first mark
+            // half a minute of the ship's way: in proportion at every zoom
             const heading = from(start, feature.heading, Math.min(Math.max(reach / (feature.minutes || 6) / 2, px(12)), px(30 * (s.icon_scale || 1))));
             const thin = [heading];
-            if (feature.turning)
-                thin.push(from(heading.getLastCoordinate(), feature.heading + (feature.turning === "starboard" ? 90 : -90), px(8)));
             const marks = feature.marks || [];
             if (reach / (marks.length + 1) >= px(24))
                 for (const m of marks) thin.push(across(m.at, m.bearing, px(7)));

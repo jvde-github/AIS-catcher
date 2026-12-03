@@ -12,7 +12,7 @@ import {
 import { hasValidCoords } from '@aiscatcher/core/geo.js';
 import { palette as validPalette, bucketColor, speedBucket } from '@aiscatcher/core/palette.js';
 import * as markersLib from '@aiscatcher/map/markers.js';
-import { predictorPath, turnSide } from '@aiscatcher/map/predictor.js';
+import { predictorPath } from '@aiscatcher/map/predictor.js';
 import {
     map, markerVector, planeVector, shapeVector, labelVector, trackVector, planeLayer, labelLayer,
 } from './map.js';
@@ -125,7 +125,6 @@ export function redraw() {
                 feature.heading = ship.heading ?? ship.cog;
                 feature.minutes = predictorMinutes;
                 feature.speedColor = bucketColor(speedPalette, speedBucket(ship.speed, speedTop));
-                feature.turning = turnSide(ship.turn);
                 trackVector.addFeature(feature);
             }
         }
