@@ -6,17 +6,10 @@ import { shapeFromGeoJSON } from './shape.js';
 import { icon, toolIcon } from './icons.js';
 import * as tooltip from '@aiscatcher/ui/tooltip.js';
 import { ConfigStore, registerEditor } from './config-store.js';
-import { moreMenu } from './dom.js';
+import { clone, moreMenu } from './dom.js';
 import { api } from './api.js';
 import { addBasemap } from './basemap.js';
 import { DOCS, docLink } from './docs.js';
-// a map tool: an icon with a tooltip, or with `text` a labelled one (the toggles)
-const tool = (name, label, icon, text) => text
-    ? `<button type="button" class="pe-tool" data-do="${name}" aria-pressed="false" aria-label="${label}">${toolIcon(icon)}<span class="pe-tool__label">${text}</span></button>`
-    : `<button type="button" class="pe-tool pe-tool--icon" data-do="${name}" title="${label}">${toolIcon(icon)}</button>`;
-const sep = '<span class="pe-toolbar__sep" aria-hidden="true"></span>';
-const AREA_TYPES = new Set(['section', 'guardzone', 'sector', 'water']);
-let toolTips = null;
 import VectorLayer from 'ol/layer/Vector.js';
 import Map from 'ol/Map.js';
 import Point from 'ol/geom/Point.js';
@@ -30,13 +23,19 @@ import Style from 'ol/style/Style.js';
 import Text from 'ol/style/Text.js';
 import View from 'ol/View.js';
 
+// a map tool: an icon with a tooltip, or with `text` a labelled one (the toggles)
+const tool = (name, label, icon, text) => text
+    ? `<button type="button" class="pe-tool" data-do="${name}" aria-pressed="false" aria-label="${label}">${toolIcon(icon)}<span class="pe-tool__label">${text}</span></button>`
+    : `<button type="button" class="pe-tool pe-tool--icon" data-do="${name}" title="${label}">${toolIcon(icon)}</button>`;
+const sep = '<span class="pe-toolbar__sep" aria-hidden="true"></span>';
+const AREA_TYPES = new Set(['section', 'guardzone', 'sector', 'water']);
+let toolTips = null;
 
 const code = p => p?.codes?.unlocode?.[0] || p?.codes?.own?.[0] || '';
 const format = new GeoJSON();
 const read = f => format.readFeature(f, {featureProjection: 'EPSG:3857'});
 const geometry = f =>
     format.writeGeometryObject(f.getGeometry(), {featureProjection: 'EPSG:3857', rightHanded: true});
-const clone = value => JSON.parse(JSON.stringify(value));
 const uuid = () => {
     const b = crypto.getRandomValues(new Uint8Array(16));
     b[6] = (b[6] & 15) | 64;

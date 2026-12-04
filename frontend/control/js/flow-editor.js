@@ -2,7 +2,7 @@
 // Services are not drawn: they read the ship table, which every input feeds.
 
 import { formatBytes } from '@aiscatcher/core/text.js';
-import { el, isActive, on } from './dom.js';
+import { clone, el, isActive, on } from './dom.js';
 import { icon } from './icons.js';
 import { api } from './api.js';
 import { App, ConfigStore, registerEditor } from './config-store.js';
@@ -138,7 +138,7 @@ function statParts(type, s) {
     return parts;
 }
 
-function zoneChip(z) {
+function zoneTag(z) {
     const c = el('span', 'st-chip st-chip--zone', { text: z });
     c.style.setProperty('--z', zoneCss(z));
     return c;
@@ -227,7 +227,7 @@ export function createFlowEditor(pane, { open, receivers, pages, running, shown,
         if (!flow) return;
         nodes.inputs.forEach((n, i) => {
             const r = flow.inputs[i];
-            n.chips.replaceChildren(...inputZones(r).map(zoneChip));
+            n.chips.replaceChildren(...inputZones(r).map(zoneTag));
             const to = flow.outputs.filter(o => routes(o, r));
             n.card.dataset.armed = String(armed.from === i);
             n.card.dataset.nowhere = String(isActive(r) && !to.length);
@@ -237,7 +237,7 @@ export function createFlowEditor(pane, { open, receivers, pages, running, shown,
         const radio = live.some(r => isRadio(r.input));
         nodes.outputs.forEach(n => {
             const o = flow.outputs.find(x => x.key === n.key);
-            n.chips.replaceChildren(...o.zones.map(zoneChip));
+            n.chips.replaceChildren(...o.zones.map(zoneTag));
             const from = live.filter(r => routes(o, r));
             n.card.dataset.nothing = String(o.active && !from.length);
             n.line.textContent = !from.length ? (o.liveOnly && !radio ? 'Radio inputs only, until it has a sharing key' : 'Receives nothing')
@@ -289,7 +289,7 @@ export function createFlowEditor(pane, { open, receivers, pages, running, shown,
         const zones = allZones();
         if (zones.length) {
             bar.append(el('span', 'st-flow__or', { text: 'or add to' }));
-            zones.forEach(z => bar.append(el('button', 'st-flow__join', { type: 'button', onClick: () => connect(p.i, p.key, z) }, zoneChip(z))));
+            zones.forEach(z => bar.append(el('button', 'st-flow__join', { type: 'button', onClick: () => connect(p.i, p.key, z) }, zoneTag(z))));
         }
         bar.append(el('button', 'st-btn st-btn--sm', { type: 'button', text: 'Cancel', onClick: () => { armed = { from: null, pending: null }; draw(); } }));
         bar.onsubmit = e => { e.preventDefault(); connect(p.i, p.key, input.value); };
@@ -307,7 +307,7 @@ export function createFlowEditor(pane, { open, receivers, pages, running, shown,
             const ins = flow.inputs.map((r, i) => (inputZones(r).includes(z) ? member(r.label, 'in', i) : null)).filter(Boolean);
             const outs = flow.outputs.filter(o => o.zones.includes(z)).map(o => member(o.name, 'out', o.key));
             const none = what => el('span', 'st-flow__missing', { text: `no ${what}` });
-            return el('div', 'st-flow__zone', {}, zoneChip(z),
+            return el('div', 'st-flow__zone', {}, zoneTag(z),
                 el('span', 'st-flow__members', {}, ...(ins.length ? ins : [none('input')]), el('span', 'st-flow__arrow', { text: '→' }), ...(outs.length ? outs : [none('output')])),
                 el('button', 'st-link', { type: 'button', text: 'Remove', onClick: () => dropZone(z) }));
         });
@@ -361,7 +361,7 @@ export function createFlowEditor(pane, { open, receivers, pages, running, shown,
                 if (!flow || !editor.dirty) {
                     const rows = receivers() || cfg.receiver || [];
                     flow = {
-                        inputs: rows.map((r, i) => ({ ...JSON.parse(JSON.stringify(r)), label: describeInput(r, i, rows).title, index: i })),
+                        inputs: rows.map((r, i) => ({ ...clone(r), label: describeInput(r, i, rows).title, index: i })),
                         outputs: collectOutputs(cfg).map(o => ({ ...o, zones: [...o.zones] }))
                     };
                 }

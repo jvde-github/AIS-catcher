@@ -17,7 +17,7 @@ export const DOCS = {
     webhooks: 'api/webhooks/'
 };
 
-export const docsUrl = path => BASE + path;
+const docsUrl = path => BASE + path;
 
 export function docLink(path, label = 'Docs') {
     const a = document.createElement('a');

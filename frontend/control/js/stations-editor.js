@@ -13,7 +13,7 @@ import CircleStyle from 'ol/style/Circle.js';
 import Fill from 'ol/style/Fill.js';
 import Stroke from 'ol/style/Stroke.js';
 import {fromLonLat, toLonLat} from 'ol/proj.js';
-import { el, listOf, moreMenu } from './dom.js';
+import { ago, el, listOf, moreMenu, switchEl } from './dom.js';
 import { App, ConfigStore, registerEditor } from './config-store.js';
 import { api } from './api.js';
 import { addBasemap } from './basemap.js';
@@ -31,7 +31,6 @@ const LIVE_MS = 5000;
 
 const hasPos = s => validPos(num(s.lat), num(s.lon));
 const fmt = v => Number(v).toFixed(4);
-const ago = s => (s < 60 ? `${s} s ago` : s < 3600 ? `${Math.round(s / 60)} min ago` : `${Math.round(s / 3600)} h ago`);
 
 export function modeOf(s) {
     if (s.mmsi) return 'vessel';
@@ -171,9 +170,7 @@ export function createStationsEditor(host, { describeInput, onSaved, onList, ini
 
     function switchRow(title, text, checked, onChange) {
         return el('label', 'st-stations__share', {},
-            el('span', 'st-switch', {},
-                el('input', '', { type: 'checkbox', checked: !!checked, onChange: e => onChange(e.target.checked) }),
-                el('span', 'st-switch__track')),
+            switchEl(checked, onChange, { tag: 'span' }),
             el('span', 'st-stations__sharetext', {}, el('strong', '', { text: title }), el('span', '', { text })));
     }
 

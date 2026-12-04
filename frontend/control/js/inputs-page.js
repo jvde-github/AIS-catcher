@@ -37,7 +37,7 @@ function stationSection(form, item, index) {
         el('div', 'st-stpick__row', {}, picker, upstream), desc ? el('p', 'st-help', {}, desc) : null);
 }
 
-export function inputsLayout(form) {
+function inputsLayout(form) {
     form.container.className = 'st st-single';
     form.selected = Math.min(form.selected ?? 0, Math.max(0, form.data.length - 1));
     const main = el('div', 'st-main');

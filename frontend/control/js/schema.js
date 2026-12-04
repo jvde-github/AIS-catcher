@@ -16,7 +16,7 @@ const device = (prefix, input, specs) => Object.fromEntries(Object.entries(specs
 // each a value that is its own label, or [value, label]
 const opts = (...list) => list.map(o => Array.isArray(o) ? { value: o[0], label: o[1] } : { value: o, label: o });
 
-export const ChannelFields = {
+const ChannelFields = {
     host: () => ({ name: 'host', section: 'Connection', label: 'Address', type: 'text', defaultValue: '127.0.0.1', placeholder: 'e.g., 192.168.1.101', width: 75 }),
     port: () => ({ name: 'port', section: 'Connection', label: 'Port', type: 'number', defaultValue: 10110, placeholder: '10110', width: 25 }),
     description: () => ({ name: 'description', section: 'Label', label: 'Description', type: 'text', placeholder: 'Optional description', width: 50 }),
@@ -35,7 +35,7 @@ export const ChannelFields = {
     })
 };
 
-export const sdrGainFields = (prefix, inputValue) => {
+const sdrGainFields = (prefix, inputValue) => {
     const mode = value => ({ field: `${prefix}_gain_mode`, value });
     return device(prefix, inputValue, {
         gain_mode: { label: 'Gain Mode', type: 'select', defaultValue: 'linearity', options: opts(['free', 'Free'], ['linearity', 'Linearity'], ['sensitivity', 'Sensitivity']),
@@ -49,7 +49,7 @@ export const sdrGainFields = (prefix, inputValue) => {
     });
 };
 
-export const httpSchema = fields({
+const httpSchema = fields({
     description: ChannelFields.description(),
     link: ChannelFields.link(),
     url: { section: 'Connection', label: 'URL', type: 'text', width: 75, placeholder: 'https://example.com', tooltip: 'Address to post to' },
@@ -66,7 +66,7 @@ export const httpSchema = fields({
     position_interval: ChannelFields.position_interval()
 });
 
-export const udpSchema = fields({
+const udpSchema = fields({
     description: ChannelFields.description(),
     link: ChannelFields.link(),
     host: ChannelFields.host(),
@@ -79,7 +79,7 @@ export const udpSchema = fields({
     position_interval: ChannelFields.position_interval()
 });
 
-export const tcpSchema = fields({
+const tcpSchema = fields({
     description: ChannelFields.description(),
     link: ChannelFields.link(),
     host: ChannelFields.host(),
@@ -92,7 +92,7 @@ export const tcpSchema = fields({
     position_interval: ChannelFields.position_interval()
 });
 
-export const tcpServerSchema = fields({
+const tcpServerSchema = fields({
     description: ChannelFields.description(),
     link: ChannelFields.link(),
     port: { section: 'Connection', label: 'Port', type: 'number', defaultValue: 5010, placeholder: '5010', tooltip: 'Port clients connect to, max 64' },
@@ -103,7 +103,7 @@ export const tcpServerSchema = fields({
 });
 
 // One channel for every backend: type picks the class, the rest is shared.
-export const dbSchema = {
+const dbSchema = {
     description: ChannelFields.description(),
     link: ChannelFields.link(),
     ...stored({
@@ -129,7 +129,7 @@ export const dbSchema = {
     position_interval: ChannelFields.position_interval()
 };
 
-export const mqttSchema = fields({
+const mqttSchema = fields({
     description: ChannelFields.description(),
     link: ChannelFields.link(),
     url: { section: 'Connection', label: 'URL', type: 'text', placeholder: 'mqtt[s]://[user:pass@]host[:port]', tooltip: 'Broker address' },
@@ -143,7 +143,7 @@ export const mqttSchema = fields({
     position_interval: ChannelFields.position_interval()
 });
 
-export const sharingSchema = fields({
+const sharingSchema = fields({
     sharing: { label: 'Enable Sharing', type: 'toggle', defaultValue: false, tooltip: 'Share with the community map' },
     sharing_key: { label: 'Sharing Key (UUID)', type: 'text', placeholder: 'Enter UUID', tooltip: 'Leave empty to share anonymously' }
 });
@@ -276,7 +276,7 @@ export const receiverSchema = {
 };
 
 // Standard output: the journal or container log. Silent in managed mode unless set; the levels are -o's.
-export const screenSchema = fields({
+const screenSchema = fields({
     screen: { label: 'Screen Output', type: 'select', defaultValue: '0', tooltip: 'Messages printed to the console or log',
         options: opts(['0', 'Off'], ['1', 'NMEA'], ['2', 'NMEA + details'], ['3', 'JSON with NMEA'], ['4', 'JSON (compact)'], ['5', 'JSON (full)']) },
     verbose_time: { label: 'Verbose Interval (seconds)', type: 'number', defaultValue: 3, min: 1, max: 3600, tooltip: 'How often Verbose logs its counts' }

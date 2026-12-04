@@ -2,7 +2,7 @@
 
 import { filterStations } from './config-migrate.js';
 import { copyToClipboard } from '@aiscatcher/ui/components.js';
-import { el, isActive, on, moreMenu } from './dom.js';
+import { clone, el, isActive, on, moreMenu, switchEl } from './dom.js';
 import { api } from './api.js';
 import { hub } from './hub.js';
 import { App, ConfigStore, registerEditor } from './config-store.js';
@@ -26,7 +26,7 @@ const GUARDED = ['api', 'mcp', 'system', 'geojson', 'kml', 'metrics'];
 
 const local = bind => !bind || bind === 'localhost' || bind === '::1' || String(bind).startsWith('127.');
 
-export function openButton(href) {
+function openButton(href) {
     return el('a', 'st-btn st-btn--sm', { href, target: '_blank', rel: 'noopener', html: icon('open') + 'Open' });
 }
 
@@ -51,12 +51,12 @@ export function readersOf(data, bind) {
 // `wantKeys`: Keys chosen, none made yet; `stashed`: keys put aside by Open, for Keys again before a save.
 const wantKeys = new WeakSet();
 const stashed = new WeakMap();
-export function accessMode(data, bind) {
+function accessMode(data, bind) {
     if (hasKeys(data) || wantKeys.has(data)) return 'keys';
     return on(data.public) || local(bind) ? 'open' : 'keys';
 }
 
-export function accessProblem(data, bind, builtIn = false) {
+function accessProblem(data, bind, builtIn = false) {
     const served = servedKeys(data, builtIn);
     if (!GUARDED.some(k => served.includes(k))) return null;
     const keys = hasKeys(data);
@@ -68,9 +68,7 @@ export function accessProblem(data, bind, builtIn = false) {
 function switchRow(cls, checked, onChange, title, desc, disabled) {
     return el('label', 'st-svc ' + (cls || ''), {},
         el('span', 'st-svc__text', {}, title, desc ? el('span', 'st-svc__desc', { text: desc }) : null),
-        el('span', 'st-switch', {},
-            el('input', '', { type: 'checkbox', checked: !!checked, disabled: !!disabled, onChange: e => onChange(e.target.checked) }),
-            el('span', 'st-switch__track')));
+        switchEl(checked, onChange, { tag: 'span', disabled }));
 }
 
 function section(title, docs, ...kids) {
@@ -236,13 +234,13 @@ function outlinesRow(data, touched, rerender) {
         el('strong', '', { text: 'Place outlines' }), 'Each place with its shape; off, a marker alone.');
 }
 
-export const sendsPlaces = (served) => ['ui', 'api', 'mcp'].some(k => served.includes(k));
+const sendsPlaces = (served) => ['ui', 'api', 'mcp'].some(k => served.includes(k));
 
 // a key just made: shown until the tab is read again, as only its fingerprint is kept
 const revealed = new Map();
 
 // `data` changes in place
-export function renderServing(host, data, { builtIn = false, bind, touched, rerender, foldKey = 'srv' }) {
+function renderServing(host, data, { builtIn = false, bind, touched, rerender, foldKey = 'srv' }) {
     const served = servedKeys(data, builtIn);
     const has = k => served.includes(k);
     const set = (k, value) => {
@@ -411,7 +409,7 @@ export function createServicesEditor({ onSaved, onInvalid, onEdit, viewerFields 
 
     async function load() {
         const [cfg, status] = await Promise.all([ConfigStore.fetch(), hub.status()]);
-        state.list = Array.isArray(cfg.services) ? JSON.parse(JSON.stringify(cfg.services)) : [];
+        state.list = Array.isArray(cfg.services) ? clone(cfg.services) : [];
         if (!state.list.some(s => s.main === true)) state.list.unshift({ main: true });
         state.saved = new Set(state.list.filter(s => !s.main).map(s => Number(s.port)));
         state.viewerPort = Number(status.viewer) || 0;
@@ -476,13 +474,11 @@ export function createServicesEditor({ onSaved, onInvalid, onEdit, viewerFields 
         const at = address(s);
         const serve = servedKeys(s);
         const live = isActive(s);
-        box.append(el('label', 'st-switch', {},
-            el('input', '', { type: 'checkbox', checked: live, onChange: e => {
-                if (e.target.checked) delete s.active; else s.active = false;
-                touched();
-                rerender?.();
-            } }),
-            el('span', 'st-switch__track'), 'Active'));
+        box.append(switchEl(live, v => {
+            if (v) delete s.active; else s.active = false;
+            touched();
+            rerender?.();
+        }, {}, 'Active'));
         if (live && at && (serve.includes('ui') || serve.includes('api')))
             box.append(openButton(at + (serve.includes('ui') ? '/' : '/api/v1')));
         box.append(moreMenu('More actions', [['Delete…', () => {

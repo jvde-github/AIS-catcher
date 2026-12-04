@@ -8,7 +8,7 @@ import { LIST_OUTPUTS, OUTPUT_TYPES, channelTitle, outputType } from './schema.j
 
 // ---- Community: laid out like an input. The page header holds the switch (with its status)
 // and the routing line; below, the sharing key and Advanced.
-export function communityLayout(form) {
+function communityLayout(form) {
     form.container.className = 'st';
     const item = form.data;
     const f = name => form.fields.find(x => x.name === name);
@@ -63,7 +63,7 @@ export function communityLayout(form) {
     refresh();
 }
 
-export function outputFocusLayout(form, index) {
+function outputFocusLayout(form, index) {
     form.container.className = 'st';
     const item = form.data[index];
     if (!item) {

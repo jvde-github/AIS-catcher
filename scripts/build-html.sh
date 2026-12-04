@@ -107,6 +107,5 @@ perform_sed "$DIST/control/index.html" "s|\"ui.css?hash=[^\"]*|\"ui.css?hash=$(f
 # The hub is one bundle, control-app.js; its sources under control/js are all in it.
 HASH=$(file_hash "$DIST/control-app.js")
 perform_sed "$DIST/control/index.html" "s|control-app.js?hash=[^\"]*|control-app.js?hash=${HASH}|g" ''
-rm -f "$DIST/places-editor.js"
 echo "Built frontend/dist — baking into WebDB..."
 ./scripts/build-web-db.sh "$DIST"

@@ -5,12 +5,12 @@ import { api } from './api.js';
 import { App } from './config-store.js';
 import { outsideFolder, tlsLine } from './services-editor.js';
 
-export function addressFor(tls, { hostname, port, pathname }) {
+function addressFor(tls, { hostname, port, pathname }) {
     const host = hostname.includes(':') && !hostname.startsWith('[') ? `[${hostname}]` : hostname;
     return `${tls ? 'https' : 'http'}://${host}${port ? ':' + port : ''}${pathname}`;
 }
 
-export function panelTLSState(tls, now) {
+function panelTLSState(tls, now) {
     if (tls.problem) return { warn: true, text: `${tls.problem}. The next start stops until this is fixed.` };
     const line = tlsLine({ tls: tls.cert ? tls : undefined }, tls.until, now);
     const text = line.warn ? `${line.warn}: browsers refuse it, renew the files` : line.state;

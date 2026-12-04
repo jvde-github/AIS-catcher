@@ -1,4 +1,5 @@
 import { api } from './api.js';
+import { clone } from './dom.js';
 import { migrateConfig } from './config-migrate.js';
 
 // the loaded pages' editors, by id
@@ -34,7 +35,7 @@ export const ConfigStore = {
             p.catch(() => { if (this.promise === p) this.promise = null; });
             this.promise = p;
         }
-        return this.promise.then(cfg => JSON.parse(JSON.stringify(cfg)));
+        return this.promise.then(clone);
     },
     invalidate() { this.promise = null; },
     // one at a time, so each starts from what the one before wrote
@@ -53,7 +54,7 @@ export const ConfigStore = {
         if (!cfg.version) cfg.version = 1;
         await api('/api/config', { body: cfg });
         this.invalidate();
-        this.cached = JSON.parse(JSON.stringify(cfg));
+        this.cached = clone(cfg);
         return cfg;
     }
 };

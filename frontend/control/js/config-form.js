@@ -1,6 +1,6 @@
 // `section`: the part of the file the form holds, none for the settings at the top of the file;
 // `list`: the section is a list of rows.
-import { el, fromHtml, highlightJson, isActive, moreMenu } from './dom.js';
+import { clone, el, fromHtml, highlightJson, isActive, moreMenu, switchEl } from './dom.js';
 import { icon } from './icons.js';
 import { hub } from './hub.js';
 import { App, ConfigStore, flushDebounces, getNested, registerEditor, setNested } from './config-store.js';
@@ -173,7 +173,7 @@ export class ConfigForm {
                 node.prepend(el('label', 'st-label', {}, field.advanced));
             // a way back to the default when changed; without a default the key is removed, as a cleared field does
             node._reset = el('button', 'st-reset', { type: 'button', hidden: '', onClick: () => {
-                this.updateValue(index, field, field.defaultValue === undefined ? undefined : JSON.parse(JSON.stringify(field.defaultValue)));
+                this.updateValue(index, field, field.defaultValue === undefined ? undefined : clone(field.defaultValue));
                 this.render();
             } }, 'Reset');
             (node.querySelector(':scope > .st-label') || node).appendChild(node._reset);
@@ -212,9 +212,7 @@ export class ConfigForm {
                 el('div', 'st-main__titlerow', {}, title, tag), routing),
             el('div', 'st-main__actions', {},
                 this.config.docs ? this.config.docs(item) : null,
-                activeField ? el('label', 'st-switch', {},
-                    el('input', '', { type: 'checkbox', checked: this.isActive(item), onChange: e => { this.updateValue(index, activeField, e.target.checked); this.render(); } }),
-                    el('span', 'st-switch__track'), 'Active') : null,
+                activeField ? switchEl(this.isActive(item), v => { this.updateValue(index, activeField, v); this.render(); }, {}, 'Active') : null,
                 this.menu(text, index)));
         const name = descField ? this.nameField(item, descField, index, fallback, title) : null;
         showKind();
@@ -318,7 +316,7 @@ export class ConfigForm {
         if (this.fields.some(f => f.dependsOn && f.dependsOn.field === field.name))
             this.fields.forEach(f => {
                 if (f.defaultValue === undefined || this.fieldValue(target, f) !== undefined || !this.applies(f, target)) return;
-                const v = JSON.parse(JSON.stringify(f.defaultValue));
+                const v = clone(f.defaultValue);
                 if (f.jsonpath) setNested(target, f.jsonpath, v); else target[f.name] = v;
             });
         this.markDirty();
@@ -343,7 +341,7 @@ export class ConfigForm {
     }
 
     duplicateItem(index) {
-        const copy = JSON.parse(JSON.stringify(this.data[index]));
+        const copy = clone(this.data[index]);
         if (copy.description) copy.description += ' (copy)';
         this.data.splice(index + 1, 0, copy);
         this.selected = index + 1;
@@ -378,7 +376,7 @@ export class ConfigForm {
 
     // what an item's own choices rule out is dropped on save, and a block that leaves empty
     pruneFor(item) {
-        const out = JSON.parse(JSON.stringify(item));
+        const out = clone(item);
         this.fields.forEach(f => {
             if (!f.jsonpath || !f.dependsOn || this.applies(f, item, true)) return;
             const path = f.jsonpath.split('.');
@@ -490,11 +488,8 @@ export function rowsLayout(form) {
             form.freshItems.has(item) ? el('span', 'st-chip st-chip--new', {}, 'New') : null);
         const meta = el('span', 'st-out__meta');
         const activeField = form.fields.find(f => f.name === 'active');
-        const sw = activeField ? el('label', 'st-switch', { title: 'Active' },
-            el('input', '', { type: 'checkbox', checked: form.isActive(item),
-                onChange: e => { form.updateValue(index, activeField, e.target.checked); li.dataset.off = String(!e.target.checked); } }),
-            el('span', 'st-switch__track'),
-            el('span', 'st-sr', {}, 'Active')) : null;
+        const sw = activeField ? switchEl(form.isActive(item), v => { form.updateValue(index, activeField, v); li.dataset.off = String(!v); },
+            { title: 'Active' }, el('span', 'st-sr', {}, 'Active')) : null;
         const menu = form.menu(name || 'this output', index);
         li.appendChild(el('div', 'st-out__row', {}, expand, meta, sw, menu));
         if (open) {
