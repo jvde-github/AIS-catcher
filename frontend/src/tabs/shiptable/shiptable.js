@@ -172,7 +172,7 @@ function build() {
     });
     body.addEventListener("click", (e) => {
         const s = ship(e);
-        if (s && s.lat != null && s.lon != null) selectMapTab(s.mmsi);
+        if (s) selectMapTab(s.mmsi);
     });
     body.addEventListener("contextmenu", (e) => {
         const s = ship(e);
