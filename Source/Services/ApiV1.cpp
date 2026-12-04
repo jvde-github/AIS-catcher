@@ -639,6 +639,8 @@ namespace Services
 			at("/api/v1/vessels/{mmsi}/track", [&] { return track((uint32_t)n, request); });
 		else if (parts[0] == "vessels" && parts.size() == 3 && parts[2] == "visits" && Util::Parse::Digits(parts[1], n, 10) && n <= 999999999)
 			at("/api/v1/vessels/{mmsi}/visits", [&] { return vesselVisits((uint32_t)n); });
+		else if (parts[0] == "markers" && parts.size() == 1)
+			at("/api/v1/markers", [&] { return markers(request); });
 		else if (parts[0] == "places" && parts.size() == 1)
 			at("/api/v1/places", [&] { return places(request); });
 		else if (parts[0] == "places" && parts.size() == 2)
@@ -665,7 +667,8 @@ namespace Services
 		if (!offered(r))
 		{
 			response = Response::problem(404, "Not found", "Not offered here: this server lists vessels by area or MMSI (" + href("/api/v1/vessels") +
-																	 "?bbox=west,south,east,north or ?mmsi=a,b,c) and one vessel (" + href("/api/v1/vessels/{mmsi}") + ").");
+																	 "?bbox=west,south,east,north or ?mmsi=a,b,c), one vessel (" + href("/api/v1/vessels/{mmsi}") +
+																	 ") and the markers of an area (" + href("/api/v1/markers") + "?bbox=west,south,east,north).");
 			response.cors = true;
 			return true;
 		}
@@ -842,6 +845,13 @@ namespace Services
 
 	namespace
 	{
+		const char *const BAD_BOX = "bbox takes west,south,east,north in degrees.";
+
+		bool widerThan(const ShipSource::Box &a, int deg)
+		{
+			return (a.west <= a.east ? a.east - a.west : 360 - (a.west - a.east)) > deg || a.north - a.south > deg;
+		}
+
 		// What /api/v1/vessels asks of a vessel. A term takes the name and the values of the field it tests;
 		// comma-separated values match any of them, and min_ and max_ bound a number.
 		struct VesselQuery
@@ -878,7 +888,7 @@ namespace Services
 				{
 					char *end = nullptr;
 					const float f = std::strtof(part.c_str(), &end);
-					if (part.empty() || !end || *end)
+					if (part.empty() || !end || *end || !isFinite(f))
 						return false;
 					out.push_back(f);
 				}
@@ -904,6 +914,15 @@ namespace Services
 					if (!has(out, x))
 						out.push_back(x);
 				}
+				return true;
+			}
+
+			static bool parseBox(const std::string &v, ShipSource::Box &area)
+			{
+				std::vector<float> f;
+				if (!floats(v, f, 4) || f[1] < -90 || f[3] > 90 || f[1] > f[3] || f[0] < -180 || f[0] > 180 || f[2] < -180 || f[2] > 180)
+					return false;
+				area = ShipSource::Box{f[0], f[1], f[2], f[3]};
 				return true;
 			}
 
@@ -940,10 +959,9 @@ namespace Services
 				}
 				else if (key == "bbox")
 				{
-					if (!floats(value, f, 4) || f[1] < -90 || f[3] > 90 || f[1] > f[3] || f[0] < -180 || f[2] > 180)
-						error = "bbox takes west,south,east,north in degrees.";
-					else
-						area = ShipSource::Box{f[0], f[1], f[2], f[3]}, box = true;
+					box = parseBox(value, area);
+					if (!box)
+						error = BAD_BOX;
 				}
 				else if (key == "near")
 				{
@@ -1144,8 +1162,7 @@ namespace Services
 			const std::string side = std::to_string(AREA_MAX_DEG) + " degrees a side";
 			if (!query.box || query.circle)
 				return Response::problem(400, "Bad request", "This server lists vessels by area or MMSI: give bbox=west,south,east,north, at most " + side + ", or mmsi=a,b,c.");
-			const ShipSource::Box &a = query.area;
-			if ((a.west <= a.east ? a.east - a.west : 360 - (a.west - a.east)) > AREA_MAX_DEG || a.north - a.south > AREA_MAX_DEG)
+			if (widerThan(query.area, AREA_MAX_DEG))
 				return Response::problem(400, "Bad request", "bbox may span at most " + side + " here.");
 		}
 
@@ -1424,6 +1441,91 @@ namespace Services
 		for (const auto &r : rows)
 			w.raw_val(r.json);
 		endList(w, rows.size());
+		w.finish();
+		return Response::json(out);
+	}
+
+	// One row a site, newest first: the newest located meteo report of each marker key. A report on its own
+	// sender counts too, though the map shows it on the sender.
+	Response ApiV1::markers(const Request &request)
+	{
+		long long limit = 0;
+		if (!pageSize(request, limit))
+			return badLimit(pageMax());
+		const std::string kind = request.param("kind"), bbox = request.param("bbox"), from = request.param("cursor");
+		const std::string meteo = BINARY_KINDS[BinaryStore::Item::METEO];
+		if (!kind.empty() && kind != meteo)
+			return Response::problem(400, "Bad request", "kind takes " + meteo + ": the other kinds of marker are not offered yet.");
+		ShipSource::Box area{-180, -90, 180, 90};
+		if (!bbox.empty() && !VesselQuery::parseBox(bbox, area))
+			return Response::problem(400, "Bad request", BAD_BOX);
+		if (spec.area_only && (bbox.empty() || widerThan(area, AREA_MAX_DEG)))
+			return Response::problem(400, "Bad request", "This server lists markers by area: give bbox=west,south,east,north, at most " + std::to_string(AREA_MAX_DEG) + " degrees a side.");
+		struct Site
+		{
+			uint64_t key;
+			std::time_t first, last;
+			long long messages;
+			uint32_t mmsi;
+			float lat, lon;
+			std::string name, report;
+			// the order of the rows and of the cursor
+			bool operator<(const Site &o) const { return last != o.last ? last > o.last : key < o.key; }
+		};
+		Site after = Site();
+		std::vector<long long> c;
+		const bool paging = parseCursor(from, "m", 2, c);
+		if (paging)
+			after.last = (std::time_t)c[0], after.key = (uint64_t)c[1];
+		else if (!from.empty())
+			return badCursor();
+
+		DB &db = tracker.ships();
+		const std::time_t now = std::time(nullptr);
+		// a report is shown when the server shows the vessel or station that sent it
+		const DB::Keep keep = view.any() ? DB::Keep([&](const Ship &s) { return view.passes(s, now); }) : DB::Keep();
+		std::map<uint64_t, Site> sites;
+		db.withLocatedBinary(BinaryStore::Item::METEO, now, [&](const BinaryStore::Item &it) {
+			if (!area.contains(it.lat, it.lon) || !db.keepHeld(it.mmsi, keep))
+				return;
+			const uint64_t key = BinaryStore::markerKey(it);
+			// newest first: the first of a site is the one to show
+			auto at = sites.find(key);
+			if (at == sites.end())
+				at = sites.insert(std::make_pair(key, Site{key, it.first, it.last, 0, it.mmsi, it.lat, it.lon, it.label, it.json})).first;
+			at->second.messages += it.count;
+			at->second.first = MIN(at->second.first, it.first);
+		});
+
+		std::vector<const Site *> rows;
+		for (const auto &s : sites)
+			if (!paging || after < s.second)
+				rows.push_back(&s.second);
+		std::sort(rows.begin(), rows.end(), [](const Site *a, const Site *b) { return *a < *b; });
+		const long long left = MAX((long long)rows.size() - limit, 0LL);
+		if (left)
+			rows.resize((std::size_t)limit);
+
+		std::string out;
+		JSON::Writer w(out);
+		beginList(w);
+		char id[24];
+		for (const Site *s : rows)
+		{
+			snprintf(id, sizeof(id), "%llx", (unsigned long long)s->key);
+			w.beginObject().kv("id", id).kv("kind", meteo);
+			if (!s->name.empty())
+				w.kv("name", s->name);
+			w.kv("lat", s->lat).kv("lon", s->lon).kv("mmsi", (long long)s->mmsi).kv("messages", s->messages);
+			w.kv("first_seen", isoTime(s->first)).kv("last_seen", isoTime(s->last)).kv("age_s", (long long)(now > s->last ? now - s->last : 0));
+			w.kv_raw("report", s->report).endObject();
+		}
+		std::string next;
+		if (left)
+			next = href("/api/v1/markers") + "?cursor=" + cursor("m", {(long long)rows.back()->last, (long long)rows.back()->key}) + "&limit=" + std::to_string(limit) +
+				   (bbox.empty() ? "" : "&bbox=" + urlEncode(bbox)) + (kind.empty() ? "" : "&kind=" + kind);
+		beginMeta(w, rows.size(), next);
+		w.kv("more", left).kv("time", isoTime(now)).kv("expire_s", db.getBinaryTTL()).endObject().endObject();
 		w.finish();
 		return Response::json(out);
 	}

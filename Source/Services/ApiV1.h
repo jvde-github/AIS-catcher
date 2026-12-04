@@ -102,6 +102,7 @@ namespace Services
 		Response statistics(int station, const Request &request);
 		Response vessels(const Request &request);
 		Response vessel(uint32_t mmsi);
+		Response markers(const Request &request);
 		Response track(uint32_t mmsi, const Request &request);
 		Response vesselVisits(uint32_t mmsi);
 		Response places(const Request &request);

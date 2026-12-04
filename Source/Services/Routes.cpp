@@ -163,6 +163,13 @@ namespace Services
 					 query("format", oneOf({"json", "geojson"}) + ",\"default\":\"json\"", "geojson answers one GeoJSON Feature as application/geo+json")},
 					"Track", "application/json", "TrackFeature"),
 				get("/api/v1/vessels/{mmsi}/visits", "api", "listVesselVisits", "Vessels", "The places a vessel called at or passed: the stays under way first, then the newest.", {MMSI}, "VesselVisitList"),
+				area(get("/api/v1/markers", "api", "listMarkers", "Markers",
+					"What ships and shore stations report about a spot rather than about themselves, one row a site, newest first. For now the weather and water "
+					"reports that say where they were measured; meta.expire_s says how long a report is kept.",
+					{LIMIT, CURSOR,
+					 query("bbox", TEXT, "west,south,east,north in degrees: markers inside the box"),
+					 query("kind", oneOf({"meteo"}), "Only markers of this kind")},
+					"MarkerList")),
 				get("/api/v1/places", "api", "listPlaces", "Places", "The places, by name: ports, terminals, berths, anchorages, guard zones.",
 					{LIMIT, CURSOR,
 					 query("type", oneOf(placeTypes()), "Only places of this type"),
@@ -222,6 +229,26 @@ namespace Services
 "full":{"type":"boolean","description":"True when the listing is the whole picture: a client that follows poll drops what it holds and keeps what follows"},
 "time":{"type":"string","format":"date-time","description":"When this page was taken"},
 "expire_s":{"type":"integer","description":"A vessel not heard for this many seconds is gone; a client that follows poll drops it itself"}}})J"},
+			{"MarkerListMeta", R"J({"type":"object","required":["count","complete","next","more","time","expire_s"],"properties":{
+"count":{"type":"integer","description":"The rows on this page"},
+"complete":{"type":"boolean","description":"True on the last page of a listing, where next is null"},
+"next":{"type":["string","null"],"description":"The request for the next page; null on the last"},
+"more":{"type":"integer","description":"The markers after this page"},
+"time":{"type":"string","format":"date-time","description":"When this page was taken"},
+"expire_s":{"type":"integer","description":"A marker is gone this many seconds after its last report"}}})J"},
+			{"Marker", R"J({"type":"object","required":["id","kind","lat","lon","mmsi","messages","first_seen","last_seen","age_s","report"],"description":"A site that reports: a weather station, a tide gauge, a buoy with sensors","properties":{
+"id":{"type":"string","description":"The site: its kind, name and position; the same as long as those stay the same"},
+"kind":{"enum":["meteo"],"description":"What it reports"},
+"name":{"type":"string","description":"The site's name or station id, when it sends one"},
+"lat":{"type":"number","description":"Latitude of the site, degrees"},
+"lon":{"type":"number","description":"Longitude of the site, degrees"},
+"mmsi":{"type":"integer","description":"Who sent the newest report"},
+"messages":{"type":"integer","description":"The reports heard of it and still kept"},
+"first_seen":{"type":"string","format":"date-time","description":"When the oldest report still kept was first heard"},
+"last_seen":{"type":"string","format":"date-time","description":"When it was last heard"},
+"age_s":{"type":"integer","description":"Seconds since it was last heard"},
+"report":{"type":"object","description":"The newest report as decoded, with the names of AIS-catcher's JSON output; a value that was not sent is left out. Among them: wspeed and wgust in knots, wdir and wgustdir in degrees, airtemp, dewpoint and watertemp in degrees Celsius, humidity in percent, pressure in hPa, visibility in nautical miles, waterlevel, waveheight and swellheight in metres, cspeed in knots, cdir in degrees","properties":{
+ "mmsi":{"type":"integer"},"dac":{"type":"integer","description":"The designated area code of the message"},"fid":{"type":"integer","description":"Its function id"}},"additionalProperties":true}}})J"},
 			{"AircraftListMeta", R"J({"type":"object","required":["count","complete","next","poll","time"],"properties":{
 "count":{"type":"integer","description":"The rows on this page"},
 "complete":{"type":"boolean","description":"True on the last page of a listing, where next is null"},
@@ -598,6 +625,7 @@ namespace Services
 			{"PlaceVisitList", "PlaceVisit", "ListMeta"},
 			{"EventList", "Event", "FeedMeta"},
 			{"AircraftList", "Aircraft", "AircraftListMeta"},
+			{"MarkerList", "Marker", "MarkerListMeta"},
 			{"ReceiverList", "Receiver", "ListMeta"},
 			{"OutputList", "Output", "ListMeta"},
 			{"LogList", "LogLine", "FeedMeta"},
@@ -646,6 +674,7 @@ namespace Services
 
 		const char *const TAGS[][2] = {
 			{"Vessels", "The vessels heard lately, one in full, its track and its visits"},
+			{"Markers", "Weather and water reports with a place of their own"},
 			{"Places", "Ports, terminals, berths and zones, the vessels inside and the visits"},
 			{"Events", "Safety messages, new destinations and statuses, arrivals and departures"},
 			{"Stations", "The receiving stations and their figures"},

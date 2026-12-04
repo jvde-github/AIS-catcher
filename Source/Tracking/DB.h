@@ -696,6 +696,12 @@ public:
 		std::lock_guard<std::mutex> lock(mtx);
 		binary.forEachMarker(now, f);
 	}
+	// the located binary items of a kind under the lock, newest first; f may ask keepHeld
+	template <typename F> void withLocatedBinary(BinaryStore::Item::Kind kind, std::time_t now, F f)
+	{
+		std::lock_guard<std::mutex> lock(mtx);
+		binary.forEachLocated(kind, now, f);
+	}
 	int getBinaryTTL() const { return binary.ttl; }
 	// every station on record; `riding` says its vessel is on the map, where the
 	// ship row carries it and no object of its own is due

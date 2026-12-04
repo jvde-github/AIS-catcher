@@ -214,6 +214,27 @@ public:
 	uint64_t &sequence() { return next_seq; }
 	// drops expired members, re-aggregates and sequences the markers that changed
 	void refresh(std::time_t now);
+	// the marker a located item is on, or would be on away from its sender
+	static uint64_t markerKey(const Item &it)
+	{
+		uint64_t h = hashText(it.label);
+		h = hashInt(h, (int32_t)std::lround(it.lat * 1000));
+		h = hashInt(h, (int32_t)std::lround(it.lon * 1000));
+		h = (h ^ ((uint64_t)it.kind << 48)) & 0x1FFFFFFFFFFFFFULL;
+		return h ? h : 1;
+	}
+	// the live items of a kind that say where they are, newest first
+	template <typename F> void forEachLocated(Item::Kind kind, std::time_t now, F f) const
+	{
+		items.forEach([&](int h) {
+			const Item &it = items[h];
+			if ((long int)now - (long int)it.last > ttl)
+				return false;
+			if (it.kind == kind && isValidCoord(it.lat, it.lon))
+				f(it);
+			return true;
+		});
+	}
 	// every live marker, brought up to date first; f returns false to stop
 	template <typename F> void forEachMarker(std::time_t now, F f)
 	{
@@ -430,15 +451,6 @@ private:
 		default:
 			return BK_SKIP;
 		}
-	}
-
-	static uint64_t markerKey(const Item &it)
-	{
-		uint64_t h = hashText(it.label);
-		h = hashInt(h, (int32_t)std::lround(it.lat * 1000));
-		h = hashInt(h, (int32_t)std::lround(it.lon * 1000));
-		h = (h ^ ((uint64_t)it.kind << 48)) & 0x1FFFFFFFFFFFFFULL;
-		return h ? h : 1;
 	}
 
 	void unlinkFromMarker(int h)
