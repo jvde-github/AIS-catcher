@@ -1,6 +1,11 @@
-/* In cascade order, which separate imports from a module would not keep. Vite bundles it into lib.css. */
+/* In cascade order, which separate imports from a module would not keep. Vite bundles it into lib.css.
+   The first ui sheets (base.css) are not here: index.html links them as ui.css, before this. */
 @import "ol/ol.css";
-@import "@aiscatcher/ui/css/index.css";
+@import "@aiscatcher/ui/css/sprites.css";
+@import "@aiscatcher/ui/css/header.css";
+@import "@aiscatcher/ui/css/map.css";
+@import "@aiscatcher/ui/css/panel.css";
+@import "@aiscatcher/ui/css/search.css";
 @import "./style.css";
 /* the features' own sheets, after the viewer's */
 @import "./features/station/station.css";

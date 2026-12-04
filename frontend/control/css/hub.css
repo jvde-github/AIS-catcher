@@ -1,7 +1,5 @@
-/* bundled into one file by the build; of the ui package only the first sheets: the panel draws no ship sprites */
-@import "../../packages/ui/css/tokens.css";
-@import "../../packages/ui/css/icons.css";
-@import "../../packages/ui/css/components.css";
+/* the hub's own sheets, bundled into one file by the build; tokens, icons and components come from
+   ui.css, which index.html links first and the viewer links too */
 @import "./page.css";
 @import "./locations.css";
 @import "./settings.css";
