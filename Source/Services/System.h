@@ -38,6 +38,9 @@ namespace Services
 		bool strict = false; // ?strict, however it is given, but for 0 and false
 		bool brief = false;	 // ?view=brief: the statuses and the issues, for whoever only colours a light
 		int station = -1;	 // ?station=<number>: of that station alone
+		// ?history=<time>: with each output what it sent in each ten minutes of the last day, from that time on
+		bool history = false;
+		uint32_t history_from = 0;
 	};
 	HealthAsk healthAsk(const Request &request);
 	Response healthResponse(Tracker &tracker, const ServerSpec &spec, const std::function<StationRegistry()> &stations, const std::function<SystemFacts()> &facts, const HealthAsk &ask);

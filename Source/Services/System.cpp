@@ -151,6 +151,11 @@ namespace Services
 				ask.brief = p.second == "brief";
 			else if (p.first == "station" && !p.second.empty() && p.second.find_first_not_of("0123456789") == std::string::npos && p.second.size() < 10)
 				ask.station = std::atoi(p.second.c_str());
+			else if (p.first == "history" && p.second.find_first_not_of("0123456789") == std::string::npos && p.second.size() <= 10)
+			{
+				ask.history = true;
+				ask.history_from = (uint32_t)std::strtoul(p.second.c_str(), nullptr, 10);
+			}
 		}
 		return ask;
 	}
@@ -269,6 +274,14 @@ namespace Services
 			w.key("outputs").beginObject().kv("status", Health::name(outputs));
 			w.key("checks").beginObject().kv("connected", c.connected).kv("sending", c.sending).kv("dropped", c.dropped).kv("reconnects", c.reconnects).kv("feed", c.feed);
 			w.kv("services", !servers ? "unknown" : shut ? "degraded" : "ok").endObject();
+			// each entry: its start, bytes, messages, dropped, reconnects, readings that found it online, readings
+			std::vector<OutputHistory::Entry> history;
+			if (ask.history)
+			{
+				uint32_t list_changed = 0;
+				history = tracker.outputHistory(now, ask.history_from, list_changed);
+				w.kv("history_s", (int)OutputHistory::SLOT_S).kv("list_changed", list_changed);
+			}
 			w.key("items").beginObject();
 			for (const auto &o : h.outputs)
 			{
@@ -287,6 +300,14 @@ namespace Services
 					w.key("offers").beginArray();
 					for (const auto &what : o.offers)
 						w.val(what);
+					w.endArray();
+				}
+				if (ask.history)
+				{
+					w.key("history").beginArray();
+					for (const auto &e : history)
+						if (e.key == o.key)
+							w.beginArray().val(e.time).val(e.bytes).val(e.messages).val(e.dropped).val((int)e.reconnects).val((int)e.online).val((int)e.readings).endArray();
 					w.endArray();
 				}
 				w.endObject();

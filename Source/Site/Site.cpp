@@ -238,6 +238,8 @@ SystemFacts Site::systemFacts()
 		of.link = o->getLink();
 		of.connection = o->hasConnection();
 		of.feed = o.get() == outputs_->feed;
+		of.key = o->key();
+		of.online = o->online();
 		const IO::OutputStats &s = o->getStats();
 		of.messages = s.messages.get();
 		of.bytes_out = s.bytes_out.get();

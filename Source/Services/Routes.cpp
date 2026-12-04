@@ -128,7 +128,8 @@ namespace Services
 				get("/api/v1/health", "api", "getHealth", "Stations", "ok, degraded or down for AIS and for the GPS, station by station, with the issues behind it. 503 when nothing receives at all.",
 					{query("strict", TEXT, "Given: 503 as well when any station is down"),
 					 query("view", oneOf({"brief", "full"}) + ",\"default\":\"full\"", "brief: the statuses and the issues alone, without the stations and the list of outputs"),
-					 query("station", integer(0, 2147483647), "Of this station alone")},
+					 query("station", integer(0, 2147483647), "Of this station alone"),
+					 query("history", integer(0, 2147483647), "Given: with each output its history of the last day, from this time on (Unix seconds); 0 for the whole day")},
 					"Health"),
 				area(get("/api/v1/vessels", "api", "listVessels", "Vessels",
 					"The vessels heard lately, newest first; one vessel in full is /api/v1/vessels/{mmsi}. A filter is named after the field it tests and takes the values that field shows; "
@@ -568,6 +569,8 @@ namespace Services
    "data":{"enum":["ok","down"]},"fix":{"enum":["ok","degraded","unknown"]},"jamming":{"enum":["ok","degraded","learning","unknown"]},"position":{"enum":["ok","degraded","learning","unknown"]}}}}}}}},
 "outputs":{"type":["object","null"],"description":"What leaves the installation, which is no station's: its outputs, and after them its servers. A server tells of itself, and of the other servers only where it offers the system service. They never change the HTTP status","properties":{
  "status":{"enum":["ok","degraded","down"],"description":"down when none of the outputs that dial out is connected"},
+ "history_s":{"type":"integer","description":"With history: the seconds one slot of an output's history covers"},
+ "list_changed":{"type":"integer","description":"With history: when the list of outputs last became another one, or the program began (Unix seconds). History held by an output's number from before that time may be another output's: ask for the day again"},
  "checks":{"type":"object","description":"Each ok, degraded, down or unknown (nothing to judge it by). connected: those that dial out; sending: something went out in the last quarter of an hour while messages came in; dropped and reconnects: not time and again; feed: the community feed; services: every server listens on its port","properties":{
   "connected":{"enum":["ok","degraded","down","unknown"]},"sending":{"enum":["ok","degraded","unknown"]},"dropped":{"enum":["ok","degraded","unknown"]},
   "reconnects":{"enum":["ok","degraded","unknown"]},"feed":{"enum":["ok","degraded","down","unknown"]},"services":{"enum":["ok","degraded","unknown"]}}},
@@ -576,7 +579,8 @@ namespace Services
   "type":{"type":"string","description":"The type of output, or Service for a server"},"label":{"type":"string","description":"An output's description, or its type and number, never where it sends; a server's port"},"status":{"enum":["ok","degraded","down"]},
   "state":{"enum":["connected","disconnected","listening","closed","sending","idle"],"description":"connected or disconnected for an output that dials out; listening for a listener and for a server, closed for a server that could not open its port; sending or idle for one that holds no connection, as UDP or HTTP"},
   "bytes_out":{"type":"integer"},"dropped":{"type":"integer"},"messages":{"type":"integer","description":"Of an output: the messages sent"},"reconnects":{"type":"integer","description":"Of an output that dials out"},
-  "clients":{"type":"integer","description":"Of a server and of a listener: connected now"},"offers":{"type":"array","items":{"type":"string"},"description":"Of a server: ui, api, mcp, system, geojson, kml, metrics"}}}}}},
+  "clients":{"type":"integer","description":"Of a server and of a listener: connected now"},"offers":{"type":"array","items":{"type":"string"},"description":"Of a server: ui, api, mcp, system, geojson, kml, metrics"},
+  "history":{"type":"array","description":"With history: a row for each slot of the last day in which it ran, oldest first, the last one under way: when the slot began (Unix seconds), bytes, messages, dropped, reconnects, the readings that found it online, the readings taken (one in 30 seconds). A slot without a row: it did not run","items":{"type":"array","items":{"type":"integer"}}}}}}}},
 "issues":{"type":"array","description":"What holds now, each behind a status that is not ok","items":{"type":"object","properties":{
  "level":{"enum":["degraded","down"]},"type":{"enum":["ais","gps","output"]},
  "station":{"type":"string"},"receiver":{"type":"string"},"output":{"type":"string"},

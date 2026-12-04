@@ -204,6 +204,7 @@ namespace IO
 		counts += ", " + std::to_string(pos_snap) + " positions";
 
 		const bool failed = r < 200 || r > 299;
+		failing = failed;
 		// a post that failed lost its batch
 		if (failed)
 			stats.dropped += (uint64_t)sent;
@@ -382,6 +383,7 @@ namespace IO
 			Net::closeSocket(sock);
 		sock = s;
 		address = std::move(found);
+		up = true;
 		return "";
 	}
 
@@ -452,6 +454,7 @@ namespace IO
 			Net::closeSocket(sock);
 			sock = -1;
 		}
+		up = false;
 		address.reset();
 		resolver.cancel();
 	}

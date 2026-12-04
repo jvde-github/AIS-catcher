@@ -149,6 +149,9 @@ struct Health
 		Status status = OK;
 		bool up = true;	   // false for a connection that is not connected, a server that could not open its port
 		bool feed = false; // the community feed
+		// for the outputs' history
+		uint32_t key = 0;
+		bool online = true;
 		// a server's port and what it offers there; a listener's and a server's clients now
 		int port = 0;
 		std::vector<std::string> offers;

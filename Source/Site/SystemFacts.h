@@ -88,6 +88,9 @@ struct OutputFacts
 	bool connection = false;
 	// the community feed
 	bool feed = false;
+	// what its history is kept under, and whether it gets through now: as the output says itself
+	uint32_t key = 0;
+	bool online = true;
 	uint64_t messages = 0, bytes_out = 0, bytes_in = 0, connect_ok = 0, connect_fail = 0, reconnects = 0, connected = 0, dropped = 0;
 };
 

@@ -32,6 +32,7 @@
 #include "Health.h"
 #include "Journal.h"
 #include "Metrics.h"
+#include "OutputHistory.h"
 #include "PlaceCatalogue.h"
 #include "PlaneDB.h"
 #include "StationRegistry.h"
@@ -191,6 +192,8 @@ public:
 	std::vector<Health::Change> judge(std::time_t now, const SystemFacts &f, const StationRegistry &registry);
 	// the last verdict, with when each station and its GPS were last heard as of now
 	Health healthNow();
+	// what the outputs sent in each ten minutes of the last day, from `from` on: see OutputHistory
+	std::vector<OutputHistory::Entry> outputHistory(std::time_t now, uint32_t from, uint32_t &list_changed);
 
 	bool save(const std::string &file);
 	// what a backup file turned out to be: read, not there, another program's, or damaged
@@ -238,6 +241,7 @@ private:
 
 	std::mutex health_mtx;
 	Health health;
+	OutputHistory output_history; // under health_mtx
 
 	struct MetricIntake : public StreamIn<AIS::Metric>
 	{

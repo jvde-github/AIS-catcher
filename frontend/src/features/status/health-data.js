@@ -38,11 +38,9 @@ export function onHealth(fn) {
     watchers.push(fn);
 }
 
-// one request serves all who ask within ten seconds: the verdicts are worked out only every half minute
-export function fetchHealth() {
-    if (latest && Date.now() - at < 10000) return Promise.resolve(latest);
-    if (!pending)
-        pending = fetch("api/health")
+function ask(url) {
+    return (
+        fetch(url)
             // 503 says nothing receives: the body tells why
             .then((r) => (r.ok || r.status === 503 ? r.json() : null))
             .then((h) => {
@@ -50,12 +48,52 @@ export function fetchHealth() {
                     latest = h;
                     at = Date.now();
                     watchers.forEach((fn) => fn(h));
+                    return h;
                 }
-                return latest;
+                return null;
             })
-            .catch(() => latest)
-            .finally(() => (pending = null));
+            .catch(() => null)
+    );
+}
+
+// one request serves all who ask within ten seconds: the verdicts are worked out only every half minute
+export function fetchHealth() {
+    if (latest && Date.now() - at < 10000) return Promise.resolve(latest);
+    if (!pending) pending = ask("api/health").then(() => latest).finally(() => (pending = null));
     return pending;
+}
+
+// What each output sent in each ten minutes of the last day, by the output's number: entries of
+// [start, bytes, messages, dropped, reconnects, readings online, readings]. The day is asked once, after
+// that only the ten minutes still running and what closed since.
+const day = { of: {}, from: 0, list: 0, at: 0, pending: null };
+export function fetchHealthWithDay() {
+    if (latest && Date.now() - day.at < 10000) return Promise.resolve(latest);
+    if (!day.pending) day.pending = askDay().finally(() => (day.pending = null));
+    return day.pending;
+}
+
+function askDay() {
+    return ask("api/health?history=" + day.from).then((h) => {
+        if (!h || !h.outputs) return latest;
+        const items = Object.entries(h.outputs.items), list = h.outputs.list_changed;
+        // another list of outputs, or the program began again: what is held by number may be another output's
+        if (list !== day.list) {
+            const again = day.from > 0;
+            Object.assign(day, { of: {}, from: 0, list });
+            if (again) return askDay();
+        }
+        for (const [id, o] of items) {
+            const got = o.history || [];
+            if (!got.length) continue;
+            const last = got[got.length - 1][0];
+            day.of[id] = (day.of[id] || []).filter((e) => e[0] < got[0][0] && e[0] > last - 86400).concat(got);
+            day.from = Math.max(day.from, last);
+        }
+        day.slot = h.outputs.history_s;
+        day.at = Date.now();
+        return h;
+    });
 }
 
 export function words(issue, receivers) {
@@ -77,7 +115,9 @@ export function fetchStatus(focus) {
 // ais null: not judged; gps, outputs null: there are none. The outputs are the installation's, not a station's.
 export function view(h, focus) {
     if (!h || !h.stations) return { ais: null, gps: null, outputs: null };
-    const outputs = h.outputs ? { ...h.outputs, list: Object.entries(h.outputs.items).map(([id, o]) => ({ ...o, id })), issues: (h.issues || []).filter((i) => i.type === "output") } : null;
+    const outputs = h.outputs
+        ? { ...h.outputs, list: Object.entries(h.outputs.items).map(([id, o]) => ({ ...o, id, day: day.of[id] || [] })), day: { slot: day.slot, end: day.from }, issues: (h.issues || []).filter((i) => i.type === "output") }
+        : null;
     const ids = focus >= 0 ? (h.stations[focus] ? [String(focus)] : []) : Object.keys(h.stations);
     const issues = (h.issues || []).filter((i) => (i.station === undefined ? focus < 0 : ids.includes(i.station)));
     const stations = ids.map((id) => h.stations[id]);

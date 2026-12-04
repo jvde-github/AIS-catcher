@@ -1,6 +1,7 @@
 // The installation's outputs, not a station's: its feeds and services. The server judges them (api/health).
 
 import { head, figure, tone, cell, wrong } from './head.js';
+import { tooltip } from './tip.js';
 import { WORDS, outputsTitle } from '../../features/status/health-data.js';
 import { compactCount, formatBytes, sanitizeString } from '@aiscatcher/core/text.js';
 
@@ -18,9 +19,53 @@ const OFFERS = { ui: "viewer", api_v0: "", api: "API", mcp: "MCP", system: "syst
 const GUIDE = "https://docs.aiscatcher.org/configuration/output/overview/";
 const STATE_WORD = { connected: "Connected", disconnected: "Connecting", listening: "Listening", sending: "Sending", idle: "Idle" };
 
+// The last day of an output in bars of ten minutes, as tall as what it sent; a bar is marked where it was not
+// online at every reading or dropped messages. Ten minutes the program did not run leave a gap.
+const SLOTS = 144, TALL = 26;
+const share = (p) => (p >= 1 ? "100%" : (Math.floor(p * 1000) / 10).toFixed(1) + "%");
+const hour = (t) => new Date(t * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+function day(o, when) {
+    if (!o.day.length || !when.slot) return "";
+    const first = when.end - (SLOTS - 1) * when.slot, shown = o.day.filter((e) => e[0] >= first);
+    if (!shown.length) return "";
+    const most = Math.max(1, ...shown.map((e) => e[1])), read = shown.reduce((n, e) => n + e[6], 0);
+    const bars = shown.map((e) => {
+        const x = (e[0] - first) / when.slot, h = e[1] ? 2 + ((TALL - 2) * e[1]) / most : 1.5, cls = !e[5] && e[6] ? "off" : e[5] < e[6] || e[3] ? "part" : "";
+        return (cls ? `<rect class="${cls} back" x="${x}" width="1" height="${TALL}"/>` : "") + `<rect class="${cls}" x="${x + 0.1}" y="${(TALL - h).toFixed(1)}" width="0.8" height="${h.toFixed(1)}"/>`;
+    });
+    const since = shown[0][0] - first < 6 * when.slot ? "Last 24 h" : "Since " + hour(shown[0][0]);
+    return `<div class="hc-day"><div class="hc-day-top"><span>${since}</span><span>Uptime <b>${share(read ? shown.reduce((n, e) => n + e[5], 0) / read : 1)}</b></span>
+        <span>Data <b>${formatBytes(shown.reduce((n, e) => n + e[1], 0))}</b></span></div>
+        <svg class="hc-spark" data-id="${o.id}" viewBox="0 0 ${SLOTS} ${TALL}" preserveAspectRatio="none" role="img" aria-label="Data sent in each ten minutes">${bars.join("")}</svg></div>`;
+}
+
+// what the ten minutes under the pointer were
+function told(host, out, el, x) {
+    const svg = el && el.closest && el.closest(".hc-spark"), o = svg && out.list.find((v) => v.id === svg.dataset.id);
+    if (!o) return null;
+    const box = svg.getBoundingClientRect(), hostBox = host.getBoundingClientRect();
+    const first = out.day.end - (SLOTS - 1) * out.day.slot, i = Math.min(SLOTS - 1, Math.max(0, Math.floor(((x + hostBox.left - box.left) / box.width) * SLOTS)));
+    const at = first + i * out.day.slot, e = o.day.find((v) => v[0] === at);
+    const left = box.left - hostBox.left + (i * box.width) / SLOTS, top = box.bottom - hostBox.top + 4;
+    const title = `${hour(at)} to ${at === out.day.end ? "now" : hour(at + out.day.slot)}`;
+    if (!e) return { title, rows: [["Not running"]], left, right: left + box.width / SLOTS, top };
+    const rows = [["Data", formatBytes(e[1])]];
+    if (o.messages !== undefined) rows.push(["Messages", e[2].toLocaleString()]);
+    rows.push(["Online", share(e[6] ? e[5] / e[6] : 1)]);
+    if (e[3]) rows.push(["Dropped", e[3].toLocaleString()]);
+    if (e[4]) rows.push(["Reconnects", String(e[4])]);
+    return { title, rows, left, right: left + box.width / SLOTS, top };
+}
+
+let shown = null;
 export function render(host, out) {
     host.hidden = !out;
     if (!out) return;
+    shown = out;
+    if (!host.dataset.tip) {
+        host.dataset.tip = "1";
+        tooltip(host, (x, y, el) => told(host, shown, el, x));
+    }
     const c = out.checks;
     const feeds = out.list.filter((o) => o.kind !== "service"), services = out.list.filter((o) => o.kind === "service"), n = feeds.length;
     const dials = feeds.filter((o) => o.kind === "connection"), up = dials.filter((o) => o.state === "connected").length;
@@ -58,7 +103,7 @@ export function render(host, out) {
     const cells = (o) => count("Clients now", o.clients) + sent(o.messages) + cell("Data", formatBytes(o.bytes_out)) + count("Dropped", o.dropped) + count("Reconnects", o.reconnects);
     const card = (o, sub, state) => `<article class="hc-rx" style="--tone:${tone(o.status)}">
         <div class="hc-rx-top"><i class="hc-rx-dot"></i><strong>${name(o)}</strong>${sub ? `<small>${sub}</small>` : ""}<span>${state}</span></div>
-        <div class="hc-rx-figs">${cells(o)}</div></article>`;
+        <div class="hc-rx-figs">${cells(o)}</div>${day(o, out.day)}</article>`;
     const feed = (o) => {
         const issue = out.issues.find((i) => i.output === o.id);
         return card(o, o.label && !o.label.startsWith(o.type) ? sanitizeString(o.type) : "", issue ? WORDS[issue.code] || issue.code : STATE_WORD[o.state] || o.state);

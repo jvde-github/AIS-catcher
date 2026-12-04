@@ -146,6 +146,9 @@ namespace IO
 			uuid = arg;
 		}
 
+		// where it sends, as its settings say it: only for key()
+		virtual std::string target() { return description; }
+
 		virtual bool readyToSend() { return true; }
 		// Unreachable: the outputs without sendFormatted use a JSON format, which usesJSONStream() routes elsewhere.
 		// Loud in case that slips: the alternative is silent total data loss.
@@ -172,6 +175,9 @@ namespace IO
 		virtual void Stop() {}
 		const std::string &getType() const { return type; }
 		const std::string &getDescription() const { return description; }
+		uint32_t key() { return outputKey(type + '|' + target()); }
+		// false while it knows that it does not get through: without its connection, after a post that failed
+		virtual bool online() const { return true; }
 
 		// from the engine's main loop: the decoding thread only ever sends
 		virtual void poll() {}

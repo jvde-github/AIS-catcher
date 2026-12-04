@@ -22,6 +22,7 @@
 
 #include "Figures.h"
 #include "Health.h"
+#include "OutputStats.h"
 #include "SystemFacts.h"
 
 const char *Health::name(Status s)
@@ -388,11 +389,13 @@ void Health::readOutputs(const SystemFacts &f, const std::vector<Output> &before
 		x.type = o.type;
 		x.label = o.label;
 		x.feed = o.feed;
+		x.key = o.key;
 		x.kind = o.type == "TCP Listener" ? Output::LISTENER : o.connection && o.type != "HTTP" ? Output::CONNECTION : Output::SENDER;
 		x.up = x.kind != Output::CONNECTION || o.connected;
 		// a listener's connections are its clients, as a server's are
 		if (x.kind == Output::LISTENER)
 			x.clients = o.connected;
+		x.online = o.online;
 		x.bytes_out = o.bytes_out;
 		x.dropped = o.dropped;
 		x.reconnects = o.reconnects;
@@ -432,6 +435,8 @@ void Health::readOutputs(const SystemFacts &f, const std::vector<Output> &before
 		x.port = v.port;
 		x.offers = v.offers;
 		x.up = v.listening;
+		x.key = IO::outputKey("Service|" + std::to_string(v.port));
+		x.online = v.listening;
 		x.clients = v.clients;
 		x.bytes_out = v.bytes_out;
 		x.dropped = v.dropped;

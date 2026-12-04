@@ -30,7 +30,8 @@
 namespace
 {
 	const uint32_t TRACKER_MAGIC = 0x54524b52;
-	const uint32_t TRACKER_VERSION = 4; // 2 adds the stations' last fixes, 3 each figures' week and levels, 4 the GPS history
+	// 2 adds the stations' last fixes, 3 each figures' week and levels, 4 the GPS history, 5 the outputs' history
+	const uint32_t TRACKER_VERSION = 5;
 }
 
 Tracker::Tracker()
@@ -268,9 +269,20 @@ std::vector<Health::Change> Tracker::judge(std::time_t now, const SystemFacts &f
 		}
 	}
 	std::vector<Health::Change> changes = next.settle();
+	std::vector<OutputHistory::Reading> readings;
+	for (const auto &o : next.outputs)
+		readings.push_back({o.key, o.bytes_out, o.messages, o.dropped, o.reconnects, o.online});
 	std::lock_guard<std::mutex> lock(health_mtx);
 	health = std::move(next);
+	output_history.read(now, readings);
 	return changes;
+}
+
+std::vector<OutputHistory::Entry> Tracker::outputHistory(std::time_t now, uint32_t from, uint32_t &list_changed)
+{
+	std::lock_guard<std::mutex> lock(health_mtx);
+	list_changed = output_history.listChanged();
+	return output_history.list(now, from);
 }
 
 Health Tracker::healthNow()
@@ -494,6 +506,11 @@ bool Tracker::save(const std::string &file)
 					return false;
 			}
 		}
+		{
+			std::lock_guard<std::mutex> lock(health_mtx);
+			if (!output_history.save(f, std::time(nullptr)))
+				return false;
+		}
 		f.close();
 		if (f.fail() || !Util::Helper::syncFile(tmp))
 			return false;
@@ -647,6 +664,12 @@ Tracker::Restored Tracker::restore(const std::string &file)
 			if (heard)
 				skies[id] = std::make_pair((std::time_t)heard, AIS::Sky());
 		}
+	}
+	if (version >= 5)
+	{
+		std::lock_guard<std::mutex> lock(health_mtx);
+		if (!output_history.load(f))
+			Warning() << "Tracker: the history of the outputs could not be restored from " << file;
 	}
 	return RESTORED;
 }

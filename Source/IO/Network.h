@@ -84,6 +84,8 @@ namespace IO
 		std::list<std::string> msg_list;
 		std::mutex msg_list_mutex;
 		int msg_count = 0, pos_count = 0, dropped_count = 0;
+		std::atomic<bool> failing{false};
+		std::string target() override { return url + '|' + stationid; }
 
 		static const size_t MSG_LIST_MAX = 100000;
 		bool dropped_warned = false;
@@ -111,6 +113,7 @@ namespace IO
 	public:
 		~HTTPStreamer() { Stop(); }
 		bool hasConnection() const override { return true; }
+		bool online() const override { return !failing; }
 		HTTPStreamer() : OutputMessage("HTTP"), url("http://127.0.0.1") { fmt = MessageFormat::JSON_FULL; }
 
 		Setting &applyKey(AIS::Keys key, const std::string &arg) override;
@@ -135,8 +138,10 @@ namespace IO
 		bool persistent = true;
 
 		int failures = 0;
+		std::atomic<bool> up{false}; // it has a socket to send on: false while its host is not found
 
 		std::string open(std::unique_ptr<Net::AddressInfo> found);
+		std::string target() override { return host + ':' + port; }
 
 		void sendFormatted(const char *data, int len, const AIS::Message *, TAG &) override
 		{
@@ -159,6 +164,7 @@ namespace IO
 		void Start() override;
 		void Stop() override;
 		void poll() override;
+		bool online() const override { return up; }
 	};
 
 	// an output over one connection: sendFormatted() on the decoding thread only sends,
@@ -185,10 +191,12 @@ namespace IO
 
 		// after each step of the connection, under the lock
 		virtual void polled() {}
+		std::string target() override { return tcp.getHost() + ':' + tcp.getPort(); }
 
 	public:
 		SessionStreamer(const std::string &type) : OutputMessage(type) {}
 		bool hasConnection() const override { return true; }
+		bool online() const override { return stats.connected.get() != 0; }
 
 		void Stop() override
 		{
@@ -260,6 +268,7 @@ namespace IO
 	class TCPlistenerStreamer : public OutputMessage, public IO::TCPServer
 	{
 		int port = 5010;
+		std::string target() override { return std::to_string(port); }
 
 		void sendFormatted(const char *data, int len, const AIS::Message *, TAG &) override
 		{
@@ -293,6 +302,9 @@ namespace IO
 
 		Util::TemplateString topic_template;
 		std::string topic_buf;
+
+		// two feeds to one broker differ in their topic
+		std::string target() override { return SessionStreamer::target() + '|' + topic_template.text(); }
 
 		void sendFormatted(const char *data, int len, const AIS::Message *msg, TAG &tag) override
 		{
@@ -338,5 +350,6 @@ namespace IO
 		}
 
 		bool hasConnection() const override { return false; }
+		bool online() const override { return true; }
 	};
 }

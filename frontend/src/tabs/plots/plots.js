@@ -8,7 +8,7 @@ import * as healthLine from './health.js';
 import { tone } from './head.js';
 import * as outputsCard from './outputs.js';
 import * as statistics from './stat.js';
-import { fetchHealth, view, aisTitle, gpsTitle, outputsTitle } from '../../features/status/health-data.js';
+import { fetchHealth, fetchHealthWithDay, view, aisTitle, gpsTitle, outputsTitle } from '../../features/status/health-data.js';
 import { settings } from '../../core/state.js';
 import { getDistanceConversion, getDistanceUnit } from '../../core/units.js';
 import { config, stationLabel } from '../../core/config.js';
@@ -344,7 +344,7 @@ export async function update() {
     }
 
     if (mode === "stat" || mode === "outputs") {
-        const [all] = await Promise.all([fetchHealth(), mode === "stat" && statistics.update()]);
+        const [all] = await Promise.all([mode === "outputs" ? fetchHealthWithDay() : fetchHealth(), mode === "stat" && statistics.update()]);
         if (token !== updateToken) return;
         const health = view(all, focus);
         readings(health);
