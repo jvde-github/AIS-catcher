@@ -33,7 +33,7 @@
 
 namespace IO
 {
-	void ScreenOutput::Connect(Receiver &r)
+	void ScreenOutput::guardTerminal()
 	{
 		if ((fmt == MessageFormat::BINARY_NMEA || fmt == MessageFormat::COMMUNITY_HUB)
 		    && AISC_ISATTY(AISC_FILENO(stdout)))
@@ -43,6 +43,5 @@ namespace IO
 			           "Redirect stdout (e.g. ' > out.bin') or use a file/network output.";
 			fmt = MessageFormat::SILENT;
 		}
-		OutputMessage::Connect(r);
 	}
 }

@@ -26,11 +26,11 @@ set(AIS_SOURCES
     ${SRC}/Marine/Message.cpp
     ${SRC}/Marine/NMEA.cpp
     ${SRC}/JSON/JSON.cpp
-    ${SRC}/JSON/JSONAIS.cpp
-    ${SRC}/JSON/Keys.cpp
+    ${SRC}/Marine/JSONAIS.cpp
+    ${SRC}/Library/Keys.cpp
     ${SRC}/JSON/Parser.cpp
-    ${SRC}/Library/Logger.cpp
-    ${SRC}/Utilities/Convert.cpp
+    ${SRC}/Utilities/Logger.cpp
+    ${SRC}/Library/Convert.cpp
     ${SRC}/Utilities/Helper.cpp
     ${SRC}/Utilities/Parse.cpp
 )
@@ -43,7 +43,6 @@ python_add_library(_core MODULE
 
 target_include_directories(_core PRIVATE
     ${SRC}
-    ${SRC}/Application
     ${SRC}/Library
     ${SRC}/Marine
     ${SRC}/JSON

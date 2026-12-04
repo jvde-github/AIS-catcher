@@ -206,11 +206,34 @@ uint64_t Engine::route(const std::vector<std::string> &zones, uint64_t groups_in
 	return routeGroups(receivers, zones, groups_in, what);
 }
 
+// An output listens to every model of the receiver whose zones it shares: to the messages as JSON or as
+// decoded, by its format, and to the GPS fixes.
+static void connectOutput(IO::OutputMessage &o, Receiver &r)
+{
+	StreamIn<AIS::Message> *msg = &o;
+	StreamIn<JSON::JSON> *json = &o;
+	StreamIn<AIS::GPS> *gps = &o;
+
+	for (int j = 0; j < r.modelCount(); j++)
+	{
+		if (o.usesJSONStream())
+		{
+			if (r.Output(j).canConnect(json->getGroupsIn()))
+				r.OutputJSON(j).Connect(json);
+		}
+		else if (r.Output(j).canConnect(msg->getGroupsIn()))
+			r.Output(j).Connect(msg);
+
+		if (r.OutputGPS(j).canConnect(gps->getGroupsIn()))
+			r.OutputGPS(j).Connect(gps);
+	}
+}
+
 void Engine::wire(IO::OutputMessage &o)
 {
 	for (auto &r : receivers)
 	{
-		o.Connect(*r);
+		connectOutput(o, *r);
 		r->linkJSON();
 	}
 }
@@ -220,7 +243,8 @@ void Engine::unwire()
 	for (auto &r : receivers)
 	{
 		r->unwire();
-		screen.Connect(*r);
+		screen.guardTerminal();
+		connectOutput(screen, *r);
 		r->linkJSON();
 		if (activity)
 			for (int j = 0; j < r->modelCount(); j++)

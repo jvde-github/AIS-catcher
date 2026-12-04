@@ -79,6 +79,8 @@ jobs:
       uses: actions/checkout@v6
     - name: Spell Check with Typos
       uses: crate-ci/typos@v1.46.0
+    - name: Source folders keep their layers
+      run: python3 scripts/check-layers.py
 
   warnings:
     name: Warnings as Errors
@@ -641,7 +643,7 @@ jobs:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       run: |
         COMMIT=$(git rev-parse --short HEAD)
-        VERSION=$(grep -oP '#define VERSION\s+"\K[^"]+' Source/Application/AIS-catcher.h)
+        VERSION=$(grep -oP '#define VERSION\s+"\K[^"]+' Source/Library/AIS-catcher.h)
         cat > latest.json <<JSON
         {
           "commit": "${COMMIT}",

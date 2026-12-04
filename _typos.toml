@@ -10,7 +10,7 @@ ba = "ba"
 extend-exclude = [
     "msvc/",
     "Source/Web/WebDB.cpp",
-    "Source/JSON/JSONAIS.cpp",
+    "Source/Marine/JSONAIS.cpp",
     "frontend/",
     "CMakeLists.txt",
     "Source/Tracking/RegionTree.cpp",

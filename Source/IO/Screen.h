@@ -59,6 +59,7 @@ namespace IO
 		using StreamIn<JSON::JSON>::Receive;
 		using StreamIn<AIS::GPS>::Receive;
 
-		void Connect(Receiver &r);
+		// before the engine wires it: no raw binary on a terminal
+		void guardTerminal();
 	};
 }

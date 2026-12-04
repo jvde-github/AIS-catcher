@@ -7,7 +7,7 @@ cmake_minimum_required(VERSION 3.2...4.0)
 project(AIS-catcher)
 
 # Get version from header file
-file(STRINGS "${PROJECT_SOURCE_DIR}/Source/Application/AIS-catcher.h" VERSION_LINE REGEX "^#define VERSION[ \t]+\".*\"")
+file(STRINGS "${PROJECT_SOURCE_DIR}/Source/Library/AIS-catcher.h" VERSION_LINE REGEX "^#define VERSION[ \t]+\".*\"")
 string(REGEX REPLACE "^#define VERSION[ \t]+\"(.*)\".*" "\\1" VERSION_BASE "${VERSION_LINE}")
 
 # Run number from GitHub Actions (defaults to 0 for local builds)
@@ -248,7 +248,7 @@ set(CPP
     Source/Tracking/PlaceCatalogue.cpp
     Source/Tracking/PlaceGeometry.cpp
     Source/Site/Site.cpp
-    Source/Site/SiteConfig.cpp
+    Source/Config/SiteConfig.cpp
     Source/Control/ControlCore.cpp
     Source/Control/ControlServer.cpp
     Source/Application/DeviceManager.cpp
@@ -256,7 +256,7 @@ set(CPP
     Source/Application/Stations.cpp
     Source/Application/CommandLine.cpp
     Source/Application/Usage.cpp
-    Source/Application/Main.cpp
+    Source/Main.cpp
     Source/Control/ManagedMain.cpp
     Source/Web/MapTiles.cpp
     Source/Application/Receiver.cpp
@@ -273,13 +273,12 @@ set(CPP
     Source/DSP/DSP.cpp
     Source/DSP/Model.cpp
     Source/IO/HTTPClient.cpp
-    Source/IO/MsgOut.cpp
     Source/IO/Screen.cpp
     Source/IO/Network.cpp
     Source/IO/Protocol.cpp
     Source/JSON/JSON.cpp
-    Source/JSON/JSONAIS.cpp
-    Source/JSON/Keys.cpp
+    Source/Marine/JSONAIS.cpp
+    Source/Library/Keys.cpp
     Source/JSON/Parser.cpp
     Source/Aviation/ADSB.cpp
     Source/Aviation/Basestation.cpp
@@ -290,14 +289,14 @@ set(CPP
     Source/Marine/N2K.cpp
     Source/DBMS/DatabaseOutput.cpp
     Source/DBMS/CSV.cpp
-    Source/Library/Logger.cpp
+    Source/Utilities/Logger.cpp
     Source/IO/TCPServer.cpp
     Source/Tracking/DB.cpp
     Source/Tracking/Ships.cpp
     Source/Utilities/Parse.cpp
-    Source/Utilities/Convert.cpp
+    Source/Library/Convert.cpp
     Source/Utilities/Helper.cpp
-    Source/Utilities/TemplateString.cpp
+    Source/IO/TemplateString.cpp
     Source/Utilities/StreamHelpers.cpp
 )
 
@@ -352,7 +351,7 @@ endif()
 # headers only show in IDE projects
 file(GLOB_RECURSE HEADER ${CMAKE_CURRENT_SOURCE_DIR}/Source/*.h)
 
-set(APP_INCLUDES . ./Source ./Source/Tracking ./Source/DBMS ./Source/Library ./Source/Marine ./Source/Aviation ./Source/DSP ./Source/Application ./Source/Web ./Source/Control ./Source/IO ./Source/JSON ./Source/Utilities ./Source/Site ./Source/Services ./Source/Delivery)
+set(APP_INCLUDES . ./Source ./Source/Tracking ./Source/DBMS ./Source/Library ./Source/Marine ./Source/Aviation ./Source/DSP ./Source/Application ./Source/Web ./Source/Control ./Source/IO ./Source/JSON ./Source/Utilities ./Source/Site ./Source/Config ./Source/Services ./Source/Delivery)
 
 
 # A build on top of this one (a hub, a variant) adds its sources here

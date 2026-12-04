@@ -174,7 +174,7 @@ export function getStringfromChannels(m) {
     return s;
 }
 
-// Mirror of LookupTable_ship_types in Source/JSON/Keys.cpp — keep in sync.
+// Mirror of LookupTable_ship_types in Source/Library/Keys.cpp — keep in sync.
 const SHIP_TYPE_TEXT = [
     "Not available",
     "Science / Research vessel",

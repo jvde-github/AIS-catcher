@@ -29,9 +29,9 @@
 #include "Stream.h"
 #include "Marine/NMEA.h"
 #include "Marine/Message.h"
-#include "JSON/JSONAIS.h"
+#include "Marine/JSONAIS.h"
 #include "JSON/JSON.h"
-#include "JSON/Keys.h"
+#include "Library/Keys.h"
 #include "JSON/Writer.h"
 
 enum class OutFormat {

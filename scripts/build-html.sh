@@ -49,7 +49,7 @@ sed 's|url(\.\./flags/|url(flags/|g' \
 rm -rf "$DIST/flags"
 mkdir -p "$DIST/flags/4x3"
 {
-    grep -oE '\{[0-9]+, "[^"]+", "[A-Za-z]{2}"\}' Source/JSON/JSONAIS.cpp \
+    grep -oE '\{[0-9]+, "[^"]+", "[A-Za-z]{2}"\}' Source/Marine/JSONAIS.cpp \
         | sed -E 's/.*"([A-Za-z]{2})"\}/\1/'
     grep -oE "\{'[A-Z]', *'[A-Z]'\}" Source/Aviation/ADSB.cpp \
         | sed -E "s/\{'([A-Z])', *'([A-Z])'\}/\1\2/"

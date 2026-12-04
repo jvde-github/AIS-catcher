@@ -37,8 +37,6 @@
 #include "Logger.h"
 #include "N2K.h"
 
-class Receiver;
-
 namespace IO
 {
 	class OutputMessage : public StreamIn<AIS::Message>, public StreamIn<JSON::JSON>, public StreamIn<AIS::GPS>, public Setting
@@ -127,13 +125,7 @@ namespace IO
 			}
 		}
 
-		// usesJSONStream() drives the stream wiring in Connect(), jsonFormat() the GPS encoding
-		bool usesJSONStream() const
-		{
-			return fmt == MessageFormat::JSON_FULL || fmt == MessageFormat::JSON_ANNOTATED ||
-				   fmt == MessageFormat::JSON_SPARSE || fmt == MessageFormat::N2K;
-		}
-
+		// the GPS encoding
 		bool jsonFormat() const
 		{
 			return usesJSONStream() || fmt == MessageFormat::JSON_NMEA;
@@ -168,8 +160,12 @@ namespace IO
 
 		MessageFormat fmt = MessageFormat::JSON_FULL;
 
-		void ConnectMessage(Receiver &r);
-		void ConnectJSON(Receiver &r);
+		// which of a model's streams the engine wires it to: the JSON one, or the decoded messages
+		bool usesJSONStream() const
+		{
+			return fmt == MessageFormat::JSON_FULL || fmt == MessageFormat::JSON_ANNOTATED ||
+				   fmt == MessageFormat::JSON_SPARSE || fmt == MessageFormat::N2K;
+		}
 
 		virtual void Start() {}
 		virtual void Stop() {}
@@ -186,7 +182,6 @@ namespace IO
 		virtual bool hasConnection() const { return false; }
 
 		bool hasUUID() const { return !uuid.empty(); }
-		void Connect(Receiver &r);
 
 		using StreamIn<AIS::Message>::Receive;
 		using StreamIn<JSON::JSON>::Receive;
