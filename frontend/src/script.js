@@ -4,10 +4,9 @@ import { settings, isAndroid, isKiosk } from './core/state.js';
 import { ships as shipsDB } from './core/store.js';
 import { register } from './actions.js';
 import * as filter from './core/filter.js';
-import * as components from '@aiscatcher/ui/components.js';
 import { sanitizeString } from '@aiscatcher/core/text.js';
 import * as tooltipLib from '@aiscatcher/ui/tooltip.js';
-import { debounce } from '@aiscatcher/ui/components.js';
+import { debounce, draggable } from '@aiscatcher/ui/components.js';
 import { cardFullBleed, wire as wireUi } from './ui.js';
 import * as community from './overlays/community.js';
 import * as measure from './features/measure/measure.js';
@@ -36,8 +35,10 @@ import { loaded as loadedTab, showTab, resolveTab, wire as wireTabs } from './ta
 import { applyPanels, showMenu, hideMenu, setPageTitle, replaycardVisible, panels, wire as wirePanels } from './panels.js';
 import { init as initContextMenu, closeContextMenu, showContextMenu } from './features/contextmenu/contextmenu.js';
 import { redraw, wire as wireFleet } from './fleet.js';
-import * as hover from './features/hover/hover.js';
-import { stopHover, handlePointerMove, handleClick, getFeature, updateHoverMarker } from './features/hover/hover.js';
+import {
+    stopHover, handlePointerMove, handleClick, getFeature, updateHoverMarker,
+    isHovered, rehover, isHoveringShip, rehoverShip, hoverVessel, unhoverVessel,
+} from './features/hover/hover.js';
 import { toggleReplaycard, updateReplaycard, setLiveLayersVisible, wire as wireReplaybar } from './features/replay/replaybar.js';
 import * as stationcard from './features/station/station.js';
 import { syncFocus, populate as populateStationcard, closeStationcard, stationcardVisible } from './features/station/station.js';
@@ -210,7 +211,7 @@ if (!cardFullBleed()) {
         if (!dragHandle) return;
         if (aside.id === "targetcard") {
             dragTargetcardBy(dragHandle);
-        } else components.draggable(dragHandle, aside);
+        } else draggable(dragHandle, aside);
     });
 }
 else {
@@ -244,12 +245,12 @@ wireUi({
 replay.wire({ updateReplaycard, setLiveLayersVisible, renderCounts, applyFixedCenter });
 wireReplaybar({ stopHover });
 mapObjects.wire({
-    isHovered: hover.isHovered,
-    rehover: hover.rehover,
-    isHoveringShip: hover.isHoveringShip,
-    rehoverShip: hover.rehoverShip,
-    hoverVessel: hover.hoverVessel,
-    unhoverVessel: hover.unhoverVessel,
+    isHovered,
+    rehover,
+    isHoveringShip,
+    rehoverShip,
+    hoverVessel,
+    unhoverVessel,
     closeSettings: () => settingsPanel.close(),
     toggleReplaycard,
     openFocus,

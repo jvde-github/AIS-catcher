@@ -19,7 +19,7 @@ import { api } from './api.js';
 import { addBasemap } from './basemap.js';
 import { icon } from './icons.js';
 import { DOCS, docLink } from './docs.js';
-import { num, validPos, isDefaultStation as isDefault, stationName, TAGS, modeOf } from './stations.js';
+import { num, validPos, isDefaultStation as isDefault, stationName } from './stations.js';
 
 const CONTAINER = 'hub-stations-container';
 const OWN_NOTE = 'Where your antenna stands.';
