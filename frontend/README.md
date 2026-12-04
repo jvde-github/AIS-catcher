@@ -12,7 +12,7 @@ packages/map    what draws on an OpenLayers map: markers, hulls and tracks,
                 map chrome, map objects, measuring, ports.
 src/            the viewer. script.js wires it; a feature or a tab is a folder
                 with its code, its markup and its stylesheet (features/, tabs/).
-control/        the hub (managed mode): control-app.js bundles control/js.
+control/        the hub (managed mode): control-app.js starts it; the wizard and the two map pages load on demand.
 test/           the packages' tests (node --test) and the smoke test.
 ```
 

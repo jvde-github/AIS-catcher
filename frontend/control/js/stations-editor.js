@@ -19,10 +19,9 @@ import { api } from './api.js';
 import { addBasemap } from './basemap.js';
 import { icon } from './icons.js';
 import { DOCS, docLink } from './docs.js';
-import { num, validPos, isDefaultStation as isDefault, stationName } from './stations.js';
+import { num, validPos, isDefaultStation as isDefault, stationName, TAGS, modeOf } from './stations.js';
 
 const CONTAINER = 'hub-stations-container';
-export const TAGS = { fixed: 'Fixed', gps: 'GPS', vessel: 'Vessel' };
 const OWN_NOTE = 'Where your antenna stands.';
 const DEFAULT_NOTE = 'The default station: inputs stand here unless they pick another.';
 // a fix older than this is shown as stale
@@ -31,12 +30,6 @@ const LIVE_MS = 5000;
 
 const hasPos = s => validPos(num(s.lat), num(s.lon));
 const fmt = v => Number(v).toFixed(4);
-
-export function modeOf(s) {
-    if (s.mmsi) return 'vessel';
-    if (s.gps === true) return 'gps';
-    return 'fixed';
-}
 
 // The settings as the configuration keeps them
 function clean(s) {

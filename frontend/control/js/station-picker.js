@@ -3,8 +3,7 @@
 import { el } from './dom.js';
 import { App, ConfigStore } from './config-store.js';
 import { icon } from './icons.js';
-import { TAGS, modeOf } from './stations-editor.js';
-import { isDefaultStation, stationLabel } from './stations.js';
+import { isDefaultStation, stationLabel, TAGS, modeOf } from './stations.js';
 import { createPicker } from '@aiscatcher/ui/picker.js';
 
 const fmt = v => Number(v).toFixed(4);

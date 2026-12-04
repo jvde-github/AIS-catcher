@@ -1,7 +1,5 @@
 import { formatBytes } from '@aiscatcher/core/text.js';
 import { copyToClipboard } from '@aiscatcher/ui/components.js';
-import { createPlaceEditor } from './places-editor.js';
-import { createStationsEditor } from './stations-editor.js';
 import { el, highlightJson, isActive, listOf } from './dom.js';
 import { api } from './api.js';
 import { wirePanelTLS } from './panel-tls.js';
@@ -11,7 +9,6 @@ import { createHistoryEditor } from './history-editor.js';
 import { App, ConfigStore, flushDebounces } from './config-store.js';
 import { createInputsPage } from './inputs-page.js';
 import { createOutputsPage, outputRailItems, renderAddOutput } from './outputs-page.js';
-import { SetupWizard } from './wizard.js';
 import { outputType as outputKind } from './schema.js';
 import { stationsOf, stationLabel } from './stations.js';
 import { describeInput } from './inputs.js';
@@ -164,7 +161,8 @@ function passwordSetupMode() {
 }
 
 function openWizard() {
-    SetupWizard.open({ needed: passwordSetupMode(), setup: auth === 'setup' });
+    const how = { needed: passwordSetupMode(), setup: auth === 'setup' };
+    import('./wizard.js').then(({ SetupWizard }) => SetupWizard.open(how));
 }
 
 function openLoginModal() {
@@ -600,6 +598,15 @@ function unload(tab) {
 }
 const unloadAll = () => [...loaded.keys()].forEach(unload);
 
+// A page whose code arrives when it is first opened: the wizard and the two with a map. `make` gets the
+// module and returns the page; a page closed before its code arrived is never made.
+function lazy(host, module, make) {
+    let page = null, gone = false;
+    const ready = module.then(m => { if (!gone) page = make(m); },
+        () => { if (!gone) host.textContent = 'This page did not load. Reload the hub and try again.'; });
+    return { ready, destroy() { gone = true; page?.destroy(); } };
+}
+
 let inputs = null, stationsEditor = null, outputsPage = null, services = null, flowPage = null;
 
 const rail = createRail(document.getElementById('settings-rail'), {
@@ -706,8 +713,10 @@ function addInput() {
 }
 function addStation() {
     if (!selectPage('stations', rail.tab === 'stations' ? rail.key : 0)) return;
-    const ed = stationsEditor;
-    ed.ready.then(() => { if (ed === stationsEditor) ed.add(); });
+    loaded.get('stations')?.ready.then(() => {
+        const ed = stationsEditor;
+        ed?.ready.then(() => { if (ed === stationsEditor) ed.add(); });
+    });
 }
 function addServer() {
     if (selectPage('services', rail.tab === 'services' ? rail.key : 'main')) services.add();
@@ -778,21 +787,23 @@ function loadInputs() {
 function loadStations() {
     const container = el('div');
     systemBody.querySelector('#sys-stations-body').replaceChildren(container);
-    const ed = stationsEditor = createStationsEditor(container, {
-        describeInput,
-        initial: rail.tab === 'stations' ? rail.key : undefined,
-        onList: () => {
-            if (ed === stationsEditor) rail.follow('stations', ed.selected());
-            rail.render();
-        },
-        onSaved: () => {
-            unload('input');
-            unload('services');
-            hub.refreshStatus();
-            rail.render();
-        }
+    return lazy(container, import('./stations-editor.js'), ({ createStationsEditor }) => {
+        const ed = stationsEditor = createStationsEditor(container, {
+            describeInput,
+            initial: rail.tab === 'stations' ? rail.key : undefined,
+            onList: () => {
+                if (ed === stationsEditor) rail.follow('stations', ed.selected());
+                rail.render();
+            },
+            onSaved: () => {
+                unload('input');
+                unload('services');
+                hub.refreshStatus();
+                rail.render();
+            }
+        });
+        return { destroy() { ed.destroy(); if (stationsEditor === ed) stationsEditor = null; } };
     });
-    return { destroy() { ed.destroy(); if (stationsEditor === ed) stationsEditor = null; } };
 }
 
 function loadOutputs() {
@@ -843,12 +854,12 @@ function loadHistory() {
 }
 
 function loadPlaces() {
-    const ed = createPlaceEditor(systemBody.querySelector('#sys-places-body'), {
+    const host = systemBody.querySelector('#sys-places-body');
+    return lazy(host, import('./places-editor.js'), ({ createPlaceEditor }) => createPlaceEditor(host, {
         onCancelSetup: () => selectPage(previousTab),
         // places switched on: the other pages read the configuration again
         onEnabled: () => [...loaded.keys()].filter(t => t !== 'places').forEach(unload)
-    });
-    return ed;
+    }));
 }
 
 function loadConfigJson() {
@@ -1049,4 +1060,6 @@ function init() {
     statusRead = first.catch(() => {});
 }
 
-document.addEventListener('DOMContentLoaded', init);
+// boot.js imports this file, which can be after the page is ready
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+else init();

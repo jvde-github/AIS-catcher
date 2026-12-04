@@ -104,7 +104,7 @@ cp frontend/control/index.html frontend/control/aishub.png "$DIST/control/"
 perform_sed "$DIST/control/index.html" "s|\"css/hub.css?hash=[^\"]*|\"css/hub.css?hash=$(file_hash "$DIST/control/css/hub.css")|g" ''
 perform_sed "$DIST/control/index.html" "s|\"ui.css?hash=[^\"]*|\"ui.css?hash=$(file_hash "$DIST/ui.css")|g" ''
 
-# The hub is one bundle, control-app.js; its sources under control/js are all in it.
+# control-app.js only starts the hub: the hub and the pages it loads on demand are lib-*.js chunks, found at the root
 HASH=$(file_hash "$DIST/control-app.js")
 perform_sed "$DIST/control/index.html" "s|control-app.js?hash=[^\"]*|control-app.js?hash=${HASH}|g" ''
 echo "Built frontend/dist — baking into WebDB..."
