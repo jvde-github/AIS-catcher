@@ -97,6 +97,12 @@ const COMPARE = {
     "chart-compare-vessels": ["vessels", "Vessel Count"],
 };
 
+// the feeds' last day, in the Outputs view
+const OUTPUTS = {
+    "chart-out-data": ["data", { legend: true, zero: true, yTitle: "Bytes per 10 Minutes", xTitle: "Time" }],
+    "chart-out-online": ["online", { legend: true, zero: true, yTitle: "Online (%)", xTitle: "Time" }],
+};
+
 const charts = {};
 // the dashboard's views; the one last open is the one a reload opens
 const MODES = ["overview", "gps", "outputs", "compare", "stat"];
@@ -317,6 +323,7 @@ function init() {
     const host = (id) => document.getElementById(id);
     for (const [id, [options]] of Object.entries(OVERVIEW)) charts[id] = chart(host(id), options);
     for (const [id, [key, yTitle]] of Object.entries(COMPARE)) charts[id] = chart(host(id), { legend: true, zero: true, bars: !key, yTitle, xTitle: "Time" });
+    for (const [id, [, options]] of Object.entries(OUTPUTS)) charts[id] = chart(host(id), options);
     for (const [id, f] of Object.entries(period)) setPeriod(id, f);
     busy.init();
     coverage.init();
@@ -348,7 +355,12 @@ export async function update() {
         if (token !== updateToken) return;
         const health = view(all, focus);
         readings(health);
-        if (mode === "outputs") outputsCard.render(document.getElementById("outputs-status"), health.outputs);
+        if (mode === "outputs") {
+            outputsCard.render(document.getElementById("outputs-status"), health.outputs);
+            const drawn = health.outputs && outputsCard.plots(health.outputs);
+            document.getElementById("plots").classList.toggle("no-feed-history", !drawn);
+            if (drawn) for (const [id, [key]] of Object.entries(OUTPUTS)) charts[id].draw({ series: drawn[key], ...wording(drawn.ring) });
+        }
         return;
     }
 

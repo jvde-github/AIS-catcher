@@ -1,16 +1,19 @@
 /* The plots tab: the mode tabs, the compare sources, the grid of graphs. */
 
-#plots .compare-panel {
+#plots .compare-panel,
+#plots .output-panel {
     display: none;
 }
 
-#plots[data-mode="compare"] .compare-panel {
+#plots[data-mode="compare"] .compare-panel,
+#plots[data-mode="outputs"]:not(.no-feed-history) .output-panel {
     display: block;
 }
 
 #plots.hide-signal [data-kind="signal"],
 #plots.hide-ppm [data-kind="ppm"],
-#plots[data-mode="compare"] .graph-panel:not(.compare-panel) {
+#plots[data-mode="compare"] .graph-panel:not(.compare-panel),
+#plots[data-mode="outputs"] .graph-panel:not(.output-panel) {
     display: none;
 }
 
@@ -519,7 +522,6 @@
 #plots[data-mode="stat"] .graphtab,
 #plots[data-mode="stat"] #ais-status,
 #plots:not([data-mode="stat"]) .stat-tab,
-#plots[data-mode="outputs"] .graphtab,
 #plots[data-mode="outputs"] #ais-status,
 #plots:not([data-mode="outputs"]) #outputs-status {
     display: none;

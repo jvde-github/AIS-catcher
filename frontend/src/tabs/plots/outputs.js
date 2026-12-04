@@ -57,6 +57,42 @@ function told(host, out, el, x) {
     return { title, rows, left, right: left + box.width / SLOTS, top };
 }
 
+// several feeds as one: their entries added up for each ten minutes, by its start
+function together(feeds) {
+    const at = new Map();
+    for (const o of feeds)
+        for (const e of o.day) {
+            const sum = at.get(e[0]);
+            if (sum) for (let i = 1; i < e.length; i++) sum[i] += e[i];
+            else at.set(e[0], e.slice());
+        }
+    return at;
+}
+
+// The feeds' last day for the plots: what was sent in every ten minutes, one on top of the other, and the share
+// of the readings that found a feed online. A line for each feed up to six; more feeds are drawn by their type.
+// x counts the ten minutes back from those under way; ten minutes the program did not run have no value.
+const COLORS = ["--color-chart-1", "--color-chart-4", "--color-chart-2", "--color-chart-5", "--color-chart-6", "--color-chart-3"];
+export function plots(out) {
+    const feeds = out.list.filter((o) => o.kind !== "service" && o.day.length), { slot, end } = out.day;
+    if (!feeds.length) return null;
+    const ran = together(feeds), times = [];
+    for (let t = Math.max(end - (SLOTS - 1) * slot, Math.min(...ran.keys())); t <= end; t += slot) times.push(t);
+    let lines = feeds.map((o) => [o.label || o.type, together([o])]);
+    if (feeds.length > COLORS.length) {
+        const types = new Map();
+        for (const o of feeds) types.set(o.type, [...(types.get(o.type) || []), o]);
+        lines = [...types].map(([type, of]) => [`${type} (${of.length})`, together(of)]);
+    }
+    const series = (value, more) =>
+        lines.map(([label, at], i) => ({ label, color: COLORS[i % COLORS.length], width: 2, ...more, points: times.map((t) => ({ x: (t - end) / slot, y: ran.has(t) ? value(at.get(t)) : NaN })) }));
+    return {
+        ring: { now: end, interval: slot },
+        data: series((e) => (e ? e[1] : 0), { fill: "stack", width: 1 }),
+        online: series((e) => (e && e[6] ? (100 * e[5]) / e[6] : NaN)),
+    };
+}
+
 let shown = null;
 export function render(host, out) {
     host.hidden = !out;

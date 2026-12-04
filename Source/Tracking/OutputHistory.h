@@ -28,7 +28,8 @@
 class OutputHistory
 {
 public:
-	enum { SLOT_S = 600, CAPACITY = 2048 };
+	// CAPACITY: the most entries that are held, a day of over a hundred outputs
+	enum { SLOT_S = 600, DAY_S = 86400, CAPACITY = 16384 };
 
 	struct Entry
 	{
@@ -96,6 +97,10 @@ public:
 				keep(was.e);
 		}
 		open.swap(next);
+		std::size_t old = 0;
+		while (old < ring.size() && (std::time_t)ring[old].time + SLOT_S + DAY_S <= now)
+			old++;
+		ring.erase(ring.begin(), ring.begin() + old);
 	}
 
 	// the last day from `from` on, oldest first, the ten minutes still running last
@@ -149,14 +154,14 @@ private:
 		Entry e;
 		Reading now = Reading(); // all zero for one that came from the backup
 	};
-	std::vector<Entry> ring; // the ten minutes that are over, oldest first
+	std::vector<Entry> ring; // the ten minutes that are over, oldest first; what is older than a day goes
 	std::vector<Open> open;	 // those still running, one for each output
 	std::vector<uint32_t> keys; // of the outputs as last read, in their order
 	uint32_t changed = 0;
 
 	static bool wanted(const Entry &e, std::time_t now, uint32_t from)
 	{
-		return e.time >= from && (std::time_t)e.time <= now && (std::time_t)e.time + SLOT_S + 86400 > now;
+		return e.time >= from && (std::time_t)e.time <= now && (std::time_t)e.time + SLOT_S + DAY_S > now;
 	}
 	std::vector<Entry> closed(std::time_t now, uint32_t from) const
 	{
