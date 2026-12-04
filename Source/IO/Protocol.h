@@ -45,114 +45,11 @@
 
 namespace Protocol
 {
-	// steady clock: a wall clock that steps would fire or hold every deadline at once
-	typedef std::chrono::steady_clock Clock;
-
-	inline double secondsSince(Clock::time_point t)
+	// seconds before the next attempt after `failed` in a row: 10, doubling up to a minute
+	inline int backoff(int failed)
 	{
-		return std::chrono::duration<double>(Clock::now() - t).count();
+		return MIN(60, 10 << MIN(failed, 3));
 	}
-
-	class AddressInfo
-	{
-	public:
-		AddressInfo(const std::string &host, const std::string &service, const struct addrinfo *hints = nullptr) : address(nullptr), msg("")
-		{
-			int result = getaddrinfo(host.c_str(), service.c_str(), hints, &address);
-			if (result != 0)
-			{
-#ifdef _WIN32
-				msg = std::to_string(result);
-#else
-				msg = gai_strerror(result);
-#endif
-			}
-		}
-
-		~AddressInfo()
-		{
-			if (address != nullptr)
-			{
-				freeaddrinfo(address);
-			}
-		}
-
-		struct addrinfo *get() const
-		{
-			return address;
-		}
-
-		bool isSuccess() const
-		{
-			return address != nullptr;
-		}
-
-		const std::string &getErrorMessage() const
-		{
-			return msg;
-		}
-
-	private:
-		struct addrinfo *address;
-		std::string msg;
-	};
-
-	// a lookup on a thread of its own, detached: it shares only the job, so a lookup
-	// nobody collects still finishes and frees its result
-	class Resolver
-	{
-		struct Job
-		{
-			std::mutex mtx;
-			bool done = false;
-			std::unique_ptr<AddressInfo> result;
-		};
-		std::shared_ptr<Job> job;
-
-	public:
-		// a lookup still running is waited for: another thread would hang on the same
-		// nameserver, and they would pile up
-		bool start(const std::string &host, const std::string &service, const struct addrinfo &hints)
-		{
-			if (job)
-				return true;
-
-			std::shared_ptr<Job> j = std::make_shared<Job>();
-			job = j;
-
-			try
-			{
-				std::thread([j, host, service, hints]()
-							{
-					std::unique_ptr<AddressInfo> r(new AddressInfo(host, service, &hints));
-					std::lock_guard<std::mutex> lock(j->mtx);
-					j->result = std::move(r);
-					j->done = true; })
-					.detach();
-			}
-			catch (const std::system_error &)
-			{
-				job.reset();
-				return false;
-			}
-			return true;
-		}
-
-		std::unique_ptr<AddressInfo> take()
-		{
-			std::unique_ptr<AddressInfo> r;
-			if (!job)
-				return r;
-			{
-				std::lock_guard<std::mutex> lock(job->mtx);
-				if (!job->done)
-					return r;
-				r = std::move(job->result);
-			}
-			job.reset();
-			return r;
-		}
-	};
 
 	class ProtocolBase
 	{
@@ -163,10 +60,8 @@ namespace Protocol
 
 		std::string layer = "*";
 
-		// Nothing in a layer waits: connect(), send(), read() and isConnected() return at
-		// once, and poll(), called by the owner from a loop of its own, moves the
-		// connection on a step at a time. A caller that can wait loops poll() through
-		// waitConnected() and sendAll().
+		// Nothing in a layer waits: connect(), send(), read() and isConnected() return at once, and the owner calls
+		// poll() from its own loop to move on a step. A caller that can wait uses waitConnected() and sendAll().
 
 		// One stall budget for every layer, so back-pressure behaves the same
 		// whether or not TLS is in the chain.
@@ -176,9 +71,8 @@ namespace Protocol
 		std::string pending;
 		std::chrono::steady_clock::time_point pending_since;
 
-		// what the peer takes without waiting, or -1 after an error the layer handled;
-		// progress when some went out even if none of the caller's bytes count, as for
-		// a TLS record
+		// what the peer takes without waiting, or -1 after an error the layer handled; progress: some went out
+		// even if none of the caller's bytes count, as for a TLS record
 		virtual int sendSome(const char *data, int length, bool &progress) { return -1; }
 
 		// true once nothing is kept back; a peer that takes none of it for the stall
@@ -471,15 +365,19 @@ namespace Protocol
 
 		int sock = -1;
 		State state = DISCONNECTED;
-		Clock::time_point stamp;
+		Net::Clock::time_point stamp;
 
 		long reset_interval = 0;
 		// jittered too, so stations that lost the same server do not all come back at once
 		double reconnect_delay = RECONNECT_TIME;
+		// connect attempts since the last connection that held
+		int attempts = 0;
+		// a failure is reported and the connection is not back yet
+		bool outage = false;
 
 		// the addresses the lookup gave, tried in turn
-		Resolver resolver;
-		std::unique_ptr<AddressInfo> addresses;
+		Net::Resolver resolver;
+		std::unique_ptr<Net::AddressInfo> addresses;
 		struct addrinfo *next_address = nullptr;
 
 		void updateState();
@@ -487,11 +385,11 @@ namespace Protocol
 		static long jittered(long base, int percent);
 		bool checkConnecting();
 		void giveUp(const std::string &why);
+		bool connectFailed(const std::string &why);
 		void ready();
 		bool connectAddress(struct addrinfo *p);
-		bool connectResolved(std::unique_ptr<AddressInfo> ai);
+		bool connectResolved(std::unique_ptr<Net::AddressInfo> ai);
 		bool tryNextAddress();
-		static struct addrinfo lookupHints();
 
 		int sendSome(const char *data, int length, bool &progress) override;
 
@@ -524,9 +422,15 @@ namespace Protocol
 	class TLS : public ProtocolBase
 	{
 	private:
+		// the context is built once and kept: loading the trusted certificates is the costly part
 		SSL_CTX *ctx = nullptr;
+		bool ctx_verifies = true;
 		SSL *ssl = nullptr;
 		bool handshake_complete = false;
+
+		// the last connection's session, offered to the same server for a short handshake
+		SSL_SESSION *session = nullptr;
+		std::string session_server;
 
 		IO::OutputStats *stats = nullptr;
 
@@ -542,7 +446,7 @@ namespace Protocol
 
 		// a peer that accepts the socket and then says nothing
 		static const int HANDSHAKE_TIME = 15;
-		Clock::time_point handshake_deadline;
+		Net::Clock::time_point handshake_deadline;
 
 		int sendSome(const char *data, int length, bool &progress) override;
 
@@ -552,6 +456,7 @@ namespace Protocol
 		~TLS()
 		{
 			disconnect();
+			forgetContext();
 			// OpenSSL cleanup handled by OS at process exit
 		}
 
@@ -584,6 +489,8 @@ namespace Protocol
 		}
 
 	private:
+		bool createContext();
+		void forgetContext();
 		bool performHandshake();
 		std::string getSSLErrorString(int error);
 	};
@@ -604,6 +511,80 @@ namespace Protocol
 		void setOwnServer() {}
 	};
 #endif
+
+#if defined(__linux__) && !defined(__ANDROID__)
+	// A CAN interface of this machine, read as the lines a gateway sends: "<id> <bytes>".
+	// Frames sent from this machine, as by the NMEA 2000 output, are left out.
+	class SocketCAN : public ProtocolBase
+	{
+		std::string interface;
+		int sock = -1;
+		int failures = 0;
+		Net::Clock::time_point stamp;
+
+		bool open();
+
+	public:
+		SocketCAN() : ProtocolBase("CAN") {}
+
+		bool connect() override
+		{
+			open();
+			return true;
+		}
+		void disconnect() override;
+		void poll() override;
+		bool isConnected() override { return sock != -1; }
+		int read(void *data, int length, int t, bool wait) override;
+		int send(const void *data, int length) override;
+
+		std::string getHost() override { return interface; }
+		void setInterface(const std::string &i) { interface = i; }
+		std::string getValues() override { return "interface " + interface; }
+	};
+#endif
+
+	// A device on an NMEA 2000 bus, over a layer that carries frame lines: it claims an address, holds it or
+	// gives way to another, answers who it is and sends a heartbeat. Frames go out under its address.
+	class N2KNode : public ProtocolBase
+	{
+		enum State
+		{
+			DOWN,
+			CLAIMING,
+			UP,
+			SILENT // no address left to claim
+		} state = DOWN;
+
+		// the name of this device, by which a clash of addresses is settled: unique number 1,
+		// maker 2046, function 195 (AIS), class 70, marine, able to take another address
+		uint64_t name = 1ULL | 2046ULL << 21 | 195ULL << 40 | (70ULL << 1) << 48 | 0xc0ULL << 56;
+		int address = 23;
+		int sequence = 0, beats = 0;
+		Net::Clock::time_point stamp, beat;
+		std::string in, out;
+
+		void claim();
+		void frame(uint32_t id, const unsigned char *data, int len);
+		void request(uint32_t pgn, int from, bool addressed);
+		void message(uint32_t pgn, int priority, int destination, const std::string &data, bool fast);
+
+	public:
+		N2KNode() : ProtocolBase("NMEA2000") {}
+
+		void poll() override;
+		bool isConnected() override { return state == UP && ProtocolBase::isConnected(); }
+		bool isConnecting() override { return state == CLAIMING || ProtocolBase::isConnecting(); }
+		int send(const void *data, int length) override;
+		// what comes in is for the node itself
+		int read(void *, int, int, bool) override { return 0; }
+		void disconnect() override
+		{
+			state = DOWN;
+			ProtocolBase::disconnect();
+		}
+		std::string getValues() override { return "address " + std::to_string(address); }
+	};
 
 	// http://docs.oasis-open.org/mqtt/mqtt/v3.1.1/os/mqtt-v3.1.1-os.html#_Toc398718023
 
@@ -643,7 +624,7 @@ namespace Protocol
 		// it is due; none unless set
 		std::string will_topic, will_message;
 		int keepalive = 0;
-		Clock::time_point last_sent;
+		Net::Clock::time_point last_sent;
 		int publish(const void *str, int length, const std::string &tpc, bool retain);
 
 		// never zero (MQTT 3.1.1 2.3.1)
@@ -658,7 +639,7 @@ namespace Protocol
 		bool subscribe = false;
 
 		bool awaiting_connack = false;
-		Clock::time_point connack_deadline;
+		Net::Clock::time_point connack_deadline;
 		uint8_t connack[4];
 		int connack_len = 0;
 
@@ -705,7 +686,7 @@ namespace Protocol
 			const std::string str = "?WATCH={\"enable\":true,\"json\":true,\"nmea\":false}\n";
 			if (prev)
 			{
-				int len = prev->send(str.c_str(), str.size());
+				int len = prev->send(str.c_str(), (int)str.size());
 				if (len != str.size())
 				{
 					Error() << "GPSD: no or invalid response, likely not a gpsd server.";
@@ -719,6 +700,20 @@ namespace Protocol
 
 	public:
 		GPSD() : ProtocolBase("GPSD") {};
+	};
+
+	// a ZeroMQ (ZMTP 3.0) subscriber to every topic: read() returns the frames' content
+	class ZMQ : public ProtocolBase
+	{
+		std::string head;
+		uint64_t left = 0;
+		bool greeted = false, command = false, subscribed = false;
+
+	public:
+		ZMQ() : ProtocolBase("ZMQ") {}
+
+		void onConnect() override;
+		int read(void *data, int length, int t = 1, bool wait = false) override;
 	};
 
 	class Hub : public ProtocolBase
@@ -808,11 +803,11 @@ namespace Protocol
 		void applySettings()
 		{
 			std::cerr << "RTLTCP: setting parameters" << std::endl;
-			sendParam(5, freq_offset);
+			sendParam(5, (uint32_t)(int32_t)freq_offset);
 			sendParam(3, tuner_AGC ? 0 : 1);
 
 			if (!tuner_AGC)
-				sendParam(4, tuner_Gain * 10);
+				sendParam(4, (uint32_t)(tuner_Gain * 10));
 			if (RTL_AGC)
 				sendParam(8, 1);
 
@@ -875,7 +870,7 @@ namespace Protocol
 				sample_rate = Util::Parse::Integer(value, 0, 20000000);
 				return false;
 			case AIS::KEY_SETTING_FREQOFFSET:
-				freq_offset = Util::Parse::Float(value, -150, 150);
+				freq_offset = (FLOAT32)Util::Parse::Float(value, -150, 150);
 				return false;
 			case AIS::KEY_SETTING_FREQUENCY:
 				frequency = Util::Parse::Integer(value, 0, 2000000000);
@@ -916,6 +911,7 @@ namespace Protocol
 		std::vector<uint8_t> buffer;
 		std::vector<uint8_t> received;
 		std::vector<uint8_t> frame;
+		void buildFrame(OPCODE opcode, const uint8_t *payload, int length);
 
 		int buffer_ptr = 0;
 		int received_ptr = 0;
@@ -930,7 +926,7 @@ namespace Protocol
 		std::string upgrade_key, upgrade_reply;
 		bool upgrading = false;
 		bool close_sent = false;
-		Clock::time_point upgrade_deadline;
+		Net::Clock::time_point upgrade_deadline;
 
 		bool sendUpgrade();
 		int readUpgrade(int t);

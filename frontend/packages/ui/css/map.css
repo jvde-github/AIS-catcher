@@ -1,13 +1,7 @@
-/* ============================================================================
-   map.css — chrome for a map frontend: the control pills and their buttons.
-   Values come from tokens.css; nothing here knows what the buttons do.
-   ========================================================================= */
+/* Chrome for a map frontend; its values come from tokens.css. */
 
-/* Where the free map starts and ends. Registered as lengths so chrome.js reads
-   back px rather than the calc() a host writes; the defaults leave one gap on
-   every edge, and a host with a ticker or a nav bar overrides the edge it
-   occupies (body.ticker-open { --map-inset-top: ... }). A side panel is not an
-   inset: it takes its slice out of the map pane itself. */
+/* Where the free map starts and ends (chrome.js). Registered as lengths so chrome.js reads back px rather than
+   the calc() a host writes. The default is one gap on every edge; a host overrides the edge it occupies. */
 @property --map-inset-top {
     syntax: "<length>";
     inherits: true;
@@ -309,8 +303,6 @@
     container: mappane / size;
 }
 
-/* A side panel does not float over the map, it takes a slice of it: the map
-   pane narrows and every piece of chrome inside it follows on its own. */
 body.table-open #map {
     width: calc(100% - var(--size-panel-table));
     transition: width var(--dur-slow) ease-out;
@@ -424,9 +416,7 @@ body.ticker-open.ticker-bottom {
     overflow: hidden;
 }
 
-/* the counters card packs its chips tight and separates them with a hairline;
-   on the ticker they already stand apart, and a left-only border on a rounded
-   chip draws a bracket rather than a divider */
+/* no hairline as in the counters card: here a left-only border on a rounded chip draws a bracket */
 .ticker-buckets .stat-item + .stat-item {
     border-left: 0;
     padding-left: 4px;
@@ -562,9 +552,7 @@ body.ticker-open.ticker-bottom {
 
 /* --- cards: the shell (header, rows, sections, footer) and its content --- */
 
-/* docked flush in the corner: the map gap is for what floats, a card only
-   moves for what occupies an edge (the inset less the gap: a ticker, the
-   host's bottom chrome) */
+/* docked flush in the corner: the inset less the gap, so it only moves for what occupies an edge (a ticker) */
 .mapcard {
     top: calc(var(--map-inset-top) - var(--size-map-gap));
     left: 0;
@@ -894,9 +882,7 @@ body.ticker-open.ticker-bottom {
     border: 1px solid var(--color-border-strong);
     border-radius: var(--radius-md);
     box-shadow: var(--shadow-lg);
-    /* Capped by the targetcard's own stacking context (--z-card), so a token above
-       that is a promise the DOM cannot keep. This only has to clear its
-       siblings inside the card. */
+    /* inside the card's own stacking context (--z-card), so this only has to clear its siblings there */
     z-index: var(--z-sticky);
     min-width: 200px;
     max-width: 300px;
@@ -1146,9 +1132,7 @@ body.ticker-open.ticker-bottom {
     opacity: 1;
 }
 
-/* Hover card over the map: one translucent dark card in both themes (the tokens
-   pick the tint); the host lays out its rows. .tooltip-dim mutes the words
-   between the values, so name, speed, age and station stay the strong ones. */
+/* The hover card over the map, dark in both themes. .tooltip-dim mutes the words between the values. */
 #hover-info {
     position: absolute;
     left: 0;
@@ -1164,6 +1148,7 @@ body.ticker-open.ticker-bottom {
     background: var(--color-tooltip-bg);
     backdrop-filter: blur(8px);
     border: 1px solid var(--color-ticker-border);
+    border-radius: 8px;
     text-align: center;
     overflow: hidden;
     visibility: hidden;
@@ -1194,10 +1179,115 @@ body.ticker-open.ticker-bottom {
     font-weight: inherit;
 }
 
-/* ---- the ship card as tabs: one view at a time, the tab remembered -------
-   One grid throughout: a small grey label above its value, values one size
-   at medium weight, the panels a notch off the card and the rows not for
-   selecting. */
+/* The two rows of a hover card. It is dark in both themes, so the states take the header's status colours. */
+.tip-top,
+.tip-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-width: 200px;
+}
+
+.tip-top {
+    gap: 8px;
+}
+
+.tip-top .flag-tooltip {
+    flex-shrink: 0;
+    margin-right: 0;
+    font-size: 15px;
+    opacity: 1;
+}
+
+.tip-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    font-size: 14px;
+    font-weight: 600;
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.tip-value {
+    flex-shrink: 0;
+    font-size: 13px;
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+.tip-value small {
+    color: var(--color-ticker-muted);
+    font-size: 11px;
+    font-weight: 400;
+}
+
+/* at the end of the first row when there is no speed: what it is */
+.tip-kind {
+    flex-shrink: 0;
+    color: var(--color-ticker-muted);
+    font-size: 11px;
+    white-space: nowrap;
+}
+
+/* of the stations that heard it, the one that heard it last */
+.tip-last {
+    color: var(--color-ticker-ink);
+    font-weight: 600;
+}
+
+.tip-meta {
+    gap: 12px;
+    margin-top: 4px;
+    color: var(--color-ticker-muted);
+    font-size: 11px;
+}
+
+.tip-rx {
+    --rx: var(--color-ticker-muted);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+}
+
+.tip-rx i {
+    flex-shrink: 0;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--rx);
+}
+
+.tip-rx[data-state="fresh"] {
+    --rx: #4ade80;
+}
+
+.tip-rx[data-state="aging"] {
+    --rx: #fbbf24;
+    color: var(--rx);
+}
+
+.tip-rx[data-state="stale"] {
+    --rx: #f87171;
+    color: var(--rx);
+}
+
+.tip-stations {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+    white-space: nowrap;
+}
+
+.tip-stations .station_icon {
+    flex-shrink: 0;
+    font-size: 12px;
+}
+
+/* ---- the ship card as tabs ---- */
 .sc-host { --sc-tint: var(--color-card-header); }
 .sc-host,
 .settings-window > .settings-header { --sc-tab-background: color-mix(in srgb, var(--color-card-header) 94%, var(--color-text) 6%); }
@@ -1477,12 +1567,7 @@ body.ticker-open.ticker-bottom {
 .visit-dot-inside { background: linear-gradient(90deg, var(--color-card-edge) 50%, var(--color-card-surface) 50%); }
 .visit-dot-completed { background: var(--color-card-edge); }
 
-/* ==========================================================================
-   Vessel card refresh (tabbed layout): one radius for the free corners,
-   a header strip with a short status bar, equal tabs, larger values with
-   small units, a status pill, an inset route block and a quiet footer.
-   Colours come from the theme tokens, so day and night follow.
-   ========================================================================== */
+/* --- the tabbed vessel card: its colours come from the theme tokens --- */
 .mapcard.card-tabs {
     --vc-radius: 14px;
     --vc-head: var(--color-vc-head);
@@ -1531,6 +1616,8 @@ body.ticker-open.ticker-bottom {
 .mapcard.card-tabs .mapcard-flag { margin: 0; }
 .mapcard.card-tabs .mapcard-flag .flag-card { margin-right: 0; border-radius: 4px; box-shadow: 0 0 0 1px var(--vc-line-strong); }
 .mapcard.card-tabs .mapcard-title { font-size: 16px; font-weight: 600; letter-spacing: 0.02em; color: var(--color-vc-ink); }
+/* a station's name is its owner's choice: two lines at most, all of it in the tooltip */
+.mapcard.card-tabs .mapcard-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 .mapcard.card-tabs .mapcard-header-icon { width: 20px; height: 20px; font-size: 17.5px; margin: 8px 3px; color: var(--color-vc-muted); }
 /* the header's icons sit close together: no flex gap between them */
 .mapcard.card-tabs .mapcard-header > .mapcard-title ~ span + span { margin-left: -6px; }
@@ -1763,16 +1850,14 @@ body.ticker-open.ticker-bottom {
 .mapcard.card-tabs .mapcard-footer .mail_icon { --svg: url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 -960 960 960"%3E%3Cpath d="M140-160q-24 0-42-18t-18-42v-520q0-24 18-42t42-18h680q24 0 42 18t18 42v520q0 24-18 42t-42 18H140Zm340-302L140-685v465h680v-465L480-462Zm0-60 336-218H145l335 218ZM140-685v-55 520-465Z"/%3E%3C/svg%3E'); }
 .mapcard.card-tabs .mapcard-footer .comment_icon { --svg: url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 -960 960 960"%3E%3Cpath d="M240-400h480v-60H240v60Zm0-130h480v-60H240v60Zm0-130h480v-60H240v60ZM880-80 720-240H140q-24 0-42-18t-18-42v-520q0-24 18-42t42-18h680q24 0 42 18t18 42v740ZM140-300h606l74 80v-600H140v520Zm0 0v-520 520Z"/%3E%3C/svg%3E'); }
 .mapcard.card-tabs .mapcard-footer .info_icon { --svg: url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 -960 960 960"%3E%3Cpath d="M453-280h60v-240h-60v240Zm50.5-323.2q9.5-9.2 9.5-22.8 0-14.45-9.48-24.22-9.48-9.78-23.5-9.78t-23.52 9.78Q447-640.45 447-626q0 13.6 9.48 22.8 9.48 9.2 23.5 9.2t23.52-9.2ZM480.27-80q-82.74 0-155.5-31.5Q252-143 197.5-197.5t-86-127.34Q80-397.68 80-480.5t31.5-155.66Q143-709 197.5-763t127.34-85.5Q397.68-880 480.5-880t155.66 31.5Q709-817 763-763t85.5 127Q880-563 880-480.27q0 82.74-31.5 155.5Q817-252 763-197.68q-54 54.31-127 86Q563-80 480.27-80Zm.23-60Q622-140 721-239.5t99-241Q820-622 721.19-721T480-820q-141 0-240.5 98.81T140-480q0 141 99.5 240.5t241 99.5Zm-.5-340Z"/%3E%3C/svg%3E'); }
-.mapcard.card-tabs .mapcard-footer .search_icon { --svg: url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 -960 960 960"%3E%3Cpath d="M796-121 533-384q-30 26-70 40.5T378-329q-108 0-183-75t-75-181q0-106 75-181t182-75q106 0 180.5 75T632-585q0 43-14 83t-42 75l264 262-44 44ZM377-389q81 0 138-57.5T572-585q0-81-57-138.5T377-781q-82 0-139.5 57.5T180-585q0 81 57.5 138.5T377-389Z"/%3E%3C/svg%3E'); }
+.mapcard.card-tabs .mapcard-footer .public_icon { --svg: url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.6"%3E%3Ccircle cx="12" cy="12" r="9.2"/%3E%3Cpath d="M12 2.8a13.5 13.5 0 0 0 0 18.4a13.5 13.5 0 0 0 0-18.4M2.8 12h18.4"/%3E%3C/svg%3E'); }
 .mapcard.card-tabs .mapcard-footer .more_horiz_icon { --svg: url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 -960 960 960"%3E%3Cpath d="M207.86-432Q188-432 174-446.14t-14-34Q160-500 174.14-514t34-14Q228-528 242-513.86t14 34Q256-460 241.86-446t-34 14Zm272 0Q460-432 446-446.14t-14-34Q432-500 446.14-514t34-14Q500-528 514-513.86t14 34Q528-460 513.86-446t-34 14Zm272 0Q732-432 718-446.14t-14-34Q704-500 718.14-514t34-14Q772-528 786-513.86t14 34Q800-460 785.86-446t-34 14Z"/%3E%3C/svg%3E'); }
-/* location and destination share the row by their length, as in the mock: a short
-   one leaves the long one room, and only a pair too long for the line wraps */
+/* location and destination share the row by their length; only a pair too long for the line wraps */
 .mapcard.card-tabs .sc-strip .ends { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
 .mapcard.card-tabs .sc-strip .ends > div { flex: 0 1 auto; min-width: 0; }
 .mapcard.card-tabs .sc-strip .ends > div:last-child { margin-left: auto; }
 
-/* review round: Follow is a crosshair, the pill and tag one height, one rule under the stats,
-   the coordinates as the main value without an area, no made-up progress */
+/* the pill and tag one height, the coordinates as the main value without an area, no made-up progress */
 .mapcard.card-tabs .sc-sum-line .sc-pill, .mapcard.card-tabs .sc-sum-id { height: 24px; box-sizing: border-box; display: inline-flex; align-items: center; padding-top: 0; padding-bottom: 0; }
 .mapcard.card-tabs .sc-metrics::before { height: 1px; left: 16px; right: 16px; background: var(--vc-line); }
 .mapcard.card-tabs .sc-strip .sc-sum-pos.v { margin-top: 3px; font-family: inherit; font-size: 15px; font-weight: 600; color: var(--color-vc-ink); }
@@ -1794,32 +1879,28 @@ body.ticker-open.ticker-bottom {
 .mapcard { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .mapcard input, .mapcard textarea, .mapcard [contenteditable] { -webkit-user-select: text; user-select: text; }
 
-/* ==========================================================================
-   Map rails refresh: a surface pill with a soft shadow, square tap targets
-   with rounded corners, no rules between them, the active tool tinted rather
-   than ringed, and the vessel count with its caption.
-   ========================================================================== */
+/* --- map rails --- */
 .map-button-box, .map-button-box.map-pill {
-    --size-map-button: 36px;
+    --size-map-button: 34px;
     gap: 2px;
     padding: 4px;
     border: 0;
-    border-radius: 16px;
+    border-radius: 12px;
     background-color: var(--color-surface-raised, var(--color-surface-alt));
     box-shadow: 0 6px 18px rgba(15, 23, 42, 0.16), 0 0 0 1px color-mix(in srgb, var(--color-text) 8%, transparent);
 }
 .map-button-box .map-button {
-    height: 36px !important;
-    border-radius: 10px !important;
+    height: 34px !important;
+    border-radius: 8px !important;
     background-color: transparent !important;
-    color: var(--color-text) !important;
-    fill: var(--color-text) !important;
+    color: var(--color-menu-text) !important;
+    fill: var(--color-menu-text) !important;
     transition: background-color .12s, color .12s;
 }
 .map-button-box .map-button + .map-button { border-top: 0 !important; border-image: none !important; }
 .map-pill .map-button svg { width: 19px !important; height: 19px !important; }
 @media (hover: hover) {
-    .map-button-box .map-button:hover { background-color: color-mix(in srgb, var(--color-text) 7%, transparent) !important; color: var(--color-text) !important; fill: var(--color-text) !important; }
+    .map-button-box .map-button:hover { background-color: color-mix(in srgb, var(--color-text) 7%, transparent) !important; color: var(--color-menu-text) !important; fill: var(--color-menu-text) !important; }
     .map-button-box .map-button:hover svg { transform: none; }
 }
 .map-button-box .map-button.is-active {
@@ -1827,9 +1908,10 @@ body.ticker-open.ticker-bottom {
     color: var(--color-accent) !important; fill: var(--color-accent) !important;
 }
 .map-button-box .map-button.is-active::before { display: none; }
-/* the count: the number in weight, "in view" small under it; found by its #markerCount
-   (both hosts have it, their button ids differ), the caption drawn here so no host needs markup */
-.map-button-box .map-button:has(> #markerCount) { height: auto !important; min-height: 40px; flex-direction: column !important; gap: 1px; padding: 4px 0 !important; font-size: 13px !important; font-weight: 700; line-height: 1.1; }
+/* the count, found by #markerCount as the hosts' button ids differ; the caption here needs no markup */
+.map-button-box .map-button:has(> #markerCount) { height: auto !important; min-height: 40px; flex-direction: column !important; gap: 1px; padding: 4px 0 7px !important; margin-bottom: 2px !important;
+    --rule: color-mix(in srgb, var(--color-text) 14%, transparent);
+    background: linear-gradient(var(--rule), var(--rule)) center bottom / calc(100% - 10px) 1px no-repeat; font-size: 13px !important; font-weight: 700; line-height: 1.1; }
 .map-button-box .map-button:has(> #markerCount)::after { content: "in view"; font-size: 8.5px; font-weight: 400; color: var(--color-text-muted); }
 /* a little more air between the rail and the side panel */
 .map-button-box { right: 12px; }
@@ -1838,8 +1920,7 @@ body.ticker-open.ticker-bottom {
 .mapcard.card-tabs .mapcard-footer .zoom_in_icon { --svg: url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 -960 960 960"%3E%3Cpath d="M796-121 533-384q-30 26-69.96 40.5Q423.08-329 378-329q-108.16 0-183.08-75Q120-479 120-585t75-181q75-75 181.5-75t181 75Q632-691 632-584.85 632-542 618-502q-14 40-42 75l264 262-44 44ZM377-389q81.25 0 138.13-57.5Q572-504 572-585t-56.87-138.5Q458.25-781 377-781q-82.08 0-139.54 57.5Q180-666 180-585t57.46 138.5Q294.92-389 377-389Zm-31-85v-82h-82v-60h82v-81h60v81h81v60h-81v82h-60Z"/%3E%3C/svg%3E'); }
 .mapcard.card-tabs .mapcard-footer .station_icon { --svg: url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 -960 960 960"%3E%3Cpath d="M198-278q-60-58-89-133T80-560q0-74 29-149t89-133l35 35q-50 49-76.5 116.5T130-560q0 63 26.5 130.5T233-313l-35 35Zm92-92q-40-37-59-89.5T212-560q0-48 19-100.5t59-89.5l35 35q-29 29-46 72.5T262-560q0 35 17.5 79.5T325-405l-35 35Zm4 290 133-405q-17-12-27.5-31T389-560q0-38 26.5-64.5T480-651q38 0 64.5 26.5T571-560q0 25-10.5 44T533-485L666-80h-59l-29-90H383l-30 90h-59Zm108-150h156l-78-238-78 238Zm268-140-35-35q29-29 46-72.5t17-82.5q0-35-17.5-79.5T635-715l35-35q39 37 58.5 89.5T748-560q0 47-19.5 100T670-370Zm92 92-35-35q49-49 76-116.5T830-560q0-63-27-130.5T727-807l35-35q60 58 89 133t29 149q0 75-27.5 149.5T762-278Z"/%3E%3C/svg%3E'); }
 
-/* a card's corner is square wherever one of its sides lies on the pane's edge (card.js marks the
-   flush sides); only corners with both sides free keep the rounding */
+/* a corner is square when either of its sides lies on the pane's edge (card.js marks the flush sides) */
 .mapcard.mapcard-target.flush-left { border-top-left-radius: 0; border-bottom-left-radius: 0; }
 .mapcard.mapcard-target.flush-top { border-top-left-radius: 0; border-top-right-radius: 0; }
 .mapcard.mapcard-target.flush-right { border-top-right-radius: 0; border-bottom-right-radius: 0; }

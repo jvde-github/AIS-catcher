@@ -24,6 +24,59 @@
 
 namespace AIS
 {
+	template <typename T>
+	static long long atFullScale(const T *data, int n, T low, T high)
+	{
+		long long count = 0;
+		for (int i = 0; i < n; i++)
+			count += data[i] == low || data[i] == high;
+		return count;
+	}
+
+	void InputMonitor::Receive(const RAW *raw, int len, TAG &tag)
+	{
+		const bool scan = buffers++ % 8 == 0;
+		int values = 0;
+		switch (raw->format)
+		{
+		case Format::CU8:
+			values = raw->size;
+			if (scan)
+				clipped += atFullScale((const uint8_t *)raw->data, values, (uint8_t)0, (uint8_t)255);
+			break;
+		case Format::CS8:
+			values = raw->size;
+			if (scan)
+				clipped += atFullScale((const int8_t *)raw->data, values, (int8_t)-128, (int8_t)127);
+			break;
+		case Format::CS16:
+			values = raw->size / 2;
+			if (scan)
+				clipped += atFullScale((const int16_t *)raw->data, values, (int16_t)-32768, (int16_t)32767);
+			break;
+		default:
+			return;
+		}
+		if (scan)
+			scanned += values;
+		seen += values / 2;
+		if (seen < window)
+			return;
+
+		std::vector<Metric> told;
+		if (scanned)
+		{
+			Metric m;
+			m.key = AIS::KEY_CLIPPING;
+			m.value = 100.0 * clipped / scanned;
+			m.window = 10;
+			told.push_back(m);
+		}
+		device->report(told);
+		outMetric.Send(told.data(), (int)told.size(), tag);
+		seen = scanned = clipped = 0;
+	}
+
 	void ModelFrontend::buildModel(char CH1, char CH2, int sample_rate, bool timerOn, Device::Device *dev)
 	{
 		device = dev;
@@ -31,6 +84,10 @@ namespace AIS
 		ROT.setRotation((float)(PI * 25000.0 / 48000.0));
 
 		Connection<RAW> &physical = timerOn ? (*device >> timer).out : device->out;
+
+		monitor.setup(device, sample_rate);
+		physical >> monitor;
+		monitor.outMetric >> output_metric;
 
 		if (mode == AIS::Mode::X)
 		{
@@ -63,31 +120,19 @@ namespace AIS
 			{
 			case 192000:
 				FDC.setTaps(-1.1f);
-				if (!droop_compensation)
-					convert >> DS2_2 >> DS2_1 >> FCIC5_a;
-				else
-					convert >> DS2_2 >> DS2_1 >> FDC >> FCIC5_a;
+				convert >> DS2_2 >> DS2_1 >> FDC >> FCIC5_a;
 				break;
 			case 192000 - 1:
 				FDC.setTaps(-1.1f);
-				if (!droop_compensation)
-					convert >> US >> DS2_2 >> DS2_1 >> FCIC5_a;
-				else
-					convert >> US >> DS2_2 >> DS2_1 >> FDC >> FCIC5_a;
+				convert >> US >> DS2_2 >> DS2_1 >> FDC >> FCIC5_a;
 				break;
 			case 96000:
 				FDC.setTaps(-0.8f);
-				if (!droop_compensation)
-					convert >> DS2_1 >> FCIC5_a;
-				else
-					convert >> DS2_1 >> FDC >> FCIC5_a;
+				convert >> DS2_1 >> FDC >> FCIC5_a;
 				break;
 			case 96000 - 1:
 				FDC.setTaps(-0.8f);
-				if (!droop_compensation)
-					convert >> US >> DS2_1 >> FCIC5_a;
-				else
-					convert >> US >> DS2_1 >> FDC >> FCIC5_a;
+				convert >> US >> DS2_1 >> FDC >> FCIC5_a;
 				break;
 			case 48000:
 				convert >> FCIC5_a;
@@ -151,57 +196,38 @@ namespace AIS
 
 			physical >> convert;
 
-			// FDC is a 3-tap filter to compensate for droop in the CIC5 downsampling filters
-			// Filter coefficients currently set on empirical basis, and ignored for downsampling including decimation by 3
+			// FDC: a 3-tap filter for the droop of the CIC5 filters, with empirical taps; not used with decimation by 3
 
 			switch (bucket - (interpolated ? 1 : 0))
 			{
 				// 2^7
 			case 12288000:
 				FDC.setTaps(-2.0f);
-				if (!droop_compensation)
-					convert >> DS2_7 >> DS2_6 >> DS2_5 >> DS2_4 >> DS2_3 >> DS2_2 >> DS2_1 >> ROT;
-				else
-					convert >> DS2_7 >> DS2_6 >> DS2_5 >> DS2_4 >> DS2_3 >> DS2_2 >> DS2_1 >> FDC >> ROT;
+				convert >> DS2_7 >> DS2_6 >> DS2_5 >> DS2_4 >> DS2_3 >> DS2_2 >> DS2_1 >> FDC >> ROT;
 				break;
 			case 12288000 - 1:
 				FDC.setTaps(-2.0f);
-				if (!droop_compensation)
-					convert >> DS2_7 >> DS2_6 >> DS2_5 >> DS2_4 >> DS2_3 >> US >> DS2_2 >> DS2_1 >> ROT;
-				else
-					convert >> DS2_7 >> DS2_6 >> DS2_5 >> DS2_4 >> DS2_3 >> US >> DS2_2 >> DS2_1 >> FDC >> ROT;
+				convert >> DS2_7 >> DS2_6 >> DS2_5 >> DS2_4 >> DS2_3 >> US >> DS2_2 >> DS2_1 >> FDC >> ROT;
 				break;
 
 				// 2^6
 			case 6144000:
 				FDC.setTaps(-2.0f);
-				if (!droop_compensation)
-					convert >> DS2_6 >> DS2_5 >> DS2_4 >> DS2_3 >> DS2_2 >> DS2_1 >> ROT;
-				else
-					convert >> DS2_6 >> DS2_5 >> DS2_4 >> DS2_3 >> DS2_2 >> DS2_1 >> FDC >> ROT;
+				convert >> DS2_6 >> DS2_5 >> DS2_4 >> DS2_3 >> DS2_2 >> DS2_1 >> FDC >> ROT;
 				break;
 			case 6144000 - 1:
 				FDC.setTaps(-2.0f);
-				if (!droop_compensation)
-					convert >> DS2_6 >> DS2_5 >> DS2_4 >> DS2_3 >> US >> DS2_2 >> DS2_1 >> ROT;
-				else
-					convert >> DS2_6 >> DS2_5 >> DS2_4 >> DS2_3 >> US >> DS2_2 >> DS2_1 >> FDC >> ROT;
+				convert >> DS2_6 >> DS2_5 >> DS2_4 >> DS2_3 >> US >> DS2_2 >> DS2_1 >> FDC >> ROT;
 				break;
 
 				// 2^5
 			case 3072000:
 				FDC.setTaps(-1.5f);
-				if (!droop_compensation)
-					convert >> DS2_5 >> DS2_4 >> DS2_3 >> DS2_2 >> DS2_1 >> ROT;
-				else
-					convert >> DS2_5 >> DS2_4 >> DS2_3 >> DS2_2 >> DS2_1 >> FDC >> ROT;
+				convert >> DS2_5 >> DS2_4 >> DS2_3 >> DS2_2 >> DS2_1 >> FDC >> ROT;
 				break;
 			case 3072000 - 1:
 				FDC.setTaps(-1.5f);
-				if (!droop_compensation)
-					convert >> DS2_5 >> DS2_4 >> DS2_3 >> US >> DS2_2 >> DS2_1 >> ROT;
-				else
-					convert >> DS2_5 >> DS2_4 >> DS2_3 >> US >> DS2_2 >> DS2_1 >> FDC >> ROT;
+				convert >> DS2_5 >> DS2_4 >> DS2_3 >> US >> DS2_2 >> DS2_1 >> FDC >> ROT;
 				break;
 
 				// 2^3 * 3
@@ -215,20 +241,11 @@ namespace AIS
 				// 2^4
 			case 1536000:
 				FDC.setTaps(-1.2f);
-				if (!droop_compensation)
-				{
-					convert >> DS2_4 >> DS2_3 >> DS2_2 >> DS2_1 >> ROT;
-					DS16_CU8 >> ROT;
-					DS16_CU8_Exact >> ROT;
-				}
-				else
-				{
-					convert >> DS2_4 >> DS2_3 >> DS2_2 >> DS2_1 >> FDC >> ROT;
-					DS16_CU8 >> FDC;
-					DS16_CU8_Exact >> FDC;
-				}
-				// unsigned 8-bit samples through integers: exact on 64-bit, packed on 32-bit when asked for.
-				// The converter sends such a block there alone, and any other format through the floats.
+				convert >> DS2_4 >> DS2_3 >> DS2_2 >> DS2_1 >> FDC >> ROT;
+				DS16_CU8 >> FDC;
+				DS16_CU8_Exact >> FDC;
+				// CU8 goes through integers: exact on 64-bit, packed on 32-bit when asked for. The converter sends
+				// a CU8 block only there, any other format through the floats.
 				if (sizeof(void *) == 8)
 					convert.outCU8 >> DS16_CU8_Exact;
 				else if (fixedpointDS)
@@ -236,10 +253,7 @@ namespace AIS
 				break;
 			case 1536000 - 1:
 				FDC.setTaps(-1.2f);
-				if (!droop_compensation)
-					convert >> DS2_4 >> DS2_3 >> US >> DS2_2 >> DS2_1 >> ROT;
-				else
-					convert >> DS2_4 >> DS2_3 >> US >> DS2_2 >> DS2_1 >> FDC >> ROT;
+				convert >> DS2_4 >> DS2_3 >> US >> DS2_2 >> DS2_1 >> FDC >> ROT;
 				break;
 
 				// 2^2 * 3
@@ -253,17 +267,11 @@ namespace AIS
 				// 2^3
 			case 768000:
 				FDC.setTaps(-1.2f);
-				if (!droop_compensation)
-					convert >> DS2_3 >> DS2_2 >> DS2_1 >> ROT;
-				else
-					convert >> DS2_3 >> DS2_2 >> DS2_1 >> FDC >> ROT;
+				convert >> DS2_3 >> DS2_2 >> DS2_1 >> FDC >> ROT;
 				break;
 			case 768000 - 1:
 				FDC.setTaps(-1.2f);
-				if (!droop_compensation)
-					convert >> DS2_3 >> US >> DS2_2 >> DS2_1 >> ROT;
-				else
-					convert >> DS2_3 >> US >> DS2_2 >> DS2_1 >> FDC >> ROT;
+				convert >> DS2_3 >> US >> DS2_2 >> DS2_1 >> FDC >> ROT;
 				break;
 
 				// 2 * 3
@@ -277,17 +285,11 @@ namespace AIS
 				// 2^2
 			case 384000:
 				FDC.setTaps(-1.1f);
-				if (!droop_compensation)
-					convert >> DS2_2 >> DS2_1 >> ROT;
-				else
-					convert >> DS2_2 >> DS2_1 >> FDC >> ROT;
+				convert >> DS2_2 >> DS2_1 >> FDC >> ROT;
 				break;
 			case 384000 - 1:
 				FDC.setTaps(-1.1f);
-				if (!droop_compensation)
-					convert >> US >> DS2_2 >> DS2_1 >> ROT;
-				else
-					convert >> US >> DS2_2 >> DS2_1 >> FDC >> ROT;
+				convert >> US >> DS2_2 >> DS2_1 >> FDC >> ROT;
 				break;
 
 				// 3
@@ -301,17 +303,11 @@ namespace AIS
 				// 2^1
 			case 192000:
 				FDC.setTaps(-0.8f);
-				if (!droop_compensation)
-					convert >> DS2_1 >> ROT;
-				else
-					convert >> DS2_1 >> FDC >> ROT;
+				convert >> DS2_1 >> FDC >> ROT;
 				break;
 			case 192000 - 1:
 				FDC.setTaps(-0.8f);
-				if (!droop_compensation)
-					convert >> US >> DS2_1 >> ROT;
-				else
-					convert >> US >> DS2_1 >> FDC >> ROT;
+				convert >> US >> DS2_1 >> FDC >> ROT;
 				break;
 
 				// 2^0
@@ -368,10 +364,15 @@ namespace AIS
 			allowDSK = Util::Parse::Switch(arg);
 			break;
 		case AIS::KEY_SETTING_DROOP:
-			droop_compensation = Util::Parse::Switch(arg);
+			if (!Util::Parse::Switch(arg))
+				Warning() << "Model: 'droop' is deprecated and ignored: droop compensation is always on";
 			break;
 		case AIS::KEY_SETTING_STATION_ID:
 			station = Util::Parse::Integer(arg);
+			break;
+		case AIS::KEY_SETTING_SENSITIVITY_HIGH:
+			if (Util::Parse::Switch(arg))
+				Warning() << getName() << ": setting \"sensitivity_high\" has no effect; choose engine type v1_high or v2_high";
 			break;
 		case AIS::KEY_SETTING_DUMP:
 			wavA.setOptionKey(AIS::KEY_SETTING_FILE, arg + "_A.wav");
@@ -399,7 +400,7 @@ namespace AIS
 		else if (MA_DS)
 			return "MA ON " + Model::Get();
 
-		return "droop " + Util::Convert::toString(droop_compensation) + " fp_ds " + Util::Convert::toString(fixedpointDS) + " dsk " + Util::Convert::toString(allowDSK) + " " + Model::Get();
+		return "fp_ds " + Util::Convert::toString(fixedpointDS) + " dsk " + Util::Convert::toString(allowDSK) + " " + Model::Get();
 	}
 
 	void ModelBase::buildModel(char CH1, char CH2, int sample_rate, bool timerOn, Device::Device *dev)
@@ -435,8 +436,13 @@ namespace AIS
 		V2_a.setWeights(dd_train, dd_weight);
 		V2_b.setWeights(dd_train, dd_weight);
 
+		V2_a.setHighSensitivity(high);
+		V2_b.setHighSensitivity(high);
+
 		*C_a >> V2_a;
 		*C_b >> V2_b;
+		V2_a.outMetric >> output_metric;
+		V2_b.outMetric >> output_metric;
 
 		for (int i = 0; i < V2::Engine::N_DECODERS; i++)
 		{
@@ -751,8 +757,9 @@ namespace AIS
 		physical >> nmea >> output;
 		nmea.outGPS >> output_gps;
 		nmea.outControl >> output_control;
+		nmea.outMetric >> output_metric;
 
-		nmea.setStation(station);
+		nmea.setStation(station, station_fixed);
 		nmea.setOwnMMSI(own_mmsi);
 	}
 
@@ -780,6 +787,9 @@ namespace AIS
 			break;
 		case AIS::KEY_SETTING_GPS:
 			nmea.setGPS(Util::Parse::Switch(arg));
+			break;
+		case AIS::KEY_SETTING_CONTROL:
+			nmea.setControl(Util::Parse::Switch(arg));
 			break;
 		default:
 			Model::applyKey(key, arg);

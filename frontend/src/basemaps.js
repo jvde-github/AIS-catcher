@@ -19,9 +19,7 @@ const OPENFREEMAP_ATTRIBUTION =
     '<a href="https://www.openmaptiles.org/">&copy; OpenMapTiles</a> ' +
     'Data from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
 
-// AIS-catcher's own base maps: an OpenFreeMap style in the blues of aiscatcher.org. Every colour of the
-// style goes through a tone curve on its lightness: land and labels on one, the water on another, the roads on a third,
-// the sea lighter than the land by day and by night, and the other layers keep their order of light and dark.
+// AIS-catcher's own base maps: an OpenFreeMap style, each colour put through a tone curve on its lightness.
 const CHART_TONES = {
     light: {
         land: [[0, [40, 52, 74]], [0.5, [107, 122, 144]], [0.86, [230, 235, 242]], [0.94, [246, 248, 251]], [1, [255, 255, 255]]],

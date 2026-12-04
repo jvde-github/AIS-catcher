@@ -1,7 +1,4 @@
-// Speed palettes for speed-coloured tracks. A palette is a list of stops
-// sampled at even fractions of the scale; the ramp interpolates them in sRGB
-// and quantises to STEPS, so a vessel holding its speed still draws as one
-// line feature instead of one per reported point.
+// Palettes for speed-coloured tracks: stops at even fractions of the scale, interpolated in sRGB.
 
 export const SPEED_PALETTES = {
     turbo: {

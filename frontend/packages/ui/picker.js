@@ -23,11 +23,10 @@ function face(opt) {
         opt.tag ? node('em', 'pick__tag', opt.tag) : null].filter(Boolean);
 }
 
-/* An option is { value, name, sub, badge, tag, group }: a new group draws a line
-   above it. o: { options(): the options, read each time the list opens; value;
-   onPick(value); shown(value): the button's face for a value no option has, warn
-   set to mark it; footer(): an element at the end of the list; label: what the
-   options are, for the search field; empty: the line when the search finds none } */
+/* An option is { value, name, sub, badge, tag, group }; a new group draws a line above it. o: { options(),
+   read each time the list opens; value; onPick(value); shown(value): the button's face for a value no option
+   has, with warn to mark it; footer(): an element at the end of the list; label: what the options are, for
+   the search field; empty: the line when the search finds none } */
 export function createPicker(o) {
     let value = o.value, open = false;
 

@@ -1,7 +1,5 @@
-// Receiving stations on the map, the part both hosts share: the marker, the
-// badge on the vessel that carries a receiver, and the hover band. A station
-// is {name, id, country, mmsi, status, heard}, status online (receiving), quiet (nothing
-// heard for a while), down (its receivers are lost) or offline (not connected).
+// Receiving stations on the map. A station is { name, id, country, mmsi, status, heard }; status is online
+// (receiving), quiet (nothing heard for a while), down (its receivers are lost) or offline (not connected).
 
 import { sanitizeString } from '@aiscatcher/core/text.js';
 import { decodeHTMLEntities } from './components.js';
@@ -16,9 +14,8 @@ const STATION_COLORS = { online: '#008000', quiet: '#8a9099', down: '#8a9099', o
 const stationColor = (status) => STATION_COLORS[status] || STATION_COLORS.online;
 const DOWN_EDGE = 'rgba(220, 38, 38, 0.95)';
 
-// the state is the one the host judged and sent with the row when it changed. The
-// row's `heard` is not compared with the clock here: a row is sent again only when
-// it changes, so its `heard` stands still while the station keeps receiving.
+// The host judges the state. Do not compare the row's `heard` with the clock: a row is sent again only when
+// it changes, so `heard` stands still while the station keeps receiving.
 export function stationStatus(o) {
     if (!o || o.online === false) return 'offline';
     if (o.state === 'down') return 'down';
@@ -42,8 +39,7 @@ export function stationCanvas(gps, status) {
 // the badge on the vessel a station rides
 export const stationBadgeCanvas = (status) => badgeCanvas('station', hexToRgb(stationColor(status)), 1);
 
-// the stations that heard a vessel as boxes, the latest first and marked: the
-// first `max`, then a dotted box when there are more; `label` names a station by its id
+// the stations that heard a vessel as up to `max` boxes, the latest first; `label` names one by its id
 export function stationBoxes(ids, label, max = 3) {
     if (!ids || !ids.length) return '';
     const more = ids.length > max ? '<span class="station-box station-etc">···</span>' : '';
@@ -59,7 +55,7 @@ export function stationBand(s) {
     const chip = s.id ? `<span class="station-chip">${text(s.id)}</span>` : '';
     const pick = s.id ? ` data-station="${Number(s.id)}"` : '';
     const state = stationStateText(s);
-    return `<div class="tip-band"${pick} style="--band: ${stationColor(s.status)}"><div class="tooltip-card">${flag}` +
+    return `<div class="tip-band tip-barred"${pick} style="--band: ${stationColor(s.status)}"><div class="tooltip-card">${flag}` +
         `<div><span class="tooltip-name">${text(decodeHTMLEntities(s.name) || 'Receiving station')}</span>${chip}` +
         (state ? `<div class="tooltip-dim">${text(state)}</div>` : '') + `</div></div></div>`;
 }

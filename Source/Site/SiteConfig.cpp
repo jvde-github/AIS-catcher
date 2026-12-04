@@ -146,9 +146,7 @@ namespace
 		return (int)Util::Parse::Integer(arg, min, max, AIS::settingName(key));
 	}
 
-	// The keys the server sections and the "tracking" section share, each read
-	// here once, with one range wherever it is written. Each returns false for a
-	// key that is not its own.
+	// The keys the server sections and "tracking" share; each reader returns false for a key not its own.
 
 	bool viewerKey(int key, const std::string &arg, ViewerOptions &o)
 	{
@@ -157,7 +155,11 @@ namespace
 		case AIS::KEY_SETTING_STATION: o.station = arg; break;
 		case AIS::KEY_SETTING_STATION_LINK: o.station_link = arg; break;
 		case AIS::KEY_SETTING_WEBCONTROL_HTTP: o.webcontrol_http = arg; break;
-		case AIS::KEY_SETTING_FRAME_ANCESTORS: o.frame_ancestors = arg; break;
+		case AIS::KEY_SETTING_FRAME_ANCESTORS:
+			if (!Util::Parse::Printable(arg))
+				throw ConfigError("\"frame_ancestors\" may not hold control characters.");
+			o.frame_ancestors = arg;
+			break;
 		case AIS::KEY_SETTING_CONTEXT: o.context = arg; break;
 		case AIS::KEY_SETTING_ABOUT: o.about = arg; break;
 		case AIS::KEY_SETTING_REALTIME: o.realtime = Util::Parse::Switch(arg); break;
@@ -329,24 +331,17 @@ namespace
 		}
 	}
 
-	bool localBind(const std::string &bind)
-	{
-		return bind == "localhost" || bind == "::1" || bind.compare(0, 4, "127.") == 0;
-	}
-
-	// a server is keyed or public, never both; what others could read beyond this
-	// machine is guarded by its keys, or said to be public, and the installation
-	// is never public there
+	// keyed or public, never both; beyond this machine api and mcp need one of the two, and system needs keys
 	void checkServerAccess(const ServerSpec &spec, const std::string &where)
 	{
 		if (spec.open && !spec.keys.empty())
 			throw ConfigError(where + " is both public and keyed: choose one. \"public\" is for anyone who reaches it; \"keys\" for the readers it names.");
-		if (!localBind(spec.bind) && spec.keys.empty() && !spec.open && (spec.api || spec.mcp || spec.system))
+		if (!spec.local() && spec.keys.empty() && !spec.open && (spec.api || spec.mcp || spec.system))
 			throw ConfigError(where + " listens beyond this machine: give it \"keys\", say \"public\": true for data anyone may read, or bind it to 127.0.0.1.");
-		if (spec.system && spec.open && !localBind(spec.bind))
+		if (spec.system && spec.open && !spec.local())
 			throw ConfigError(where + " is public on the network: \"system\" is never public there; give it \"keys\" instead, or switch \"system\" off.");
 		// the viewer's log, which may name hosts and paths, is a key's on a server with keys
-		if (spec.ui && spec.viewer.log && spec.keys.empty() && !localBind(spec.bind))
+		if (spec.ui && spec.viewer.log && spec.keys.empty() && !spec.local())
 		{
 			if (spec.open)
 				throw ConfigError(where + " is public on the network: its \"log\" would be too; give it \"keys\" instead, or switch \"log\" off.");
@@ -354,10 +349,8 @@ namespace
 		}
 	}
 
-	// A server, from whichever section writes one: -N, a "server" section, managed
-	// mode's old viewer section, or an entry of "services". The terms of the
-	// message filter, the zones and the groups make it a tracker of its own; the
-	// tracking keys go to that tracker when it has one, else to the site's.
+	// A server from -N, a "server" section, managed mode's old viewer section or an entry of "services".
+	// The tracking keys go to its own tracker when it has one, else to the site's.
 	struct ServerEntry
 	{
 		ServerSpec spec;
@@ -501,9 +494,8 @@ namespace
 		return taken;
 	}
 
-	// In managed mode main_port and main_bind are the server beside the control
-	// panel, for the entry marked "main"; command_line names, per "server" entry,
-	// the -N that gave it, empty for a file's.
+	// main_port and main_bind: managed mode's server beside the control panel, the entry marked "main".
+	// command_line: per "server" entry the -N that gave it, empty for a file's.
 	struct Reader
 	{
 		SiteConfig &site;
@@ -574,8 +566,7 @@ namespace
 		const bool keys_hide_map = !spec.keys.empty() && !e.ui_given && !spec.main;
 		if (keys_hide_map)
 			spec.ui = false;
-		// only a filter makes a tracker of its own: one that keeps messages out, or
-		// picks the receivers that feed it; a view, a station and the tracking do not
+		// only filter terms, zones or groups make a tracker of its own; a view, a station and the tracking do not
 		bool terms = false;
 		for (const auto &t : own.filter)
 			terms |= t.first != AIS::KEY_SETTING_FILTER;
@@ -770,9 +761,7 @@ namespace
 		}
 	}
 
-	// Managed mode's old viewer section: a server with the map on the port beside
-	// the control panel. The panel moves it into "services", "tracking" and
-	// "stations" when it saves.
+	// managed mode's old viewer section; the panel moves it into "services", "tracking" and "stations" on a save
 	void Reader::managedViewer(const JSON::Value &viewer)
 	{
 		ServerEntry e;
@@ -818,9 +807,8 @@ namespace SiteReader
 			   { Reader(site, defaults, stations, 0, "", command_line_servers).read(root); });
 	}
 
-	// Where no entry of "services" is marked main, the old viewer section is the
-	// server beside the control panel, read into the same site so what it says of
-	// the tracking and the station counts like any server's.
+	// Without a "services" entry marked main, the old viewer section is the main server, read into the same
+	// site so its tracking and station keys count like any server's.
 	void managedSite(const JSON::JSON &root, int control_port, int viewer_port, const std::string &bind, SiteConfig &site, StationDefaults &defaults, StationRegistry &stations)
 	{
 		ofFile([&]
@@ -842,11 +830,26 @@ namespace SiteReader
 				   }
 				   else
 					   defaults.name = main->viewer.station;
+				   made.managed = true;
 				   site = made;
 			   });
 	}
 
 #ifdef HASDELIVERY
+	// a URL as its output reads it: what Parse::URL refuses, the file does too
+	void checkURL(const std::string &what, const std::string &url)
+	{
+		try
+		{
+			std::string protocol, user, password, host, port, path;
+			Util::Parse::URL(url, protocol, user, password, host, port, path);
+		}
+		catch (const std::exception &e)
+		{
+			throw ConfigError(what + ": " + e.what());
+		}
+	}
+
 	// "webhooks": [ { "url": "https://…", "events": ["safety", "place_enter"], "secret": "whsec_…" } ]
 	void webhooks(const JSON::Value &v, SiteConfig &site)
 	{
@@ -865,7 +868,14 @@ namespace SiteReader
 				case AIS::KEY_SETTING_ACTIVE: active = Util::Parse::Switch(m.Get().to_string()); break;
 				case AIS::KEY_SETTING_DESCRIPTION: break;
 				case AIS::KEY_SETTING_URL: hook.url = m.Get().to_string(); break;
-				case AIS::KEY_SETTING_SECRET: hook.secret = m.Get().to_string(); break;
+				case AIS::KEY_SETTING_SECRET:
+				{
+					std::string key;
+					hook.secret = m.Get().to_string();
+					if (hook.secret.compare(0, 6, "whsec_") == 0 && (!Util::Convert::fromBase64(hook.secret.substr(6), key) || key.empty()))
+						throw ConfigError("a webhook's \"secret\" after whsec_ must be base64.");
+					break;
+				}
 				case AIS::KEY_SETTING_BATCH: hook.batch = Util::Parse::Switch(m.Get().to_string()); break;
 				case AIS::KEY_SETTING_VIEW: viewFilterFromJSON(m.Get(), hook.view); break;
 				case AIS::KEY_SETTING_FILTER:
@@ -890,6 +900,7 @@ namespace SiteReader
 				continue;
 			if (hook.url.compare(0, 7, "http://") != 0 && hook.url.compare(0, 8, "https://") != 0)
 				throw ConfigError("a webhook needs a \"url\" starting with http:// or https://.");
+			checkURL("a webhook's \"url\"", hook.url);
 			site.webhooks.push_back(hook);
 		}
 	}
@@ -925,6 +936,8 @@ namespace SiteReader
 				throw ConfigError("field \"" + AIS::settingName(m.Key()) + "\" is not allowed in \"mqtt_state\".");
 			}
 		}
+		if (!spec.url.empty())
+			checkURL("\"mqtt_state\"'s \"url\"", spec.url);
 		if (spec.url.empty() || !active)
 			return;
 		if (site.mqtt_state.any())

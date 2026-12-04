@@ -12,7 +12,7 @@ packages/map    what draws on an OpenLayers map: markers, hulls and tracks,
                 map chrome, map objects, measuring, ports.
 src/            the viewer. script.js wires it; a feature or a tab is a folder
                 with its code, its markup and its stylesheet (features/, tabs/).
-control/        the hub (managed mode): control-app.js bundles control/js.
+control/        the hub (managed mode): control-app.js starts it; the wizard and the two map pages load on demand.
 test/           the packages' tests (node --test) and the smoke test.
 ```
 
@@ -23,7 +23,8 @@ before it, never after, and `core` never touches `window` or `document`.
 **The page** is `src/index.html`, the shell; where it says
 `<!-- @include tabs/x/x.html -->` the build puts that feature's markup.
 `src/app.css` imports the stylesheets in cascade order and Vite bundles them
-into `lib.css`. The hub keeps its own concatenation of the first `ui` sheets.
+into `lib.css`. The first `ui` sheets (`packages/ui/css/base.css`) are built as
+`ui.css`, which the viewer links before `lib.css` and the hub before its own sheet.
 
 **Actions**: markup names one with `data-action="name"` (a click), or
 `data-on-change`, `data-on-input`, `data-on-contextmenu`; `src/actions.js`

@@ -1,6 +1,4 @@
-// Box select: drag a rectangle on the map to enable tracks for all vessels
-// inside it (issue #253). One-shot: activates from the context menu, restores
-// normal map panning after the drag or on Escape.
+// Box select (issue #253): drag a rectangle to show the tracks of all vessels inside. One-shot.
 
 import DragBox from 'ol/interaction/DragBox';
 import DragPan from 'ol/interaction/DragPan';
@@ -43,8 +41,9 @@ function start() {
         }
         stop();
         const n = await showTracksForMMSIs(selected);
-        showNotification(n === 0 ? "No vessels in selection" :
-            `Tracks enabled for ${n} vessel${n === 1 ? '' : 's'}`);
+        const vessels = (k) => `${k} vessel${k === 1 ? '' : 's'}`;
+        showNotification(n === null ? `Tracks enabled for ${vessels(selected.length)}, but they did not load yet` :
+            n === 0 ? "No vessels in selection" : `Tracks enabled for ${vessels(n)}`);
     });
 
     map.addInteraction(box);

@@ -120,104 +120,6 @@ namespace Util
 		return std::string(str, 16);
 	}
 
-	std::string Convert::toString(Format format)
-	{
-		switch (format)
-		{
-		case Format::CF32:
-			return "CF32";
-		case Format::CS16:
-			return "CS16";
-		case Format::CU8:
-			return "CU8";
-		case Format::CS8:
-			return "CS8";
-		case Format::TXT:
-			return "TXT";
-		case Format::BASESTATION:
-			return "BASESTATION";
-		case Format::BEAST:
-			return "BEAST";
-		case Format::RAW1090:
-			return "RAW1090";
-		case Format::F32_FS4:
-			return "F32_FS4";
-		case Format::DC16H:
-			return "DC16H";
-		default:
-			break;
-		}
-		return "UNKNOWN";
-	}
-
-	std::string Convert::toString(PROTOCOL protocol)
-	{
-		switch (protocol)
-		{
-		case PROTOCOL::NONE:
-			return "NONE";
-		case PROTOCOL::RTLTCP:
-			return "RTLTCP";
-		case PROTOCOL::GPSD:
-			return "GPSD";
-		case PROTOCOL::TXT:
-			return "TXT";
-		case PROTOCOL::WS:
-			return "WS";
-		case PROTOCOL::MQTT:
-			return "MQTT";
-		case PROTOCOL::WSMQTT:
-			return "WSMQTT";
-		case PROTOCOL::BASESTATION:
-			return "BASESTATION";
-		case PROTOCOL::BEAST:
-			return "BEAST";
-		case PROTOCOL::RAW1090:
-			return "RAW1090";
-		case PROTOCOL::TLS:
-			return "TLS";
-		case PROTOCOL::TCP:
-			return "TCP";
-		case PROTOCOL::MQTTS:
-			return "MQTTS";
-		case PROTOCOL::WSSMQTT:
-			return "WSSMQTT";
-		case PROTOCOL::WSS:
-			return "WSS";
-		}
-		return "";
-	}
-
-	std::string Convert::toString(MessageFormat out)
-	{
-		switch (out)
-		{
-		case MessageFormat::SILENT:
-			return "NONE";
-		case MessageFormat::NMEA:
-			return "NMEA";
-		case MessageFormat::NMEA_TAG:
-			return "NMEA_TAG";
-		case MessageFormat::COMMUNITY_HUB:
-			return "COMMUNITY_HUB";
-		case MessageFormat::BINARY_NMEA:
-			return "BINARY_NMEA";
-		case MessageFormat::FULL:
-			return "FULL";
-		case MessageFormat::JSON_NMEA:
-			return "JSON_NMEA";
-		case MessageFormat::JSON_SPARSE:
-			return "JSON_SPARSE";
-		case MessageFormat::JSON_FULL:
-			return "JSON_FULL";
-		case MessageFormat::JSON_ANNOTATED:
-			return "JSON_ANNOTATED";
-		default:
-			break;
-		}
-		return "";
-	}
-
 	std::string Convert::authorizationHeader(const std::string &username, const std::string &password, bool basic)
 	{
 		if (username.empty() && password.empty())
@@ -260,16 +162,17 @@ namespace Util
 	{
 		out.clear();
 		unsigned val = 0;
-		int valb = -8;
+		int valb = -8, padding = 0;
 		for (char c : in)
 		{
 			int d;
+			if (c == '=' && ++padding <= 2) continue;
+			if (padding) return false;
 			if (c >= 'A' && c <= 'Z') d = c - 'A';
 			else if (c >= 'a' && c <= 'z') d = c - 'a' + 26;
 			else if (c >= '0' && c <= '9') d = c - '0' + 52;
 			else if (c == '+' || c == '-') d = 62;
 			else if (c == '/' || c == '_') d = 63;
-			else if (c == '=') break;
 			else return false;
 			val = (val << 6) + d;
 			valb += 6;
@@ -279,7 +182,7 @@ namespace Util
 				valb -= 8;
 			}
 		}
-		return true;
+		return valb != -2 && (!padding || (padding == 1 && valb == -6) || (padding == 2 && valb == -4));
 	}
 
 	void Convert::toUpper(std::string &s)

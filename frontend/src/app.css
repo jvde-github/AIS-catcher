@@ -1,14 +1,19 @@
-/* The viewer's stylesheet, in cascade order: the libraries', the ui package's,
-   the viewer's own. Vite bundles the chain into lib.css; @import keeps the
-   order, where separate imports from a module would not. */
+/* In cascade order, which separate imports from a module would not keep. Vite bundles it into lib.css.
+   The first ui sheets (base.css) are not here: index.html links them as ui.css, before this. */
 @import "ol/ol.css";
-@import "tabulator-tables/dist/css/tabulator.min.css";
-@import "@aiscatcher/ui/css/index.css";
+@import "@aiscatcher/ui/css/sprites.css";
+@import "@aiscatcher/ui/css/header.css";
+@import "@aiscatcher/ui/css/map.css";
+@import "@aiscatcher/ui/css/panel.css";
+@import "@aiscatcher/ui/css/search.css";
 @import "./style.css";
 /* the features' own sheets, after the viewer's */
 @import "./features/station/station.css";
 @import "./tabs/realtime/realtime.css";
 @import "./tabs/plots/plots.css";
+@import "./tabs/plots/health-card.css";
+@import "./tabs/plots/setup.css";
+@import "./tabs/plots/gps.css";
 @import "./features/about/about.css";
 @import "./features/tablecard/tablecard.css";
 @import "./features/ticker/ticker.css";

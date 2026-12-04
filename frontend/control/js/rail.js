@@ -1,6 +1,5 @@
-// `open(tab, key)` draws a page, false when unsaved edits keep the current one. `sections(cfg)`
-// says what the rail lists: per section its `tab`, `label`, `items` ({ key, label, dot, onClick })
-// and `add` ([label, onClick]); a section whose items are pages of their own (System's) says `tabs`.
+// `open(tab, key)` returns false when unsaved edits keep the current page. `sections(cfg)`: per section `tab`,
+// `label`, `items` ({ key, label, dot, onClick }), `add` ([label, onClick]), and `tabs` if the items are pages.
 
 import { el } from './dom.js';
 import { icon } from './icons.js';

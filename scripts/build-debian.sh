@@ -1,11 +1,6 @@
 #!/bin/bash
-#
-# build-debian.sh - Build AIS-catcher Debian package
-#
 # Usage: ./build-debian.sh [-o output_dir] [-j jobs] [--skip-deps]
-#
 # Environment: RUN_NUMBER - Build number for versioning (default: 0)
-#
 
 set -euo pipefail
 
@@ -28,12 +23,12 @@ readonly PACKAGE_NAME="ais-catcher"
 readonly LIB_INSTALL_DIR="/usr/lib/${PACKAGE_NAME}"
 
 # Directories
-readonly BUILD_DIR="${PROJECT_ROOT}/build"
+# set in main
+BUILD_DIR=""
 
 # Source repositories
 readonly RTLSDR_REPO="https://gitea.osmocom.org/sdr/rtl-sdr.git"
 readonly HYDRASDR_REPO="https://github.com/hydrasdr/hydrasdr-host.git"
-readonly NMEA2000_REPO="https://github.com/ttlappalainen/NMEA2000.git"
 
 # Build dependencies (for apt-get)
 readonly BUILD_DEPS=(
@@ -45,7 +40,6 @@ readonly BUILD_DEPS=(
     libairspy-dev
     libairspyhf-dev
     libhackrf-dev
-    libzmq3-dev
     libssl-dev
     zlib1g-dev
     libsqlite3-dev
@@ -111,26 +105,6 @@ build_hydrasdr() {
     cmake --install "${src_dir}/libhydrasdr/build"
 }
 
-build_nmea2000() {
-    log "Building NMEA2000 library..."
-    local src_dir="${BUILD_DIR}/NMEA2000"
-
-    git clone --depth 1 "${NMEA2000_REPO}" "${src_dir}"
-
-    pushd "${src_dir}/src" > /dev/null
-    g++ -O3 -c \
-        N2kMsg.cpp \
-        N2kStream.cpp \
-        N2kMessages.cpp \
-        N2kTimer.cpp \
-        NMEA2000.cpp \
-        N2kGroupFunctionDefaultHandlers.cpp \
-        N2kGroupFunction.cpp \
-        -I.
-    ar rcs libnmea2000.a ./*.o
-    popd > /dev/null
-}
-
 build_aiscatcher() {
     log "Building AIS-catcher..."
     local run_num="${RUN_NUMBER:-0}"
@@ -146,7 +120,6 @@ build_aiscatcher() {
 
     cmake -S "${PROJECT_ROOT}" -B "${BUILD_DIR}/aiscatcher" \
         -DCMAKE_BUILD_TYPE=Release \
-        -DNMEA2000_PATH="${BUILD_DIR}" \
         -DRPATH_LIBRARY_DIR="${LIB_INSTALL_DIR}" \
         -DRUN_NUMBER="${run_num}"
 
@@ -235,14 +208,16 @@ main() {
 
     export JOBS OUTPUT_DIR
 
-    rm -rf "${BUILD_DIR}"
+    # a directory of this run's own, not build/: a checkout's build/ holds more than this run's output
+    BUILD_DIR="$(mktemp -d "${TMPDIR:-/tmp}/ais-catcher-deb.XXXXXX")"
+    trap 'rm -rf "${BUILD_DIR}"' EXIT
+    export AISCATCHER_BUILD_DIR="${BUILD_DIR}"
     mkdir -p "${BUILD_DIR}/local" "${OUTPUT_DIR}"
 
     [[ "${SKIP_DEPS}" == false ]] && install_build_deps
 
     build_rtlsdr
     build_hydrasdr
-    build_nmea2000
     build_aiscatcher
     build_package
 

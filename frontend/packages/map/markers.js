@@ -1,25 +1,10 @@
-/* ============================================================================
-   markers.js — how vessels and aircraft are drawn on an OpenLayers map
-
-   The sprite sheet (icons-tint.png) and its registry, the hull outline and range
-   geometries, and the style functions for markers, hulls, tracks, labels and
-   the hover/selection rings. Needs `ol` in the host's dependencies.
-
-   The registry is pure: spriteFor() says which cell of the sheet a class
-   uses and how it turns. The style functions come from create(), which is
-   handed what they read: a settings getter, what is hovered and selected,
-   and how faded a vessel is. A feature carries its vessel as `feature.ship`
-   (or `feature.plane`) with the sprite fields applySprite() puts on it.
-
-       const m = markers.create({
-           sheet: "icons-tint.png",        // the default; icons-tint-2x.png serves dense screens
-           settings: () => settings,
-           hover: () => ({ type: hoverType, id: hoverMMSI }),
-           selected: () => ({ type: card_type, id: card_mmsi }),
-           opacity: (ship) => fadeOpacity(clock - ship.last_signal),
-       });
-       new VectorLayer({ source, style: m.marker });
-   ========================================================================= */
+/* How vessels and aircraft are drawn on an OpenLayers map: hull and range geometry, and the style functions
+   for markers, hulls, tracks, labels and the hover and selection rings. The host's dependencies need `ol`.
+   create({ settings, hover, selected, opacity, lookup, sheet, sheet2x }): settings() returns the settings;
+   hover() and selected() return { type, id }; opacity(ship) is how faded it is; lookup(type, id) returns the
+   vessel that the selection ring draws. The sheet defaults to icons-tint.png, and icons-tint-2x.png on dense
+   screens. A feature carries its vessel as `feature.ship` (or `feature.plane`) with the sprite fields that
+   applySprite() (or applyPlaneSprite()) puts on it. A layer takes a style as is: style: m.marker. */
 
 import Style from "ol/style/Style.js";
 import Stroke from "ol/style/Stroke.js";
@@ -30,6 +15,7 @@ import Text from "ol/style/Text.js";
 import Polygon from "ol/geom/Polygon.js";
 import Point from "ol/geom/Point.js";
 import LineString from "ol/geom/LineString.js";
+import MultiLineString from "ol/geom/MultiLineString.js";
 import { fromLonLat } from "ol/proj.js";
 
 import { calcOffset1M, calcMove, shipOutlineLocal } from "@aiscatcher/core/geo.js";
@@ -68,7 +54,6 @@ export function applyPlaneSprite(plane, palette) {
     return cell;
 }
 
-/* icon scale bucket by vessel length */
 /* radius of a hover/selection ring drawn with base `radiusBase`, in pixels */
 function ringRadius(radiusBase, s) {
     const iconS = s.icon_scale || 1.0;
@@ -87,7 +72,7 @@ export function iconScale(length, shipClass) {
     return length >= 100 && length <= 200 ? 0.9 : length > 200 ? 1.1 : 0.75;
 }
 
-/* age-based fade: full for half an hour, floor at a fifth */
+/* age-based fade: from full to a fifth over half an hour */
 export function fadeCurve(age) {
     return Math.max(0.2, Math.min(1, 1 - (age / 1800) * 0.8));
 }
@@ -160,7 +145,7 @@ const SETTING_DEFAULTS = {
 
 export function create(opts) {
     opts = opts || {};
-    /* the sheet, and its 2x copy for dense screens: a host that brings its own sheet names the copy too, or draws from the one */
+    /* a host with its own sheet names the 2x copy for dense screens too, or draws from the one */
     const sheet1x = opts.sheet || "icons-tint.png";
     const sheet2x = opts.sheet2x || (opts.sheet ? null : "icons-tint-2x.png");
     const px = sheet2x && typeof window !== "undefined" && window.devicePixelRatio > 1 ? 2 : 1;
@@ -176,10 +161,8 @@ export function create(opts) {
     const isHovered = (ship) => { const h = hover(); return h.type === "ship" && ship.mmsi == h.id; };
     const isSelected = (ship) => { const s = selected(); return s.type === "ship" && ship.mmsi == s.id; };
 
-    /* Style parts are shared between features: a Style per sprite whose Icon
-       is set to the feature's rotation, scale and opacity, a Stroke per
-       colour/width/dash. The keys carry every setting they depend on, so a
-       changed setting simply lands on a new entry. */
+    /* Styles are shared between features: the Icon's rotation, scale and opacity are set for each feature.
+       The keys hold every setting a part depends on, so a changed setting gets a new entry. */
     const CACHE_MAX = 512;
     function memo(map, key, make) {
         let v = map.get(key);
@@ -197,9 +180,8 @@ export function create(opts) {
         () => new Stroke(join ? { color, width, lineDash: dash, lineJoin: join, lineCap: join === "round" ? "round" : undefined } : { color, width, lineDash: dash }));
     const fill = (color) => memo(fills, color, () => new Fill({ color }));
 
-    /* a cell of the sheet in a colour: `color` multiplies, so the white body
-       takes it and the grey outline becomes a darker shade of it. Scales are
-       in 1x pixels; sheetScale() turns one into the scale the Icon needs. */
+    /* `color` multiplies: the white body takes it and the grey outline becomes a darker shade of it.
+       Scales are in 1x pixels; sheetScale() turns one into the scale the Icon needs. */
     const sheetScale = (scale) => scale / px;
     function spriteIcon(sprite, more) {
         return new Icon({ src: sheet, offset: [sprite.cx * px, sprite.cy * px], size: [sprite.imgSize * px, sprite.imgSize * px],
@@ -274,47 +256,45 @@ export function create(opts) {
             c = `rgba(${r}, ${g}, ${b}, ${o})`;
         }
 
-        // an AIS target's vector, minute marks, heading line and turn flag as SN.1/Circ.243 draws them
+        // an AIS target's vector, minute marks and heading line as SN.1/Circ.243 draws them
         if (feature.predictedAt) {
-            const dark = "rgba(0, 0, 0, 0.7)", light = "rgba(255, 255, 255, 0.95)";
+            // the speed colour half way to white: the dark ends of the scales are lost on the edge
+            const edge = "rgba(16, 32, 44, 0.65)", ink = `rgb(${hexToRgb(feature.speedColor).map(v => Math.round((v + 255) / 2))})`;
             const px = n => n * resolution;
-            const cased = (geometry, width, dash) => [
-                new Style({ geometry, stroke: stroke(dark, width + 2, dash) }),
-                new Style({ geometry, stroke: stroke(light, width, dash) })];
             const from = (p, bearing, len) => new LineString([p, [p[0] + len * Math.sin(bearing * DEG), p[1] + len * Math.cos(bearing * DEG)]]);
             const across = (p, bearing, len) => from([p[0] - len / 2 * Math.cos(bearing * DEG), p[1] + len / 2 * Math.sin(bearing * DEG)], bearing + 90, len);
-            const styles = cased(undefined, 2, [4, 4]);
             const start = feature.getGeometry().getFirstCoordinate(), [ex, ey] = feature.predictedAt;
             const reach = Math.hypot(ex - start[0], ey - start[1]);
+            // half a minute of the ship's way: in proportion at every zoom
+            const heading = from(start, feature.heading, Math.min(Math.max(reach / (feature.minutes || 6) / 2, px(12)), px(30 * (s.icon_scale || 1))));
+            const thin = [heading];
             const marks = feature.marks || [];
-            if (reach / (marks.length + 1) >= px(16))
-                for (const m of marks)
-                    styles.push(...cased(across(m.at, m.bearing, px(7)), 1.5));
-            // a minute of the ship's way rather than the standard's fixed length: in proportion at every zoom
-            const minute = reach / (feature.minutes || 6);
-            const heading = from(start, feature.heading, Math.min(Math.max(minute, px(12)), px(48 * (s.icon_scale || 1))));
-            styles.push(...cased(heading, 1.25));
-            if (feature.turning)
-                styles.push(...cased(from(heading.getLastCoordinate(), feature.heading + (feature.turning === "starboard" ? 90 : -90), px(8)), 1.25));
-            styles.push(new Style({ geometry: new Point(feature.predictedAt), image: new CircleStyle({ radius: 3.5, fill: new Fill({ color: light }), stroke: new Stroke({ color: dark, width: 1.5 }) }) }));
-            return styles;
+            if (reach / (marks.length + 1) >= px(24))
+                for (const m of marks) thin.push(across(m.at, m.bearing, px(7)));
+            const lines = new MultiLineString(thin);
+            return [
+                new Style({ stroke: stroke(edge, 4.5, undefined, "round") }),
+                new Style({ geometry: lines, stroke: stroke(edge, 3.5, undefined, "round") }),
+                new Style({ stroke: stroke(ink, 2, [4, 4]) }),
+                new Style({ geometry: lines, stroke: stroke(ink, 1.25) }),
+                new Style({ geometry: new Point(feature.predictedAt), image: new CircleStyle({ radius: 3, fill: new Fill({ color: ink }), stroke: new Stroke({ color: edge, width: 1.25 }) }) })];
         }
         const line = new Style({ stroke: stroke(c, w, feature.isDashed ? [6, 6] : undefined) });
         if (feature.isDashed) return line;
-        // a dark line under the track, a little wider than it: a thin coloured line alone is lost
-        // on water of a like tone, and a dark edge reads on a light map and a dimmed one alike
+        // a dark edge, as a thin coloured line alone is lost on water of a like tone
         const edge = (0.45 * (highlighted || !(o < 1) ? 1 : o)).toFixed(2);
         return [new Style({ stroke: stroke(`rgba(0, 0, 0, ${edge})`, w + 2, undefined, "round"), zIndex: -1 }), line];
     }
 
-    /* the text part of a label; `cls` picks the class colour in background mode */
-    function labelText(txt, op, cls) {
+    /* the text part of a label, right of an icon of radius `r`; `cls` picks the class colour in background mode */
+    function labelText(txt, op, cls, r) {
         const s = settings();
         const text = new Text({
             text: txt,
             overflow: true,
-            offsetY: 25,
-            offsetX: 25,
+            textAlign: "left",
+            textBaseline: "middle",
+            offsetX: r + 2 + (s.label_class_background ? 4 : 2.5),
             font: "600 " + s.tooltipLabelFontSize + "px system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif",
         });
 
@@ -350,7 +330,8 @@ export function create(opts) {
             if (s.labels_active_only && !active) return new Style({});
 
             const op = !isShip || active || isHovered(feature.ship) ? 1 : opacity(feature.ship);
-            const text = labelText(name(feature), op, obj.shipclass);
+            const r = (obj.imgSize / 2) * s.icon_scale * (isShip ? iconScale((obj.to_bow || 0) + (obj.to_stern || 0), obj.shipclass) : obj.scaling);
+            const text = labelText(name(feature), op, obj.shipclass, r);
             const onTop = (s.labels_prioritize_active ?? true) && active;
             return new Style({ text: text, zIndex: onTop ? 1000 : 0 });
         };

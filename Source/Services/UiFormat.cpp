@@ -84,8 +84,12 @@ namespace Services
 			.kv_unless("model", ship.unit_model, -1)
 			.kv_unless("serial", ship.unit_serial, -1)
 			.kv("repeat", ship.getRepeat())
-			.kv("last_signal", delta_time)
-			.kv("last_group", ship.last_group)
+			.kv("last_signal", delta_time);
+		if (isValidCoord(ship.lat, ship.lon) && ship.last_position_signal > 0)
+			w.kv("last_position", (long)(delta_time + (ship.last_signal > ship.last_position_signal ? ship.last_signal - ship.last_position_signal : 0)));
+		else
+			w.kv_null("last_position");
+		w.kv("last_group", ship.last_group)
 			.kv_unless("altitude", ship.altitude, ALT_UNDEFINED)
 			.kv_unless("received_stations", ship.received_stations,
 					   RECEIVED_STATIONS_UNDEFINED);
@@ -112,8 +116,12 @@ namespace Services
 			.val(ship.shipclass)
 			.val(ship.country_code)
 			.val(binary_badge)
-			.val_unless(riding, -1)
-			.beginArray();
+			.val_unless(riding, -1);
+		if (isValidCoord(ship.lat, ship.lon) && ship.last_position_signal > 0)
+			w.val((long long)(now > ship.last_position_signal ? now - ship.last_position_signal : 0));
+		else
+			w.val_null();
+		w.beginArray();
 		for (auto id : place_ids)
 		{
 			if (id == UINT32_MAX)
@@ -193,7 +201,8 @@ namespace Services
 	std::string UiFormat::shipsCompact(DB &db, bool full, std::time_t since,
 									   const std::string &configVersion, const DB::Keep &keep,
 									   const StationRegistry::Station *at,
-									   int stations_window, const Located *shown)
+									   int stations_window, const Located *shown,
+									   long long objects, const std::function<bool(int)> &listed, bool planes)
 	{
 		std::lock_guard<std::mutex> lock(db.mtx);
 		const Located located = shown ? *shown : Located::from(db.stations);
@@ -212,6 +221,7 @@ namespace Services
 				.kv("config_version", configVersion)
 				.kv("place_version", db.place_markers.version())
 				.kv("full", since == 0)
+				.kv("planes", planes)
 				.kv("count", count)
 				.kv("time", now)
 				.kv("timeout", db.time_history);
@@ -240,6 +250,13 @@ namespace Services
 											 compactStatic(w, ship);
 									 });
 			w.endArray();
+
+			if (objects >= 0)
+			{
+				w.key("mapobjects").beginObject();
+				writeObjects(w, db, now, (uint64_t)objects, true, listed, keep, shown);
+				w.endObject();
+			}
 
 			w.endObject();
 			w.raw("\n\n");
@@ -366,11 +383,9 @@ namespace Services
 		return db.content;
 	}
 
-	// Points are newest first, so the walk skips past the window, emits while it
-	// overlaps and stops once clear of it. A dwell point is emitted by every window
-	// its [time, end] span touches. A windowed walk (until > 0) also emits the
-	// first point wholly before the window — where the vessel was when it opened —
-	// without which a chunk cannot draw a ship that last reported before it began.
+	// Points are newest first. A dwell point goes out in every window its [time, end] span touches. A windowed
+	// walk (until > 0) adds the first point wholly before the window, without which a chunk cannot draw a ship
+	// that last reported before it began.
 	void UiFormat::singlePath(DB &db, int ptr, JSON::Writer &w, std::time_t since,
 							  std::time_t until, std::time_t carry_floor)
 	{
@@ -474,9 +489,8 @@ namespace Services
 		return db.content;
 	}
 
-	// Per-ship styling, sent once so the chunks stay geometry. Read straight off
-	// the record rather than through the static-signal gate: a name captured hours
-	// ago is what a replay of that period wants.
+	// Per-ship styling, sent once so the chunks stay geometry. Off the record, not through the static-signal
+	// gate: a replay wants the name captured hours ago.
 	std::string UiFormat::replayShips(DB &db, std::time_t since, std::time_t lookback, const DB::Keep &keep, std::time_t oldest)
 	{
 		return replayObjects(db, since, lookback, 0, [&keep](JSON::Writer &w, int, const Ship &ship, std::time_t) {
@@ -533,13 +547,8 @@ namespace Services
 		return db.content;
 	}
 
-	// What lies around a point: the nearest ships, stations and places in one
-	// answer. A vessel, a receiver and a harbour all ask the same question about
-	// their own position, and the ship walk is the expensive one, so it is asked
-	// once rather than again on every tab.
-	// isValidCoord turns away (0,0) and the two sentinels and nothing else: a
-	// seeded record can hold a NaN, or a position nowhere on the globe. A NaN range
-	// then compares false against everything, which makes the sort intransitive.
+	// isValidCoord turns away only (0,0) and the two sentinels, but a seeded record can hold a NaN or a position
+	// nowhere on the globe, and a NaN range makes the sort intransitive.
 	static bool placedOnGlobe(float lat, float lon)
 	{
 		return isValidCoord(lat, lon) && lat >= -90.0f && lat <= 90.0f &&
@@ -622,9 +631,7 @@ namespace Services
 		if (index)
 			for (const auto &entry : index->entries)
 			{
-				// ports only, a port inside a larger one included: an anchorage or a
-				// berth is a part of a port rather than an answer to "which port is
-				// near", and a waterway is not a destination at all
+				// ports only, also one inside a larger port: a berth or anchorage is part of one, a waterway no destination
 				if (!entry.live() || !entry.metadata->is(PlaceKind::Port) ||
 					!placedOnGlobe((float)entry.lat, (float)entry.lon))
 					continue;
@@ -745,11 +752,8 @@ namespace Services
 		if (id != UINT32_MAX && (!place || version != index->version))
 			return "{\"error\":\"Place changed; reopen its marker.\"}";
 		const bool port = place ? place->metadata->is(PlaceKind::Port) : !code.empty();
-		// A port, a berth or an anchorage is somewhere a vessel stops, so its list is
-		// vessels that have lain still in it: an aid to navigation moored there by
-		// definition, a base station on the quay and a ship merely steaming through
-		// are all noise. A custom area is usually a stretch of water rather than a
-		// destination, where passing through is the whole of what happens.
+		// Where vessels stop (a port, berth or anchorage) only those that lay still count: aids to navigation, base
+		// stations and passing ships are noise. In a custom area, usually a stretch of water, passing is what happens.
 		const bool berthing = !place || place->metadata->requiresStop();
 		auto vessel = [](const Ship &s) {
 			return s.shipclass < CLASS_PLANE;
@@ -858,13 +862,8 @@ namespace Services
 				return true;
 			});
 
-		// Closest: what lies around the place, whether or not it has an outline. For
-		// a drawn place the ships already inside it are left out, so this answers
-		// "what is just outside" - the question an outline drawn too tight raises.
-		// The full set within the horizon supplies the count; retain the nearest
-		// prefix needed by the requested page.
-		// Ships only, wherever the place is: a buoy or a mast is near by
-		// construction, never news.
+		// Closest, with or without an outline: ships only, as a buoy or a mast is always near. A drawn place leaves
+		// out those inside it, to show what an outline drawn too tight misses. All within the horizon are counted.
 		if (place && isValidCoord((float)place->lat, (float)place->lon))
 		{
 			static const float HORIZON_NM = 99.0f;
@@ -1102,6 +1101,25 @@ namespace Services
 		return db.content;
 	}
 
+	// the objects changed after `since` and those gone; db.mtx is held
+	void UiFormat::writeObjects(JSON::Writer &w, DB &db, std::time_t now, uint64_t since, bool with_stations,
+								const std::function<bool(int)> &shown, const DB::Keep &keep, const Located *located)
+	{
+		db.binary.refresh(now);
+		w.kv("seq", (long long)db.binary.sequence()).key("objects").beginArray();
+		db.binary.writeMarkerRows(w, since, keptSender(db, keep));
+		if (with_stations)
+			db.stations.writeRows(w, since, db.station_heard, shown,
+								  located ? std::function<bool(int)>([located](int id) { return located->at(id); }) : nullptr);
+		db.place_markers.writeRows(w, since);
+		w.endArray().key("removed").beginArray();
+		db.binary.writeRemoved(w, since);
+		if (with_stations)
+			db.stations.writeRemoved(w, since);
+		db.place_markers.writeRemoved(w, since);
+		w.endArray();
+	}
+
 	std::string UiFormat::mapObjects(DB &db, uint64_t since, bool with_stations, const std::function<bool(int)> &shown, const DB::Keep &keep,
 								 const Located *located)
 	{
@@ -1110,54 +1128,39 @@ namespace Services
 		{
 			JSON::Writer w(db.content, 4096);
 			std::time_t now = time(nullptr);
-			db.binary.refresh(now);
-			w.beginObject()
-				.kv("place_version", db.place_markers.version())
-				.kv("time", now)
-				.kv("seq", (long long)db.binary.sequence())
-				.key("objects")
-				.beginArray();
-			db.binary.writeMarkerRows(w, since, keptSender(db, keep));
-			if (with_stations)
-				db.stations.writeRows(w, since, db.station_heard, shown,
-									  located ? std::function<bool(int)>([located](int id) { return located->at(id); }) : nullptr);
-			db.place_markers.writeRows(w, since);
-			w.endArray().key("removed").beginArray();
-			db.binary.writeRemoved(w, since);
-			if (with_stations)
-				db.stations.writeRemoved(w, since);
-			db.place_markers.writeRemoved(w, since);
-			w.endArray().endObject();
+			w.beginObject().kv("place_version", db.place_markers.version()).kv("time", now);
+			writeObjects(w, db, now, since, with_stations, shown, keep, located);
+			w.endObject();
 		}
 		return db.content;
 	}
 
 	// `hidden` leaves out the range
-	static void stat(JSON::Writer &w, const MessageStatistics::Values &v, bool empty, bool hidden)
+	// slim: without what only the statistics page reads, for the plots' histories
+	static void stat(JSON::Writer &w, const MessageStatistics::Values &v, bool empty, bool hidden, bool slim = false)
 	{
-		int c = v.count - v.exclude;
-		bool has_level = c > 0 && v.level_min <= v.level_max;
+		float ppm = 0;
+		const bool has_level = !empty && v.hasLevel(), has_ppm = !empty && v.meanPpm(ppm);
 
 		w.beginObject();
 		w.kv("count", empty ? 0 : v.count);
 		w.kv("vessels", empty ? 0 : v.vessels);
-		w.key("errors").beginObject();
-		const char *names[] = {"flagged", "undersized", "oversized", "checksum"};
-		for (int i = 0; i < 4; i++)
-			w.kv(names[i], empty ? 0 : v.errors[i]);
-		w.endObject();
-		if (empty || !has_level)
+		if (!slim)
 		{
-			w.kv_null("level_min");
-			w.kv_null("level_max");
-			w.kv_null("ppm");
+			w.key("errors").beginObject();
+			const char *names[] = {"flagged", "undersized", "oversized", "checksum"};
+			for (int i = 0; i < 4; i++)
+				w.kv(names[i], empty ? 0 : v.errors[i]);
+			w.endObject();
 		}
+		if (has_level)
+			w.kv("level_min", v.level_min).kv("level_max", v.level_max);
 		else
-		{
-			w.kv("level_min", v.level_min);
-			w.kv("level_max", v.level_max);
-			w.kv("ppm", v.ppm / c);
-		}
+			w.kv_null("level_min").kv_null("level_max");
+		if (has_ppm)
+			w.kv("ppm", ppm);
+		else
+			w.kv_null("ppm");
 		if (hidden)
 		{
 		}
@@ -1166,10 +1169,13 @@ namespace Services
 		else
 			w.kv("dist", v.distance);
 
-		w.key("channel").beginArray();
-		for (int i = 0; i < 4; i++)
-			w.val(empty ? 0 : v.channel[i]);
-		w.endArray();
+		if (!slim)
+		{
+			w.key("channel").beginArray();
+			for (int i = 0; i < 4; i++)
+				w.val(empty ? 0 : v.channel[i]);
+			w.endArray();
+		}
 
 		if (!hidden)
 		{
@@ -1177,7 +1183,9 @@ namespace Services
 			for (int i = 0; i < MessageStatistics::RADAR_BUCKETS; i++)
 				w.val(empty ? 0.0f : v.radarA[i]);
 			w.endArray();
-
+		}
+		if (!hidden && !slim)
+		{
 			w.key("radar_b").beginArray();
 			for (int i = 0; i < MessageStatistics::RADAR_BUCKETS; i++)
 				w.val(empty ? 0.0f : v.radarB[i]);
@@ -1195,8 +1203,11 @@ namespace Services
 	// a history as the plots read it: when its slot under way began, its
 	// interval, and newest first each slot's offset from it and its figures
 	template <typename H>
-	static void historyJSON(JSON::Writer &w, H &history, long int interval, bool hidden)
+	static void historyJSON(JSON::Writer &w, const char *key, H &history, int count, long int interval, bool hidden, const MetricHistory *reception = nullptr, int span = 0, bool slim = false)
 	{
+		if (count < 1)
+			return;
+
 		struct Slot
 		{
 			long int start;
@@ -1206,9 +1217,9 @@ namespace Services
 		std::vector<Slot> slots;
 		history.forEachSlot([&](long int start, MessageStatistics &s, bool empty) {
 			slots.push_back(Slot{start, s.values(), empty});
-		});
+		}, count);
 
-		w.beginObject();
+		w.key(key).beginObject();
 		w.key("now").val(slots.back().start);
 		w.key("interval").val(interval);
 		w.key("time").beginArray();
@@ -1217,8 +1228,27 @@ namespace Services
 		w.endArray();
 		w.key("stat").beginArray();
 		for (auto it = slots.rbegin(); it != slots.rend(); ++it)
-			stat(w, it->values, it->empty, hidden);
+			stat(w, it->values, it->empty, hidden, slim);
 		w.endArray();
+		if (reception)
+		{
+			w.key("reception").beginArray();
+			for (const auto &s : reception->series)
+			{
+				w.beginObject().kv("name", AIS::KeyMap[s.key][JSON_DICT_FULL].p).kv("channel", s.channel ? std::string(1, s.channel) : std::string());
+				w.kv("unit", s.unit[0] ? s.unit : AIS::KeyInfoMap[s.key].unit).key("values").beginArray();
+				for (auto it = slots.rbegin(); it != slots.rend(); ++it)
+				{
+					float value;
+					if (MetricHistory::at(s, span, it->start, value))
+						w.val(std::round(value * 10) / 10.0);
+					else
+						w.val_null();
+				}
+				w.endArray().endObject();
+			}
+			w.endArray();
+		}
 		w.endObject();
 	}
 
@@ -1240,19 +1270,75 @@ namespace Services
 		w.kv("msg_rate", f.second.getAverage());
 	}
 
-	void UiFormat::history(JSON::Writer &w, Figures &f, bool hidden)
+	static void coverageJSON(JSON::Writer &w, Figures &f)
 	{
+		w.beginObject().kv("directions", Coverage::DIRECTIONS).kv("rings", Coverage::RINGS).kv("ring0_nm", 0.5).kv("rings_per_doubling", 2);
+		if (f.coverage)
+		{
+			const long int now = (long int)std::time(nullptr);
+			const std::pair<const char *, const Coverage::Span *> spans[] = {{"hour", &f.coverage->hour}, {"day", &f.coverage->day}, {"week", &f.coverage->week}};
+			for (const auto &s : spans)
+			{
+				const std::vector<Coverage::Cell> cells = s.second->sum(now);
+				w.key(s.first).beginObject().key("n").beginArray();
+				for (const auto &c : cells)
+					w.val(c.n);
+				w.endArray().key("level").beginArray();
+				for (const auto &c : cells)
+					if (c.leveled)
+						w.val(std::round((double)c.level / c.leveled * 10) / 10);
+					else
+						w.val_null();
+				w.endArray().endObject();
+			}
+		}
+		w.endObject();
+	}
+
+	static void receptionJSON(JSON::Writer &w, const std::vector<MetricTable::Row> &rows)
+	{
+		const std::time_t now = std::time(nullptr);
+		w.beginArray();
+		for (const auto &r : rows)
+		{
+			const AIS::KeyStr &name = AIS::KeyMap[r.key][JSON_DICT_FULL];
+			if (name.empty())
+				continue;
+			w.beginObject().kv("station", r.station).kv("channel", r.channel ? std::string(1, r.channel) : std::string()).kv("name", name.p);
+			w.kv("value", std::round(r.value * 10) / 10.0).kv("unit", r.unit.empty() ? std::string(AIS::KeyInfoMap[r.key].unit) : r.unit);
+			w.kv("window", r.window).kv("age", (long long)(now - r.at)).endObject();
+		}
+		w.endArray();
+	}
+
+	void UiFormat::history(JSON::Writer &w, Figures &f, bool hidden, const Told &told)
+	{
+		const AIS::Sky *sky = told.sky;
+		const MetricHistory *kept = told.reception_history.get();
 		w.beginObject();
 		if (hidden)
 			w.kv("range_hidden", true);
-		w.key("second");
-		historyJSON(w, f.second, 1, hidden);
-		w.key("minute");
-		historyJSON(w, f.minute, 60, hidden);
-		w.key("hour");
-		historyJSON(w, f.hour, 3600, hidden);
-		w.key("day");
-		historyJSON(w, f.day, 86400, hidden);
+		historyJSON(w, "second", f.second, told.seconds, 1, hidden, nullptr, 0, told.slim);
+		historyJSON(w, "minute", f.minute, told.minutes, 60, hidden, kept, 0, told.slim);
+		historyJSON(w, "hour", f.hour, told.hours, 3600, hidden, kept, 1, told.slim);
+		historyJSON(w, "day", f.day, told.days, 86400, hidden, kept, 2, told.slim);
+		if (!told.reception.empty())
+		{
+			w.key("reception");
+			receptionJSON(w, told.reception);
+		}
+		if (!hidden)
+		{
+			w.key("coverage");
+			coverageJSON(w, f);
+			if (sky)
+			{
+				w.key("gnss").beginObject().kv("age", told.sky_age).kv("fix", sky->fix).kv("hdop", std::round(sky->hdop * 10) / 10.0).key("satellites").beginArray();
+				for (const auto &s : sky->satellites)
+					w.beginArray().val(s.system).val(s.id).val(s.elevation).val(s.azimuth).val(s.signal[AIS::Sky::L1]).val(s.used ? 1 : 0).val(s.signal[AIS::Sky::L2]).val(s.signal[AIS::Sky::L5]).endArray();
+				w.endArray().endObject();
+			}
+		}
 		w.endObject();
 	}
 

@@ -80,8 +80,8 @@ public:
 	// when this process began counting lines: a line's number holds within it
 	std::time_t epoch() const { return epoch_; }
 
-	// the last `n` lines as JSON, or the first `n` after line `since`; `last`,
-	// when given, takes the number of the last line handed out and stays as it is without one
+	// the last `n` lines as JSON, or the first `n` after line `since`; `last`, when given, takes the number
+	// of the last one, and stays as it is without one
 	std::vector<std::string> getBacklogJSON(int n, uint32_t since = 0, uint32_t *last = nullptr)
 	{
 		std::vector<std::string> backlog;

@@ -1,15 +1,7 @@
-/* ============================================================================
-   sprites.js — which cell of the sprite sheet a vessel class uses (pure)
-
-   Kept free of DOM and OpenLayers so a worker can import it: the tile decoder
-   derives the same cells the map draws. markers.js re-exports these for hosts
-   that already import the registry from there.
-
-   The sheet is icons-tint.png: one cell per shape, a white body with a grey
-   outline, coloured where it is drawn (ol/style/Icon's `color`, or the
-   .sprites-tint class in sprites.css). icons.png, the pre-coloured sheet, is
-   served as it is for KML, GeoJSON and anything outside that loads it.
-   ========================================================================= */
+/* Which cell of the sprite sheet a vessel class uses. Keep it free of DOM and OpenLayers: a worker (the tile
+   decoder) imports it too. The sheet, icons-tint.png, has a white cell with a grey outline per shape, coloured
+   where it is drawn (ol/style/Icon `color`, or .sprites-tint in sprites.css). icons.png, the pre-coloured
+   sheet, is served for KML, GeoJSON and anything outside that loads it. */
 
 import { ShippingClass } from "./constants.js";
 
@@ -43,11 +35,8 @@ const PLANE_BY_CATEGORY = {
 };
 export const planeCell = (category) => CELLS[PLANE_BY_CATEGORY[category] || "unknown"];
 
-/* The colour of a class: its marker and, by default, its track. The familiar
-   hues at mid lightness, so none is lost on light or on dark tiles. Tanker,
-   fishing and special are apart in lightness (dark brown, mid red, light
-   pink). A vessel that reported no type takes Other's colour; the card and
-   the filter tell the two apart, the map does not. */
+/* Marker colours and, by default, track colours: mid lightness, to show on light and on dark tiles. Tanker,
+   fishing and special also differ in lightness. A vessel that reported no type takes Other's colour. */
 export const CLASS_COLORS = {
     [ShippingClass.CARGO]: "#1fbf5c",
     [ShippingClass.TANKER]: "#d93a2b",
@@ -69,13 +58,9 @@ export const CLASS_COLORS = {
 /* A track and a label plate take the class colour too */
 export const TRACK_COLORS = { ...CLASS_COLORS };
 
-/* Aircraft are coloured in fixed bands of altitude (feet), never a continuous
-   scale: every colour is one more tinted copy of the sheet. In every mode an
-   aircraft on the ground is grey. "classic", the default, is one orange for
-   every flying aircraft; "orange" is that hue by altitude, bright in every band
-   so a low aircraft still shows on dark water, warmer when low and paler when
-   high; "pastel" is tar1090's order of hues at a lightness no vessel class
-   has. */
+/* Aircraft colours by band of altitude (feet), not a continuous scale: every colour is one more tinted copy of
+   the sheet. "orange" is bright in every band, so a low aircraft still shows on dark water; "pastel" is
+   tar1090's order of hues at a lightness no vessel class has. */
 export const PLANE_PALETTES = {
     classic: [[Infinity, "#ff5400"]],
     orange: [[2000, "#ff5a1f"], [5000, "#ff7a2e"], [10000, "#ff9340"], [15000, "#ffaa4d"],

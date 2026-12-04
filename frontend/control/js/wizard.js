@@ -92,14 +92,10 @@ import { DEVICE_BLOCKS, deviceOf, isRadio } from './inputs.js';
     let serialPorts = null;
     let legacyOutputs = null; // null = still fetching, [] = nothing to import
     let legacyPromise = null;
-    // Password-step state, passed in by app.js at open(): shown (and
-    // mandatory) whenever no password is set; `setup` selects the endpoint
-    // for the LAN-bound first run, where nothing else works until it is set.
+    // From app.js at open(). `setup`: the LAN-bound first run, where nothing works until the password is set.
     let pwState = { needed: false, setup: false };
 
-    // Legacy sections the wizard can carry over; entries are reduced to the
-    // fields their schema declares. Other
-    // root fields stay behind on purpose.
+    // Legacy sections the wizard can carry over; other root fields stay behind on purpose.
     const IMPORT_CHANNELS = LIST_OUTPUTS;
 
     // copy only the fields the schema declares, at their jsonpath (receiver
@@ -237,10 +233,6 @@ import { DEVICE_BLOCKS, deviceOf, isRadio } from './inputs.js';
         App.notify('info', 'Setup cancelled: run the wizard anytime from the System panel');
     }
 
-    // A step is hidden when a checked import covers it (its coveredBy matches
-    // the import's kind or config key); unchecking in the import step brings
-    // it back. The import step itself is hidden when there is nothing to
-    // import.
     function stepHidden(step) {
         if (step.type === 'password')
             return !pwState.needed;

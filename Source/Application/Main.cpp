@@ -72,10 +72,7 @@ static void consoleHandler(int signal)
 }
 #endif
 
-// Expand @filename response-file arguments (gcc/clang convention).
-// Each line is whitespace-split; lines whose first word starts with '#'
-// are skipped, as are blank lines. Nested @file is allowed up to a small
-// depth limit.
+// @filename arguments (gcc/clang response files): words split on whitespace, lines starting with '#' skipped
 static void expandResponseFiles(const std::vector<std::string> &args,
 								std::vector<std::string> &out, int depth = 0)
 {

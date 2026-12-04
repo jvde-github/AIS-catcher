@@ -6,17 +6,10 @@ import { shapeFromGeoJSON } from './shape.js';
 import { icon, toolIcon } from './icons.js';
 import * as tooltip from '@aiscatcher/ui/tooltip.js';
 import { ConfigStore, registerEditor } from './config-store.js';
-import { moreMenu } from './dom.js';
+import { clone, moreMenu } from './dom.js';
 import { api } from './api.js';
 import { addBasemap } from './basemap.js';
 import { DOCS, docLink } from './docs.js';
-// a map tool: an icon with a tooltip, or with `text` a labelled one (the toggles)
-const tool = (name, label, icon, text) => text
-    ? `<button type="button" class="pe-tool" data-do="${name}" aria-pressed="false" aria-label="${label}">${toolIcon(icon)}<span class="pe-tool__label">${text}</span></button>`
-    : `<button type="button" class="pe-tool pe-tool--icon" data-do="${name}" title="${label}">${toolIcon(icon)}</button>`;
-const sep = '<span class="pe-toolbar__sep" aria-hidden="true"></span>';
-const AREA_TYPES = new Set(['section', 'guardzone', 'sector', 'water']);
-let toolTips = null;
 import VectorLayer from 'ol/layer/Vector.js';
 import Map from 'ol/Map.js';
 import Point from 'ol/geom/Point.js';
@@ -30,13 +23,19 @@ import Style from 'ol/style/Style.js';
 import Text from 'ol/style/Text.js';
 import View from 'ol/View.js';
 
+// a map tool: an icon with a tooltip, or with `text` a labelled one (the toggles)
+const tool = (name, label, icon, text) => text
+    ? `<button type="button" class="pe-tool" data-do="${name}" aria-pressed="false" aria-label="${label}">${toolIcon(icon)}<span class="pe-tool__label">${text}</span></button>`
+    : `<button type="button" class="pe-tool pe-tool--icon" data-do="${name}" title="${label}">${toolIcon(icon)}</button>`;
+const sep = '<span class="pe-toolbar__sep" aria-hidden="true"></span>';
+const AREA_TYPES = new Set(['section', 'guardzone', 'sector', 'water']);
+let toolTips = null;
 
 const code = p => p?.codes?.unlocode?.[0] || p?.codes?.own?.[0] || '';
 const format = new GeoJSON();
 const read = f => format.readFeature(f, {featureProjection: 'EPSG:3857'});
 const geometry = f =>
     format.writeGeometryObject(f.getGeometry(), {featureProjection: 'EPSG:3857', rightHanded: true});
-const clone = value => JSON.parse(JSON.stringify(value));
 const uuid = () => {
     const b = crypto.getRandomValues(new Uint8Array(16));
     b[6] = (b[6] & 15) | 64;
@@ -121,10 +120,10 @@ export function createPlaceEditor(host, options = {}) {
             t,
             // the outline; a point place is a filled dot in the same blue
             shape: new Style({stroke: new Stroke({color: t.stroke, width: 2.2, lineJoin: 'round'}), fill: new Fill({color: t.fill}),
-                              image: new CircleStyle({radius: 7, fill: new Fill({color: t.stroke}), stroke: new Stroke({color: t.vertexFill, width: 2.5})}),
-                              declutterMode: 'none'}),
-            vertex: new CircleStyle({radius: 5, fill: new Fill({color: t.vertexFill}), stroke: new Stroke({color: t.vertexStroke, width: 2})}),
-            midpoint: new CircleStyle({radius: 2.5, fill: new Fill({color: t.midpoint})}),
+                              image: new CircleStyle({radius: 7, fill: new Fill({color: t.stroke}), stroke: new Stroke({color: t.vertexFill, width: 2.5})})}),
+            vertex: new CircleStyle({radius: 5, fill: new Fill({color: t.vertexFill}), stroke: new Stroke({color: t.vertexStroke, width: 2}),
+                                     declutterMode: 'obstacle'}),
+            midpoint: new CircleStyle({radius: 2.5, fill: new Fill({color: t.midpoint}), declutterMode: 'obstacle'}),
             // the corner under the pointer or being dragged
             handle: [new Style({image: new CircleStyle({radius: 12, fill: new Fill({color: t.halo})})}),
                      new Style({image: new CircleStyle({radius: 7, fill: new Fill({color: t.stroke}), stroke: new Stroke({color: t.vertexFill, width: 2.5})})})],
@@ -136,13 +135,7 @@ export function createPlaceEditor(host, options = {}) {
         };
     }
     makeStyles();
-    // Every corner of the shape being edited says where it is, white on the
-    // outline's blue, so a label reads against the sea, the land and the fill.
-    //
-    // The layer declutters, which is what thins them: a hundred-point outline
-    // zoomed out would otherwise stack its labels into an unreadable block, and
-    // the corner handles must stay visible through it, so they decline to take
-    // part. Zooming in gives every corner its own again.
+    // The layer declutters these labels: zoomed out, a hundred of them would stack into an unreadable block.
     const coordinateLabel = (coordinate) => {
         const [lon, lat] = toLonLat(coordinate);
         return new Style({
@@ -401,9 +394,7 @@ export function createPlaceEditor(host, options = {}) {
         if (draft?.geometry)
             editing.addFeature(read(draft));
     }
-    // A dot for every entry in the catalogue, from the summary rows: a port point
-    // has no geometry to fetch, so with thousands of them this stays one pass
-    // over a list that is already in hand. Rebuilt only when the catalogue moves.
+    // A dot per entry, from the summary rows already in hand: there can be thousands, with nothing to fetch.
     let markedVersion = null;
     function refreshMarkers() {
         if (markedVersion === catalogueVersion && markers.getFeatures().length === records.length)

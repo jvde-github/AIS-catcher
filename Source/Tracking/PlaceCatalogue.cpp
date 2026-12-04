@@ -137,13 +137,8 @@ namespace
 					   : std::string(AIS::KeyMap[key][JSON_DICT_SETTING].p);
 	}
 
-	// A place written by an earlier release, schema 1 or 2, is read as schema 3: a
-	// custom place or an area becomes a guard zone, the size the rank, the area
-	// subtype the category, and schema 1's codes, details and parent move to where
-	// schema 3 keeps them. The file stays as written until the place is next saved.
-	// A parent port named only by code is returned in parentCode, to be resolved
-	// once every file is loaded. Returns the feature as schema 3 JSON, or an empty
-	// string when it already is one.
+	// Returns a schema 1 or 2 place as schema 3 JSON, else an empty string; the file stays as written until the
+	// next save. A parent port named only by code goes in parentCode, to be resolved once every file is loaded.
 	std::string upgradeOlderSchema(const JSON::JSON &feature,
 								   const JSON::Pool &pool,
 								   std::string &parentCode)
@@ -512,9 +507,8 @@ PlaceCatalogue::PlaceCatalogue(const std::string &dir) : directory(dir)
 			auto doc = parser.parse(content);
 			const bool collection =
 				text(doc.root, KEY_SETTING_MODEL_TYPE) == "FeatureCollection";
-			// A file that is one place serves it as written. Any other place keeps
-			// its text: one of a collection, one read as an older schema, and one in a
-			// file past the limit, which is held to the text it compacts to.
+			// Only a file of one place serves it as written. One of a collection, of an older schema or in a file
+			// past FEATURE_BYTES keeps its text; in the last case the limit is on the text it compacts to.
 			const bool whole = !collection && content.size() <= FEATURE_BYTES;
 			const auto load = [&](JSON::JSON &feature) {
 				std::string parentCode;
@@ -739,9 +733,7 @@ bool PlaceCatalogue::save(const std::string &json, bool remove,
 	}
 }
 
-// The rules a place keeps with the rest: its own UUID, number and codes; no
-// cycle through part_of or redirect; the budget. `old` is the place it
-// replaces.
+// Unique UUID, number and codes, no cycle through part_of or redirect, the budget; `old` is the place replaced.
 void PlaceCatalogue::check(const Place &candidate, const Place *old) const
 {
 	const auto &c = candidate.compiled;
@@ -790,8 +782,8 @@ void PlaceCatalogue::account(const Place &p, bool add)
 	const auto &c = p.compiled;
 	size_t v = 0, b = 0;
 	footprint(c, v, b);
-	vertices += add ? v : -v;
-	bytes += add ? b : -b;
+	vertices = add ? vertices + v : vertices - v;
+	bytes = add ? bytes + b : bytes - b;
 	if (c.number)
 	{
 		if (add)
@@ -968,11 +960,8 @@ void PlaceIndex::buildGrid()
 		return;
 	// pass one counts each cell's places, pass two fills the cells in rank order
 	gridStart.assign((size_t)GRID_COLS * GRID_ROWS + 1, 0);
-	// the cells a place reaches into: those of each of its parts, each part on its
-	// own bounding box, so a tiled ocean is listed tile by tile; a part spanning
-	// more cells than GRID_WIDE_CELLS makes the whole place wide
-	// a cell lies entirely inside a part when its four corners are inside the
-	// outer ring and outside every hole, and no ring vertex or edge enters it
+	// a part covers a cell when its four corners are inside the outer ring and outside every hole, and no ring
+	// vertex or edge enters it
 	const auto covers = [](const Part &part, int x, int y) {
 		const double x0 = x - 180.0, x1 = x - 179.0, y0 = y - 90.0, y1 = y - 89.0;
 		const Point corner[4] = {{x0, y0}, {x1, y0}, {x1, y1}, {x0, y1}};
@@ -1041,7 +1030,7 @@ void PlaceIndex::matchAll(double lat, double lon,
 						  std::vector<uint32_t> &ids) const
 {
 	ids.clear();
-	if (!std::isfinite(lat) || !std::isfinite(lon) || lat < -90 || lat > 90 ||
+	if (!isFinite(lat) || !isFinite(lon) || lat < -90 || lat > 90 ||
 		lon < -180 || lon > 180)
 		return;
 	lat = static_cast<float>(lat);
@@ -1084,10 +1073,7 @@ void PlaceIndex::Entry::writeSummary(JSON::Writer &w, uint64_t sequence,
 		.kv("no", number)
 		.kv("redirect_to", redirect)
 		.kv("has_geometry", !polygons->empty());
-	// every place appears from the zoom of its size class: a port by its own, an
-	// anchorage by its port's, an area by the size it was given; a terminal
-	// and a berth only close in, where there is room for them; a drawn outline
-	// shows from zoom 10 at the latest
+	// from the zoom of the size class, detail kinds from closeZoom(), a drawn outline from 10 at the latest
 	static const int zooms[] = {12, 11, 9, 7};
 	const int close = closeZoom();
 	int zoom = close ? close : zooms[markerSize];

@@ -24,16 +24,9 @@
 #include "Common.h"
 #include "JSON.h"
 
-// What the ship database decided about a vessel, told once: a crossing, a
-// stop, a sampled position, a field of the record changing, a safety message.
-// A subscriber copies what it keeps while Receive runs.
-//
-// One shape for every kind: the sequence, the fix the event rests on in the
-// record's own units, the kind, and a union over the kind's own fields, so
-// nothing is empty, only inactive. Plain data: no heap, nothing to free. The
-// strings behind `from` and `to` are the arrays here, or text the caller owns
-// for the duration of Send; the ring and the outputs copy, nothing points past
-// the call.
+// What the ship database decided about a vessel, told once, in the record's own units. Plain data, no heap:
+// the strings behind `from` and `to` are the arrays here, or the caller's for the duration of Send, so a
+// subscriber copies what it keeps while Receive runs.
 namespace Tracking
 {
 
@@ -56,10 +49,8 @@ namespace Tracking
 		SYSTEM
 	};
 
-	// A kind under its names on the wire: `line` is the event line's `event`, as
-	// an output and the trace write it; `journal` is the journal's `kind`, as the
-	// API, the webhooks, MQTT and the ticker write it, null for a kind the journal
-	// never holds. The journal's kinds come first, in the order people are shown them.
+	// `line`: the name in event lines (outputs, trace). `journal`: the name in the journal, API, webhooks, MQTT
+	// and ticker, null for a kind the journal never holds. The journal's kinds come first, in display order.
 	struct KindName
 	{
 		Kind kind;
@@ -125,10 +116,7 @@ namespace Tracking
 		LEVELS = 3
 	};
 
-	// A stay, as MOVE reports it: where the vessel lay and what it said while it
-	// lay there. The destinations are bounded by AIS itself.
-	// Plain data without initializers, so the union it sits in stays trivial;
-	// Event() clears it.
+	// The stay MOVE reports. No initializers, so the union it sits in stays trivial; Event() clears it.
 	struct Stay
 	{
 		uint32_t seconds, reports;

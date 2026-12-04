@@ -117,9 +117,7 @@ namespace Plane
 				return n * 25 - 1000;
 			}
 		}
-		/*
-        altitude in meters not implemented
-        */
+		// altitude in meters not implemented
 		return ALTITUDE_UNDEFINED;
 	}
 

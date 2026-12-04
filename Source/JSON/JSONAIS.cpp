@@ -228,10 +228,8 @@ namespace AIS
 		}
 	}
 
-	// ---------- ASM decoders (payload-relative) ----------
-	// Each takes `start` = bit index of the first payload bit, i.e. first bit after the
-	// message header (88 for msg 6, 56 for msg 8). All internal bit positions are
-	// relative to `start` so the same decoder can be invoked from either dispatcher.
+	// ASM decoders: `start` is the bit index of the first payload bit (88 for msg 6, 56 for msg 8). All positions
+	// are relative to it, so either dispatcher can call the same decoder.
 
 	// IALA Zeni Lite Buoy Co. proprietary (DAC=0, FID=0) — aid-to-navigation monitor.
 	void JSONAIS::asm_iala_fid0_buoy_monitor(const AIS::Message &msg, int start)
@@ -420,9 +418,8 @@ namespace AIS
 		unsigned message_id = msg.getUint(start + 2, 6);
 		int rpt = start + 8;
 
-		// Wind speed/gust in 1/10 knot. 1023 is the spec's "not available"; stations
-		// without a gust sensor send a constant 1014 instead. Reject the top of the
-		// range rather than reporting it as a 101.4 knot wind.
+		// Wind in 1/10 knot; 1023 is "not available", but stations without a gust sensor send a constant 1014:
+		// reject the top of the range rather than report 101.4 knots.
 		auto wind_speed = [&](int p, int offset) {
 			unsigned u = msg.getUint(offset, 10);
 			if (u <= SLS_WIND_MAX)
@@ -585,8 +582,7 @@ namespace AIS
 		}
 	}
 
-	// IALA ASM — VTS targets derived by non-AIS means (DAC=1, FID=16, msg 8).
-	// Note: same (DAC,FID) is "persons on board" in msg 6; the spec re-uses the slot.
+	// IALA ASM — VTS targets by non-AIS means (DAC=1, FID=16, msg 8); in msg 6 this slot is "persons on board".
 	void JSONAIS::asm_imo_fid16_vts_targets(const AIS::Message &msg, int start)
 	{
 		if (msg.getLength() < start + 120) return;
@@ -609,9 +605,8 @@ namespace AIS
 		U(msg, AIS::KEY_VTS_TARGET_SOG, start + 112, 8, 255);
 	}
 
-	// Inland AIS DAC=200 messages follow the CCNR/UNECE Vessel Tracking and Tracing
-	// Standard for Inland Navigation, Edition 1.2:
-	// https://www.ccr-zkr.org/files/documents/ris/vtt12_nl.pdf
+	// DAC=200 messages follow the CCNR/UNECE Vessel Tracking and Tracing Standard for Inland Navigation,
+	// Edition 1.2: https://www.ccr-zkr.org/files/documents/ris/vtt12_nl.pdf
 	// CCNR VTT 1.2 Table 2.7 — Inland ship static and voyage related data (DAC=200, FID=10).
 	void JSONAIS::asm_inland_fid10_eri_static(const AIS::Message &msg, int start)
 	{
@@ -696,7 +691,7 @@ namespace AIS
 	}
 
 	// IMO SN.1/Circ.289 Annex §10 Table 10.1 — weather observation from ship (DAC=1, FID=21).
-	// Only variant 0 (non-WMO) is decoded; variant 1 (WMO BUFR) is not.
+	// Only variant 0 (non-WMO) is decoded, not variant 1 (WMO BUFR).
 	void JSONAIS::asm_imo_fid21_weather_ship(const AIS::Message &msg, int start)
 	{
 		unsigned variant = msg.getUint(start, 1);
@@ -770,12 +765,10 @@ namespace AIS
 			json.Add(AIS::KEY_WAYPOINTS, &datastring);
 	}
 
-	// IMO SN.1/Circ.289 Annex §12 Table 12.1 — environmental (DAC=1, FID=26).
-	// 1 to 8 sensor reports of 112 bits (Table 12.3). Reports for the site of the first
-	// report are merged into one flat record: the Canadian Coast Guard sends one site per
-	// message (station ID + location + water level/salinity, or weather + wind).
-	// Water level and air gap use 0.01 m steps: the circular says 0.1 m, but its
-	// ±327.67 m and 81.91 m ranges only fit 0.01 m, and CHS gauge readings confirm it.
+	// IMO SN.1/Circ.289 Annex §12 Table 12.1 — environmental (DAC=1, FID=26): 1 to 8 reports (Table 12.3). Those
+	// for the site of the first go in one flat record: the Canadian Coast Guard sends one site per message.
+	// Water level and air gap are in 0.01 m, not the circular's 0.1 m: only 0.01 m fits their ±327.67 m and
+	// 81.91 m ranges, and CHS gauge readings confirm it.
 	static const int ENV_REPORT_BITS = 112;
 
 	void JSONAIS::asm_imo_fid26_environmental(const AIS::Message &msg, int start)
@@ -1169,8 +1162,7 @@ namespace AIS
 		U(msg, AIS::KEY_NEXT_SIGNAL, start + 197, 5);
 	}
 
-	// IMO SN.1/Circ.289 Annex §6 Table 6.1/6.2 — VTS-generated/synthetic targets (DAC=1, FID=17). msg 8.
-	// Variable length: 1-4 targets of 120 bits each (type, identifier, lat, lon, COG, timestamp, SOG).
+	// IMO SN.1/Circ.289 Annex §6 Table 6.1/6.2 — VTS/synthetic targets (DAC=1, FID=17, msg 8): 1-4 of 120 bits.
 	void JSONAIS::asm_imo_fid17_vts_targets(const AIS::Message &msg, int start)
 	{
 		int n = (msg.getLength() - start) / 120;
@@ -1693,8 +1685,8 @@ namespace AIS
 		case 25:
 		case 26:
 		{
-			// Tables 79/81: structurally identical envelope (msg 26 has trailing 20-bit comm state).
-			// When binary_data_flag=1, the DAC/FID layout matches msg 6 (addressed) or msg 8 (broadcast).
+			// Tables 79/81: one envelope; msg 26 adds a trailing 20-bit comm state. With binary_data_flag=1 the
+			// DAC/FID layout is that of msg 6 (addressed) or msg 8 (broadcast).
 			B(msg, AIS::KEY_ADDRESSED, 38, 1);
 			B(msg, AIS::KEY_AI_AVAILABLE, 39, 1);
 			bool addressed = msg.getUint(38, 1);

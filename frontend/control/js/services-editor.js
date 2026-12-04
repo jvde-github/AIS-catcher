@@ -2,7 +2,7 @@
 
 import { filterStations } from './config-migrate.js';
 import { copyToClipboard } from '@aiscatcher/ui/components.js';
-import { el, isActive, on, moreMenu } from './dom.js';
+import { clone, el, isActive, on, moreMenu, switchEl } from './dom.js';
 import { api } from './api.js';
 import { hub } from './hub.js';
 import { App, ConfigStore, registerEditor } from './config-store.js';
@@ -26,7 +26,7 @@ const GUARDED = ['api', 'mcp', 'system', 'geojson', 'kml', 'metrics'];
 
 const local = bind => !bind || bind === 'localhost' || bind === '::1' || String(bind).startsWith('127.');
 
-export function openButton(href) {
+function openButton(href) {
     return el('a', 'st-btn st-btn--sm', { href, target: '_blank', rel: 'noopener', html: icon('open') + 'Open' });
 }
 
@@ -48,17 +48,15 @@ export function readersOf(data, bind) {
     return on(data.public) || !local(bind) ? 'Anyone' : 'This machine';
 }
 
-// A server is Open or Keys. Keys when it has them, or the owner chose Keys and has none yet
-// (`wantKeys`); open when it says `public`, or on this machine. Choosing Open on a server with
-// keys puts them aside (`stashed`) so that choosing Keys again before a save brings them back.
+// `wantKeys`: Keys chosen, none made yet; `stashed`: keys put aside by Open, for Keys again before a save.
 const wantKeys = new WeakSet();
 const stashed = new WeakMap();
-export function accessMode(data, bind) {
+function accessMode(data, bind) {
     if (hasKeys(data) || wantKeys.has(data)) return 'keys';
     return on(data.public) || local(bind) ? 'open' : 'keys';
 }
 
-export function accessProblem(data, bind, builtIn = false) {
+function accessProblem(data, bind, builtIn = false) {
     const served = servedKeys(data, builtIn);
     if (!GUARDED.some(k => served.includes(k))) return null;
     const keys = hasKeys(data);
@@ -70,9 +68,7 @@ export function accessProblem(data, bind, builtIn = false) {
 function switchRow(cls, checked, onChange, title, desc, disabled) {
     return el('label', 'st-svc ' + (cls || ''), {},
         el('span', 'st-svc__text', {}, title, desc ? el('span', 'st-svc__desc', { text: desc }) : null),
-        el('span', 'st-switch', {},
-            el('input', '', { type: 'checkbox', checked: !!checked, disabled: !!disabled, onChange: e => onChange(e.target.checked) }),
-            el('span', 'st-switch__track')));
+        switchEl(checked, onChange, { tag: 'span', disabled }));
 }
 
 function section(title, docs, ...kids) {
@@ -99,9 +95,8 @@ function fold(title, docs, { key, state = '', warn = '', open: openByDefault = f
     return sec;
 }
 
-// ---- HTTPS. `until`, from the station's status for a port that serves it, is when the
-// certificate in use expires, in seconds. A path outside the configuration's folder can only be
-// set in the file: the panel shows it and leaves it.
+// ---- HTTPS. `until`: when the certificate in use expires, in seconds, from the station's status.
+// A path outside the configuration's folder can only be set in the file; here it is read-only.
 const dayOf = seconds => new Date(seconds * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 
 export function tlsLine(data, until, now = Date.now() / 1000) {
@@ -136,11 +131,9 @@ function renderTLS(host, data, { until, folder, touched, foldKey }) {
         el('p', 'st-help', { text: 'Files you already have, in the configuration\'s folder; one elsewhere is set in the configuration file. A renewed certificate is picked up within a minute.' })));
 }
 
-// ---- Shows: what a server gives of where its stations are and of the places; Filter: which of
-// its tracker's ships, by station and MMSI. The filter writes `data.view`; terms set in the file
-// that it does not edit stay. `everyShip`: the main server, whose map shows every ship; `outlines`:
-// the server sends places; `byStation`: a server, whose stations are those its filter names with
-// `id`; a webhook has neither, and a filter alone.
+// ---- Shows: the locations and places a server gives. Filter: its ships, by station and MMSI, in `data.view`;
+// terms set in the file that it does not edit stay. `everyShip`: the main server, without a filter; `outlines`:
+// it sends places; `byStation`: a server, with its stations in its filter's `id`. A webhook: a filter alone.
 const EDITED = ['stations', 'mmsi_allow', 'mmsi_deny'];
 
 const idList = (v) => (Array.isArray(v) ? v : v === undefined || v === null || v === '' ? [] : String(v).split(','))
@@ -218,8 +211,7 @@ export function renderShows(host, data, { stations = [], touched, rerender, ever
     part('Filter', 'filter', state, kids);
 }
 
-// whether the server shows where its stations are: its share_loc, else what its stations say
-// one by one, true or false where they agree and null where they differ
+// the server's share_loc, else its stations': true or false where they agree, null where they differ
 function locations(data, stations) {
     if ('share_loc' in data) return on(data.share_loc);
     const named = filterStations(data);
@@ -242,13 +234,13 @@ function outlinesRow(data, touched, rerender) {
         el('strong', '', { text: 'Place outlines' }), 'Each place with its shape; off, a marker alone.');
 }
 
-export const sendsPlaces = (served) => ['ui', 'api', 'mcp'].some(k => served.includes(k));
+const sendsPlaces = (served) => ['ui', 'api', 'mcp'].some(k => served.includes(k));
 
 // a key just made: shown until the tab is read again, as only its fingerprint is kept
 const revealed = new Map();
 
 // `data` changes in place
-export function renderServing(host, data, { builtIn = false, bind, touched, rerender, foldKey = 'srv' }) {
+function renderServing(host, data, { builtIn = false, bind, touched, rerender, foldKey = 'srv' }) {
     const served = servedKeys(data, builtIn);
     const has = k => served.includes(k);
     const set = (k, value) => {
@@ -417,7 +409,7 @@ export function createServicesEditor({ onSaved, onInvalid, onEdit, viewerFields 
 
     async function load() {
         const [cfg, status] = await Promise.all([ConfigStore.fetch(), hub.status()]);
-        state.list = Array.isArray(cfg.services) ? JSON.parse(JSON.stringify(cfg.services)) : [];
+        state.list = Array.isArray(cfg.services) ? clone(cfg.services) : [];
         if (!state.list.some(s => s.main === true)) state.list.unshift({ main: true });
         state.saved = new Set(state.list.filter(s => !s.main).map(s => Number(s.port)));
         state.viewerPort = Number(status.viewer) || 0;
@@ -482,13 +474,11 @@ export function createServicesEditor({ onSaved, onInvalid, onEdit, viewerFields 
         const at = address(s);
         const serve = servedKeys(s);
         const live = isActive(s);
-        box.append(el('label', 'st-switch', {},
-            el('input', '', { type: 'checkbox', checked: live, onChange: e => {
-                if (e.target.checked) delete s.active; else s.active = false;
-                touched();
-                rerender?.();
-            } }),
-            el('span', 'st-switch__track'), 'Active'));
+        box.append(switchEl(live, v => {
+            if (v) delete s.active; else s.active = false;
+            touched();
+            rerender?.();
+        }, {}, 'Active'));
         if (live && at && (serve.includes('ui') || serve.includes('api')))
             box.append(openButton(at + (serve.includes('ui') ? '/' : '/api/v1')));
         box.append(moreMenu('More actions', [['Delete…', () => {
@@ -564,8 +554,7 @@ export function createServicesEditor({ onSaved, onInvalid, onEdit, viewerFields 
         return out;
     }
 
-    // only what this page knows: Keys chosen with no key yet would save as open. The reader checks
-    // the ports and what a server serves, and its answer shows as the save's.
+    // Keys chosen with no key yet would save as open; the reader checks the rest, and the save shows its answer.
     function validate() {
         for (let i = 0; i < state.list.length; i++) {
             const s = state.list[i];
@@ -585,7 +574,7 @@ export function createServicesEditor({ onSaved, onInvalid, onEdit, viewerFields 
         }
         const list = state.list.map(clean);
         if (!await editor.write(cfg => { cfg.services = list; }, 'the services')) return;
-        state.list = list.map(s => ({ ...s }));
+        if (!editor.dirty) state.list = list.map(s => ({ ...s }));
         state.saved = new Set(list.filter(s => !s.main).map(s => s.port));
         const deaf = await deafPorts(list);
         if (deaf.length) App.notify('error', `Saved, but nothing listens on port ${deaf.join(', ')}: another program has it`);
@@ -595,6 +584,6 @@ export function createServicesEditor({ onSaved, onInvalid, onEdit, viewerFields 
 
     return {
         state, load, add, actions, renderDetail,
-        destroy() { editor.destroy(); }
+        destroy() { revealed.clear(); editor.destroy(); }
     };
 }

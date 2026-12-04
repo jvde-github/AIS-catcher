@@ -25,6 +25,7 @@
 #include "DB.h"
 #include "Located.h"
 #include "Figures.h"
+#include "Metrics.h"
 #include "PlaneDB.h"
 #include "StationRegistry.h"
 #include "Writer.h"
@@ -32,19 +33,21 @@
 namespace Services
 {
 
-	// The viewer's own formats. The ship table keeps the data and these write it,
-	// under its lock, as its friend: the formats are the viewer's, the table only
-	// holds what they are made of.
+	// the viewer's own formats, written from the ship table's data under its lock, as its friend
 	struct UiFormat
 	{
 		// `shown`: which stations' locations this server shows; each station's own share_loc without it
 		// `at`, when given, is the station the page draws, in place of the DB's own;
 		// `stations_window` (seconds) ends each row with the stations heard within it and their ages
+		// `objects`, when not negative, adds the map objects changed after it, as mapObjects() gives them
+		// `planes`: whether there are aircraft to ask for
 		static std::string shipsCompact(DB &db, bool full = false, std::time_t since = 0,
 										const std::string &configVersion = "",
 										const DB::Keep &keep = DB::Keep(),
 										const StationRegistry::Station *at = nullptr,
-										int stations_window = 0, const Located *shown = nullptr);
+										int stations_window = 0, const Located *shown = nullptr,
+										long long objects = -1, const std::function<bool(int)> &listed = nullptr,
+										bool planes = false);
 		static std::string shipsTable(DB &db, std::time_t since = 0, const DB::Keep &keep = DB::Keep(), const Located *shown = nullptr);
 		// `at`, when given, is the station the page draws, in place of the DB's own
 		static std::string ships(DB &db, bool full = false, const StationRegistry::Station *at = nullptr,
@@ -86,15 +89,23 @@ namespace Services
 
 		// the statistics page: the totals and the last whole periods, and the plots' histories
 		static void counters(JSON::Writer &w, Figures &f, bool hidden);
-		static void history(JSON::Writer &w, Figures &f, bool hidden);
+		struct Told
+		{
+			const AIS::Sky *sky = nullptr;
+			int sky_age = 0;
+			std::vector<MetricTable::Row> reception;
+			std::unique_ptr<MetricHistory> reception_history;
+			int seconds = 60, minutes = 60, hours = 24, days = 90;
+			// without the errors, the channels and the class B radar of each slot: the plots draw none of them
+			bool slim = false;
+		};
+		static void history(JSON::Writer &w, Figures &f, bool hidden, const Told &told);
 		// the aircraft: in full, and as the map's rows
 		static std::string planes(PlaneDB &db, const Located *shown = nullptr);
 		static std::string planesCompact(PlaneDB &db, std::time_t since = 0, const Located *shown = nullptr);
 
-		// The vessel's record, the same on every host: the ship's body, its
-		// message badge and riding station, and what it has reported changing.
-		// `extra(w, ship, ptr)` writes what only the caller knows - a hub the
-		// stations that heard it, a receiver nothing - before the object closes.
+		// The vessel's record, the same on every host. `extra(w, ship, ptr)` writes what only the caller knows before
+		// the object closes: a hub the stations that heard it, a receiver nothing.
 		template <typename F> static std::string vessel(DB &db, uint32_t mmsi, F extra, const Located *shown = nullptr)
 		{
 			std::lock_guard<std::mutex> lock(db.mtx);
@@ -127,18 +138,17 @@ namespace Services
 		}
 
 	private:
+		static void writeObjects(JSON::Writer &w, DB &db, std::time_t now, uint64_t since, bool with_stations,
+								 const std::function<bool(int)> &shown, const DB::Keep &keep, const Located *located);
 		static void shipBody(JSON::Writer &w, const Ship &ship, long int delta_time, bool station_known);
 		static void voyageChanges(DB &db, JSON::Writer &w, int ptr);
 		// `carry_floor`: a windowed walk's point from before the window is left out when it ends before this
 		static void singlePath(DB &db, int ptr, JSON::Writer &w, std::time_t since = 0, std::time_t until = 0,
 							   std::time_t carry_floor = 0);
 
-		// Shared scaffolding for the replay endpoints: eligibility reaches back by
-		// `lookback` past the window start, so a vessel silent since before the
-		// window still shows for as long as the viewer keeps it on the map, and
-		// `emit` writes the per-ship value. The window start is clamped here, under
-		// the lock that guards the horizon it is clamped to, and handed to `emit`;
-		// `until` is the window end, 0 for an unbounded one.
+		// Shared by the replay endpoints; `emit` writes the per-ship value. Ships count from `lookback` before the
+		// window on, so one silent since then still shows; `until` is the window end, 0 for none. The start is
+		// clamped here, under the lock that guards the horizon it is clamped to, and handed to `emit`.
 		template <typename F>
 		static std::string replayObjects(DB &db, std::time_t since, std::time_t lookback, std::time_t until, F emit,
 										 std::time_t oldest = 0)

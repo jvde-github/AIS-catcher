@@ -1,6 +1,4 @@
-// Shared mutable settings. Mutated in place by loadSettings() /
-// restoreDefaultSettings() in settings-store.js — importers can't
-// reassign the imported binding.
+// Mutated in place: importers can't reassign the imported binding.
 
 export let settings = {};
 

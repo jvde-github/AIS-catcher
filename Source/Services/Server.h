@@ -48,6 +48,8 @@ namespace Services
 
 		bool open();
 		const ServerSpec &spec() const { return spec_; }
+		// what it sent, how many it serves now and what a slow client lost: counted as an output's is
+		const IO::OutputStats &traffic() const { return traffic_; }
 		Tracker &reads() { return tracker; }
 		// New settings on the same port and address: the services and streams
 		// are built again, the listener, its connections and a mount stay
@@ -68,6 +70,7 @@ namespace Services
 
 	private:
 		ServerSpec spec_;
+		IO::OutputStats traffic_;
 		Tracker &tracker;
 		std::function<StationRegistry(const ServerSpec &)> stations;
 		std::function<SystemFacts()> system;
@@ -90,7 +93,6 @@ namespace Services
 		void build();
 		void drop();
 		// a server of this machine alone: other sites' pages in its browser do not read it
-		bool localBind() const { return spec_.bind == "localhost" || spec_.bind == "::1" || spec_.bind.compare(0, 4, "127.") == 0; }
 		const ApiKey *keyOf(const std::string &authorization) const;
 		void indexKeys(const std::vector<ApiKey> &keys);
 		bool admit(int scope, const Services::Request &request, const ApiKey *key, Services::Response &response) const;

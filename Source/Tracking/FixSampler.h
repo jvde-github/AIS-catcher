@@ -23,19 +23,8 @@
 #include "Common.h"
 #include "Geodesy.h"
 
-// Which positions are worth keeping for a track that lasts: a ship under way
-// reports every few seconds, and a line through all of them is the same line
-// as one through the points where it changed. A fix is kept when the straight
-// line from the last kept fix would miss the previous report by DEVIATION_M
-// (a turn, kept at the report where it happened), when the speed moved by
-// SPEED_KN, when INTERVAL has passed under way, and at rest when the ship has
-// drifted REST_M or REST_INTERVAL has passed. No more than one fix per FLOOR
-// seconds whatever the trigger, except one forced by another event. A value
-// the ship did not report never decides anything.
-//
-// Two fixes per ship: the last kept and the last seen. Nothing here is
-// allocated until the host asks for fixes, so a receiver that keeps only the
-// hour of track in the path store pays nothing.
+// Which positions are worth keeping for a track that lasts: turns, speed changes and one per interval, at rest
+// a drift or one per longer interval. At most one per FLOOR_S, except one forced by another event.
 class FixSampler
 {
 public:
@@ -75,10 +64,7 @@ public:
 		seen[slot] = Fix();
 	}
 
-	// What to tell about this report, judged before `keep` records it:
-	//   TURN   the previous report was a turn: tell it, with its own time
-	//   NOW    this report is worth keeping
-	//   NONE   nothing
+	// Call judge() before keep(). TURN: tell the previous report, with its own time. NOW: tell this one.
 	// `resting` is the rest detector's word, so the two agree on what still is.
 	enum Verdict
 	{

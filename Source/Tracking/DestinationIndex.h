@@ -25,9 +25,7 @@
 #include "libport.h"
 #endif
 
-// Owns ship-slot -> destination code, reverse membership, matching and
-// first-fix retries. Codes do not require a local place. All access is under
-// the DB lock.
+// Ship slot <-> destination code, matched again at a first fix. Codes need no local place. Under the DB lock.
 class DestinationIndex
 {
 	RelationshipIndex<uint32_t, 1> membership;
@@ -41,7 +39,7 @@ class DestinationIndex
 		uint32_t id = 0;
 		if (!next.empty())
 		{
-			const auto it = code_ids.emplace(next, codes.size());
+			const auto it = code_ids.emplace(next, (uint32_t)codes.size());
 			if (it.second)
 				codes.push_back(next);
 			id = it.first->second;

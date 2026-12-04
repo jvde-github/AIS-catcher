@@ -3,8 +3,7 @@
   font-variant-numeric: tabular-nums;
 }
 .st :focus-visible {outline:2px solid var(--color-accent);outline-offset:2px}
-/* zones never borrow the status colours: in the hub the palette's green and rose become indigo and
-   fuchsia, so a zone chip or route is never read as "ok" or "failed" (the viewer keeps its own) */
+/* the palette's green and rose become indigo and fuchsia here: a zone must not read as "ok" or "failed" */
 :root, html.dark {--zone-2: #4f46e5; --zone-5: #c026d3}
 .st button, .st input, .st select {font:inherit}
 .st button {color:inherit}
@@ -89,6 +88,7 @@
 .st .st-input {width:100%;height:40px;padding:0 12px;border:1px solid var(--color-field-border);border-radius:10px;background-color:var(--color-surface-alt);color:var(--color-text-strong);font-size:14px;box-shadow:none;transition:border-color var(--dur-med) ease,box-shadow var(--dur-med) ease}
 .st .st-input::placeholder {color:var(--color-text-subtle);opacity:1}
 .st .st-input:focus {outline:none;border-color:var(--color-accent);box-shadow:0 0 0 3px var(--color-focus-ring);background-color:var(--color-surface-raised)}
+.st .st-input.invalid {border-color:var(--color-danger);background-color:var(--color-danger-bg);box-shadow:0 0 0 3px var(--color-danger-border)}
 .st .st-input[type="number"] {font-family:var(--font-mono);font-size:13.5px}
 .st .st-input--mono {font-family:var(--font-mono);font-size:13.5px}
 
@@ -245,8 +245,7 @@ a.st-node__name:hover {text-decoration:underline}
 
 /* a full-width setting (engines, zones) starts under its label, at the left edge */
 .st-main .st-adv__body .st-field.st-opt--wide > :not(.st-label):not(.st-help) {justify-self:stretch;width:100%;margin-top:8px}
-/* a switch with a value (downsampling): the switch stays at the right like any switch, and when on,
-   its slider runs the full width under the label, as Tuner Gain's does */
+/* a switch with a value (downsampling): at the right; when on, its slider is full width under the label */
 .st-main .st-adv__body .st-field.st-opt:not(.st-opt--wide) > div:has(> .toggle-slot + .slider-row) {display:contents}
 .st-main .st-adv__body .st-field.st-opt:not(.st-opt--wide) > div > .toggle-slot {grid-column:2;grid-row:1 / span 2;justify-self:end;align-self:center}
 .st-main .st-adv__body .st-field.st-opt:not(.st-opt--wide) > div > .slider-row {grid-column:1 / -1;grid-row:3;margin-top:10px}
@@ -395,6 +394,8 @@ a.st-node__name:hover {text-decoration:underline}
 .st-stations__sharetext span {font-size:12.5px;color:var(--color-text-muted)}
 /* an input's station picker */
 .st-stpick {max-width:520px}
+.st-stpick__row {display:flex;align-items:center;flex-wrap:wrap;gap:8px 20px}
+.st-stpick__row > .st-stpick {flex:1 1 320px}
 .st-stpick__new {display:flex;align-items:center;gap:8px;padding:2px}
 .st .st-stpick__add {width:100%;height:36px;padding:0 10px;display:flex;align-items:center;gap:8px;border:0;border-radius:8px;background:transparent;color:var(--color-accent);font-size:13.5px;font-weight:600}
 .st .st-stpick__add:hover {background:var(--color-accent-tint)}

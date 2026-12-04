@@ -1,8 +1,5 @@
-// The fleet on the map: each poll of the map tab fetches the vessels, tracks,
-// aircraft, map objects and range, and redraw builds the markers, hulls,
-// labels and track legs from the store.
+// The fleet on the map: updateMap fetches, redraw builds the markers, hulls, labels and track legs.
 
-import { populate as populateStationcard } from './features/station/station.js';
 import { fromLonLat } from 'ol/proj';
 import OlFeature from 'ol/Feature';
 import Point from 'ol/geom/Point';
@@ -10,41 +7,42 @@ import LineString from 'ol/geom/LineString';
 import { settings } from './core/state.js';
 import * as filter from './core/filter.js';
 import {
-    ships as shipsDB, planes as planesDB, paths, station, markerTracks as marker_tracks,
+    ships as shipsDB, planes as planesDB, paths, station, clock, markerTracks as marker_tracks,
 } from './core/store.js';
 import { hasValidCoords } from '@aiscatcher/core/geo.js';
 import { palette as validPalette, bucketColor, speedBucket } from '@aiscatcher/core/palette.js';
 import * as markersLib from '@aiscatcher/map/markers.js';
-import { predictorPath, turnSide } from '@aiscatcher/map/predictor.js';
+import { predictorPath } from '@aiscatcher/map/predictor.js';
 import {
     map, markerVector, planeVector, shapeVector, labelVector, trackVector, planeLayer, labelLayer,
 } from './map.js';
 import { fetchShips, fetchPlanes, fetchTracks, trackWindowStart } from './data.js';
 import { saveSettings } from './settings-store.js';
-import { refreshTargetcard, updateFocusMarker } from './features/targetcard/card.js';
-import { updateMarkerCount } from './features/counts/counts.js';
-import { updateTablecard } from './features/tablecard/tablecard.js';
-import { drawStation, applyFixedCenter } from './features/follow/follow.js';
-import { replaycardVisible } from './panels.js';
-import * as replay from './features/replay/replay.js';
-import * as mapObjects from './features/mapobjects/mapobjects.js';
-import * as measure from './features/measure/measure.js';
-import * as range from './features/range/range.js';
-import { updateHoverMarker } from './features/hover/hover.js';
+
+// set once by script.js, so that this module imports no features
+const features = { paused: () => false, fetch: () => [], fetched: () => {}, drawn: () => {}, redrawn: () => {} };
+export function wire(parts) {
+    Object.assign(features, parts);
+}
 
 // legs whose points never reported a speed, in speed-colored mode
 const TRACK_SPEED_UNKNOWN_COLOR = '#9aa0a6';
 
 export let shapeFeatures = {};
 
+export function positionDrawn(ship) {
+    if (!settings.hide_old_positions || ship.last_position == null) return true;
+    return clock - ship.last_position <= settings.old_position_minutes * 60;
+}
+
+const onMap = (entry) => filter.visible(entry) && positionDrawn(entry.raw);
+
 const getSprite = markersLib.applySprite;
 const getPlaneSprite = markersLib.applyPlaneSprite;
 
 export async function updateMap() {
-    // Opening the replay bar hands the map over: from that point the live
-    // layers are on their way out and polling for ships, tracks and planes
-    // fetches data the user is no longer looking at. Closing it resumes.
-    if (replaycardVisible() || replay.isActive()) return;
+    // replay hides the live layers: nothing to fetch while it is open
+    if (features.paused()) return;
 
     const ok = await fetchShips();
     if (!ok) return;
@@ -52,8 +50,7 @@ export async function updateMap() {
     await Promise.all([
         fetchTracks(),
         planeLayer.getVisible() ? fetchPlanes() : Promise.resolve(true),
-        (mapObjects.objectLayer.isVisible() && mapObjects.objectsAnyShown()) ? mapObjects.fetchObjects() : Promise.resolve(true),
-        range.fetchRange(),
+        ...features.fetch(),
     ]);
 
     if (settings.setcoord == "true" || settings.setcoord == true) {
@@ -65,9 +62,8 @@ export async function updateMap() {
         }
     }
 
-    refreshTargetcard();
+    features.fetched();
 
-    updateMarkerCount();
     redraw();
 }
 
@@ -84,12 +80,14 @@ export function redraw() {
 
     const zoom = map.getView().getZoom();
     const showShapeOutlines = zoom > 11.5;
+    const speedPalette = validPalette(settings.track_speed_palette);
+    const speedTop = Number(settings.track_speed_max) || 20;
     const showPredictor = settings.show_predictor, predictorMinutes = Number(settings.predictor_minutes) || 6;
     const includeLabels = (settings.show_labels === "dynamic" && showShapeOutlines) || settings.show_labels === "always";
 
     for (let [mmsi, entry] of Object.entries(shipsDB)) {
         let ship = entry.raw;
-        if (!filter.visible(entry)) continue;
+        if (!onMap(entry)) continue;
         if (hasValidCoords(ship.lat, ship.lon)) {
             getSprite(ship)
 
@@ -126,14 +124,12 @@ export function redraw() {
                 feature.marks = path.marks.map(m => ({ at: fromLonLat(m.at), bearing: m.bearing }));
                 feature.heading = ship.heading ?? ship.cog;
                 feature.minutes = predictorMinutes;
-                feature.turning = turnSide(ship.turn);
+                feature.speedColor = bucketColor(speedPalette, speedBucket(ship.speed, speedTop));
                 trackVector.addFeature(feature);
             }
         }
     }
-    measure.refreshMeasures();
-
-    mapObjects.redrawBinaryMessages();
+    features.drawn();
 
     if (planeLayer.getVisible()) {
 
@@ -162,13 +158,8 @@ export function redraw() {
 
     const cutoff = trackWindowStart();
     const speedMode = settings.track_color_mode === "speed";
-    const speedPalette = validPalette(settings.track_speed_palette);
-    const speedTop = Number(settings.track_speed_max) || 20;
 
-    // A leg is drawn at the mean of the speeds its two points report, in the
-    // tenths of a knot the path carries; a leg with no speed at either end
-    // gets a neutral color rather than the bottom of the ramp, which would
-    // read as "stopped".
+    // Speeds are in tenths of a knot. Unknown is neutral: the bottom of the ramp would read as "stopped".
     const legBucket = (newer, older) => {
         if (!speedMode) return 0;
         const a = newer[4], b = older[4];
@@ -178,7 +169,7 @@ export function redraw() {
 
     for (let [mmsi, entry] of Object.entries(paths)) {
 
-        if (shipsDB[mmsi] && !filter.visible(shipsDB[mmsi])) continue;
+        if (shipsDB[mmsi] && !onMap(shipsDB[mmsi])) continue;
 
         if (marker_tracks.has(Number(mmsi)) || settings.show_all_tracks) {
             const path = paths[mmsi];
@@ -239,15 +230,5 @@ export function redraw() {
         }
     }
 
-    range.drawRange();
-    updateFocusMarker();
-    updateHoverMarker();
-
-    updateMarkerCount();
-    updateTablecard();
-
-    drawStation();
-    applyFixedCenter();
-    range.updateDistanceCircles();
-    populateStationcard();
+    features.redrawn();
 }

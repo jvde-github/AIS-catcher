@@ -1,6 +1,4 @@
-// Distance/bearing measuring tool: shift-click sets a start point/ship, the
-// next click the end. The shared module owns the measures, the layer's
-// content and the card rows; this binds it to the viewer's ships and card.
+// Binds the shared measuring tool to the viewer: shift-click sets the start, the next click the end.
 
 import VectorLayer from 'ol/layer/Vector';
 import VectorSource from 'ol/source/Vector';

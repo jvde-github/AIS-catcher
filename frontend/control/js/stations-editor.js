@@ -1,8 +1,6 @@
-// The default station, 0, is where each input stands that names no station; it is always there
-// and keeps its number. The reports of the vessel a station rides, by its MMSI, move it before GPS
-// does; GPS comes from the inputs that name the station, or from every input when none does. A
-// renumbered station takes the inputs that name it along, a deleted one leaves them at the default
-// station.
+// Station 0, the default, is always there and keeps its number. The reports of a station's own vessel (its
+// MMSI) move it before GPS does; GPS comes from the inputs that name it, or from every input when none does.
+// Inputs that name a station follow it when renumbered, and go to the default one when it is deleted.
 
 import Map from 'ol/Map.js';
 import View from 'ol/View.js';
@@ -15,7 +13,7 @@ import CircleStyle from 'ol/style/Circle.js';
 import Fill from 'ol/style/Fill.js';
 import Stroke from 'ol/style/Stroke.js';
 import {fromLonLat, toLonLat} from 'ol/proj.js';
-import { el, listOf, moreMenu } from './dom.js';
+import { ago, el, listOf, moreMenu, switchEl } from './dom.js';
 import { App, ConfigStore, registerEditor } from './config-store.js';
 import { api } from './api.js';
 import { addBasemap } from './basemap.js';
@@ -24,7 +22,6 @@ import { DOCS, docLink } from './docs.js';
 import { num, validPos, isDefaultStation as isDefault, stationName } from './stations.js';
 
 const CONTAINER = 'hub-stations-container';
-export const TAGS = { fixed: 'Fixed', gps: 'GPS', vessel: 'Vessel' };
 const OWN_NOTE = 'Where your antenna stands.';
 const DEFAULT_NOTE = 'The default station: inputs stand here unless they pick another.';
 // a fix older than this is shown as stale
@@ -33,13 +30,6 @@ const LIVE_MS = 5000;
 
 const hasPos = s => validPos(num(s.lat), num(s.lon));
 const fmt = v => Number(v).toFixed(4);
-const ago = s => (s < 60 ? `${s} s ago` : s < 3600 ? `${Math.round(s / 60)} min ago` : `${Math.round(s / 3600)} h ago`);
-
-export function modeOf(s) {
-    if (s.mmsi) return 'vessel';
-    if (s.gps === true) return 'gps';
-    return 'fixed';
-}
 
 // The settings as the configuration keeps them
 function clean(s) {
@@ -173,9 +163,7 @@ export function createStationsEditor(host, { describeInput, onSaved, onList, ini
 
     function switchRow(title, text, checked, onChange) {
         return el('label', 'st-stations__share', {},
-            el('span', 'st-switch', {},
-                el('input', '', { type: 'checkbox', checked: !!checked, onChange: e => onChange(e.target.checked) }),
-                el('span', 'st-switch__track')),
+            switchEl(checked, onChange, { tag: 'span' }),
             el('span', 'st-stations__sharetext', {}, el('strong', '', { text: title }), el('span', '', { text })));
     }
 
@@ -341,14 +329,16 @@ export function createStationsEditor(host, { describeInput, onSaved, onList, ini
             return;
         }
         const stations = state.stations.map(clean);
+        // what the save sends: edits made while it is on its way go in the next
+        const sent = state.stations.slice(), deleted = new Set(state.deleted);
+        const moved = new globalThis.Map();
+        for (const s of sent) if (s._from !== null) moved.set(s._from, Number(s.id));
         let receivers = [];
         // what names a station follows it to its new number; a deleted one leaves it
         const saved = await editor.write(cfg => {
-            const moved = new globalThis.Map();
-            for (const s of state.stations) if (s._from !== null) moved.set(s._from, Number(s.id));
             const rewire = (o, ...keys) => keys.forEach(key => {
                 const ids = String(o?.[key] ?? '').split(',').filter(x => x.trim()).map(Number);
-                const next = ids.filter(id => moved.has(id) || !state.deleted.has(id)).map(id => moved.get(id) ?? id);
+                const next = ids.filter(id => moved.has(id) || !deleted.has(id)).map(id => moved.get(id) ?? id);
                 if (String(next) === String(ids)) return;
                 if (!next.length) delete o[key];
                 else o[key] = Array.isArray(o[key]) ? next : next.length > 1 ? next.join(',') : next[0];
@@ -360,10 +350,17 @@ export function createStationsEditor(host, { describeInput, onSaved, onList, ini
             receivers = cfg.receiver || [];
         }, 'the stations');
         if (!saved) return;
-        // from here on the stations are what was saved
-        state.stations = stations.map(s => ({ ...s, _from: s.id, _none: !hasPos(s) && s.gps !== true && !s.mmsi }));
-        state.deleted.clear();
         state.receivers = receivers;
+        if (editor.dirty) {
+            // edits made meanwhile stay, counted from the saved numbers
+            const savedId = new globalThis.Map(sent.map((s, i) => [s, stations[i].id]));
+            state.deleted = new Set(sent.filter(s => !state.stations.includes(s)).map(s => savedId.get(s)));
+            for (const s of state.stations) if (savedId.has(s)) s._from = savedId.get(s);
+        } else {
+            // from here on the stations are what was saved
+            state.stations = stations.map(s => ({ ...s, _from: s.id, _none: !hasPos(s) && s.gps !== true && !s.mmsi }));
+            state.deleted.clear();
+        }
         App.notify('success', 'Stations saved');
         onSaved?.();
         render();

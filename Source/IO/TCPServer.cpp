@@ -243,8 +243,7 @@ namespace IO
 		{
 			if (!SSL_is_init_finished(ssl))
 				return 0;
-			// a record at a time, as far as the socket takes them; what it does not take is
-			// offered again from the front of out, as SSL_write needs it
+			// a record at a time; what the socket does not take is offered again from the front of out, as SSL_write needs
 			ssl_write_wants_read = false;
 			int sent = 0;
 			while (sent < length)
@@ -472,8 +471,7 @@ namespace IO
 #endif
 	}
 
-	// On the Run() thread, about once a second. A renewal is taken when the files change; while
-	// they do not load the server keeps the certificate it has, and they are tried again.
+	// On the Run() thread. While changed files do not load, the server keeps its certificate and tries again.
 	void TCPServer::reloadTLS(std::time_t now)
 	{
 #ifdef HASOPENSSL
@@ -551,12 +549,6 @@ namespace IO
 		}
 	}
 
-	// the slots are the Run() thread's: it counts them once a second, any thread may ask
-	int TCPServer::numberOfClients()
-	{
-		return clients_now;
-	}
-
 	int TCPServer::findFreeClient()
 	{
 		for (int i = 0; i < Limits::CONNECTIONS; i++)
@@ -565,7 +557,7 @@ namespace IO
 		return -1;
 	}
 
-	void TCPServer::acceptClients()
+	bool TCPServer::acceptClients()
 	{
 		sockaddr_in peer;
 		int addrlen = sizeof(peer);
@@ -581,7 +573,7 @@ namespace IO
 			int e = Net::lastError();
 			if (!Net::wouldBlock(e) && !Net::peerGone(e))
 				Error() << "TCP Server: error accepting connection: " << Net::errorString(e);
-			return;
+			return false;
 		}
 
 		const bool local = (ntohl(peer.sin_addr.s_addr) >> 24) == 127;
@@ -595,25 +587,23 @@ namespace IO
 		if (!local && max_per_address && held >= max_per_address)
 		{
 			Net::closeSocket(conn_socket);
-			return;
+			return true;
 		}
 		// this machine always gets in; the others are turned away before any handshake
 		if (!local && connected >= Limits::CONNECTIONS - Limits::RESERVED_SLOTS)
 		{
 			refuse(conn_socket, "the slots for other machines are taken");
-			return;
+			return true;
 		}
 
 		int ptr = findFreeClient();
 		if (ptr == -1)
 		{
 			refuse(conn_socket, "all slots are taken");
-			return;
+			return true;
 		}
 
-		// Configure fully before Start() publishes the socket to broadcast threads.
-		// TCP_NODELAY is best-effort: a client that reset since accept() fails it,
-		// and that is not a reason to drop the connection here.
+		// best-effort: TCP_NODELAY fails for a client that reset since accept(), no reason to drop it here
 		int flag = 1;
 		setsockopt(conn_socket, IPPROTO_TCP, TCP_NODELAY, (char *)&flag, sizeof(flag));
 #ifdef SO_NOSIGPIPE
@@ -630,12 +620,14 @@ namespace IO
 			if (!Net::peerGone(e))
 				Error() << "TCP Server: cannot make client socket non-blocking: " << Net::errorString(e);
 			Net::closeSocket(conn_socket);
-			return;
+			return true;
 		}
 
 		client[ptr].peer_ipv4 = peer.sin_addr.s_addr;
 		client[ptr].peer_local = local;
 		client[ptr].Start(conn_socket);
+		if (pstats)
+			pstats->connected = connected + 1;
 
 		if (tls_until)
 		{
@@ -643,6 +635,7 @@ namespace IO
 			if (tls_ctx)
 				client[ptr].startTLS(tls_ctx);
 		}
+		return true;
 	}
 
 	// closed at the door, logged a line a minute with the count
@@ -709,14 +702,14 @@ namespace IO
 
 			try
 			{
-				// execute all queued cross-thread work here, on the sole owner
-				// thread; drain the wake first so a command posted mid-cycle is
-				// either already in the queue or re-wakes the next poll
+				// the queued work of other threads runs here, on the sole owner thread; drain the wake first, so a command
+				// posted mid-cycle is already in the queue or wakes the next poll
 				if (pfds[1].revents & POLLIN)
 					wakeup.drain();
 				drainCommands();
 				if (pfds[0].revents & POLLIN)
-					acceptClients();
+					for (int i = 0; i < Limits::CONNECTIONS && acceptClients(); i++)
+						;
 				readClients();
 				processClients();
 				writeClients();
@@ -729,13 +722,14 @@ namespace IO
 					reloadTLS(now);
 					cleanUp(now);
 
-					int n = 0;
-					for (auto &c : client)
-						if (c.isConnected())
-							n++;
-					clients_now = n;
 					if (pstats)
+					{
+						int n = 0;
+						for (auto &c : client)
+							if (c.isConnected())
+								n++;
 						pstats->connected = n;
+					}
 				}
 			}
 			catch (const std::exception &e)
@@ -751,10 +745,7 @@ namespace IO
 
 	void TCPServer::SleepAndWait()
 	{
-		// poll() rather than select(): keyed on fd values with no FD_SETSIZE ceiling,
-		// so a high-numbered socket in a busy process can't overflow an fd_set.
-		// Blocks until a socket is ready or 1s elapses; the revents left in pfds
-		// tell Run() which sockets to accept/read.
+		// poll(), not select(): a high-numbered socket would overflow an fd_set. Run() reads the revents left in pfds.
 		pfds[0].fd = sock;
 		pfds[0].events = POLLIN;
 		pfds[0].revents = 0;
@@ -774,10 +765,7 @@ namespace IO
 			p.revents = 0;
 		}
 
-		// With the wake handle latency comes from poll() returning on the wake, so
-		// this timeout is just a liveness backstop — keep it long (1/s idle, gentle
-		// on low-power boards). Only when the wake is unavailable does it also carry
-		// command latency, so it tightens to 50 ms then.
+		// with the wake handle only a backstop, long to go easy on low-power boards; without it, the command latency
 		const int POLL_MS = wakeup.valid() ? 1000 : 50;
 #ifdef _WIN32
 		int r = WSAPoll(pfds.data(), (ULONG)pfds.size(), POLL_MS);
@@ -823,7 +811,6 @@ namespace IO
 					if (cl.isConnected() && !Send(cl, c.data.data(), (int)c.data.size()))
 					{
 						cl.Close();
-						Error() << "TCP listener: client not reading, close connection.";
 						if (pstats)
 							pstats->dropped++;
 					}
@@ -873,24 +860,18 @@ namespace IO
 			int optval = 1;
 			setsockopt(sock, SOL_SOCKET, SO_REUSEADDR, &optval, sizeof(optval));
 		}
-		if (reuse_port)
-		{
-			int optval = 1;
-			setsockopt(sock, SOL_SOCKET, SO_REUSEPORT, &optval, sizeof(optval));
-		}
 #endif
 		sockaddr_in service;
 		memset(&service, 0, sizeof(service));
 		service.sin_family = AF_INET;
 
-		// Conditional binding based on IP_BIND
-		if (!IP_BIND.empty())
+		service.sin_addr.s_addr = htonl(INADDR_ANY);
+		if (!IP_BIND.empty() && inet_pton(AF_INET, IP_BIND == "localhost" ? "127.0.0.1" : IP_BIND.c_str(), &service.sin_addr) != 1)
 		{
-			service.sin_addr.s_addr = inet_addr(IP_BIND.c_str());
-		}
-		else
-		{
-			service.sin_addr.s_addr = htonl(INADDR_ANY);
+			Error() << "TCP Server: \"" << IP_BIND << "\" is not an IPv4 address to listen on";
+			Net::closeSocket(sock);
+			sock = -1;
+			return false;
 		}
 
 		service.sin_port = htons(port);

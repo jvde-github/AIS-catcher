@@ -37,12 +37,6 @@
 #include <signal.h>
 #endif
 
-#ifdef DEBUG
-#define DBG(msg) std::cerr << "**** " << msg << std::endl;
-#else
-#define DBG(msg)
-#endif
-
 #if defined(__GNUC__) || defined(__clang__)
 #define AISC_COLD_NOINLINE __attribute__((noinline, cold))
 #elif defined(_MSC_VER)
@@ -50,26 +44,6 @@
 #else
 #define AISC_COLD_NOINLINE
 #endif
-
-// Resize std::string to `n` bytes without zero-filling the tail, when the
-// toolchain exposes a non-zeroing resize. Contents past the previous size
-// are indeterminate — only use when the caller fully overwrites them.
-// CMake probes for these and defines HAS_* accordingly.
-#if defined(HAS_STD_RESIZE_AND_OVERWRITE)
-#define AISC_STRING_RESIZE_UNINIT(str, n)          \
-	(str).resize_and_overwrite((n),                \
-		[](char *, std::size_t _n) { return _n; })
-#elif defined(HAS_LIBCXX_RESIZE_DEFAULT_INIT)
-#define AISC_STRING_RESIZE_UNINIT(str, n) (str).__resize_default_init((n))
-#elif defined(HAS_LIBSTDCXX_RESIZE_AND_OVERWRITE)
-#define AISC_STRING_RESIZE_UNINIT(str, n)          \
-	(str).__resize_and_overwrite((n),              \
-		[](char *, std::size_t _n) { return _n; })
-#else
-#define AISC_STRING_RESIZE_UNINIT(str, n) (str).resize((n))
-#endif
-
-class tN2kMsg;
 
 // ends the running engine; a part that cannot go on says `failed`, and the run ends as an error does
 void StopRequest(bool failed = false);
@@ -126,7 +100,10 @@ enum class PROTOCOL
 	TCP,
 	MQTTS,
 	WSSMQTT,
-	WSS
+	WSS,
+	ZMQ,
+	N2K,
+	CAN
 };
 
 enum class Type
@@ -146,7 +123,8 @@ enum class Type
 	ZMQ = 12,
 	SPYSERVER = 13,
 	N2K = 14,
-	HYDRASDR = 15
+	HYDRASDR = 15,
+	TCPSERVER = 16
 };
 
 enum class MessageFormat
@@ -160,7 +138,8 @@ enum class MessageFormat
 	JSON_NMEA,
 	JSON_SPARSE,
 	JSON_FULL,
-	JSON_ANNOTATED
+	JSON_ANNOTATED,
+	N2K
 };
 
 enum ShippingClass
@@ -196,11 +175,15 @@ const float DISTANCE_UNDEFINED = -1;
 const float LAT_UNDEFINED = 91;
 const float LON_UNDEFINED = 181;
 
+// a proper number, no NaN or infinity. In Helper.cpp, the one file built without
+// -ffinite-math-only: inline here the compiler would assume the answer
+bool isFinite(double v);
+
 // (0,0) counts as unset: a zeroed position leaks in far more often than a
 // vessel sits on Null Island
 inline bool isValidCoord(float lat, float lon)
 {
-	return !(lat == 0 && lon == 0) && lat != LAT_UNDEFINED && lon != LON_UNDEFINED;
+	return isFinite(lat) && isFinite(lon) && !(lat == 0 && lon == 0) && lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180;
 }
 
 const float COG_UNDEFINED = 360;
@@ -273,6 +256,8 @@ struct TAG
 	float lat = LAT_UNDEFINED, lon = LON_UNDEFINED;
 	bool validated = false;
 	std::time_t previous_signal = (std::time_t)0;
+	// the same at the receiving station, for that station's vessel counts
+	std::time_t station_previous_signal = (std::time_t)0;
 	int shipclass = CLASS_UNKNOWN;
 	float speed = SPEED_UNDEFINED;
 	std::string hardware;
@@ -299,7 +284,7 @@ struct TAG
 		angle = ANGLE_UNDEFINED;
 		msg_idx_start = msg_idx_end = 0;
 		validated = false;
-		previous_signal = (std::time_t)0;
+		previous_signal = station_previous_signal = (std::time_t)0;
 		shipclass = CLASS_UNKNOWN;
 		ipv4 = 0;
 		quality = 0;

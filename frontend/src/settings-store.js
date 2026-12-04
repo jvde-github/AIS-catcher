@@ -85,7 +85,10 @@ const DEFAULT_SETTINGS = {
         targetcard_pinned: false,
         targetcard_pinned_x: null,
         targetcard_pinned_y: null,
-        dark_mode: false,
+        dark_mode: false, // follows theme
+        theme: "",
+        day_start: 9,
+        day_end: 18,
         show_station: true,
         show_ports: true,
         show_places: true,
@@ -94,6 +97,7 @@ const DEFAULT_SETTINGS = {
         metric: "DEFAULT",
         setcoord: true,
         tab: "map",
+        dashboard: "overview",
         show_labels: "dynamic",
         labels_declutter: true,
         labels_prioritize_active: true,
@@ -112,6 +116,8 @@ const DEFAULT_SETTINGS = {
         show_track_on_select: false,
         show_all_tracks: false,
         show_predictor: false,
+        hide_old_positions: true,
+        old_position_minutes: 30,
         predictor_minutes: 6,
         targetcard_top_left: true,
         shipcard_active_tab: "summary",
@@ -122,11 +128,12 @@ const DEFAULT_SETTINGS = {
         plot_absolute_time: true,
         kiosk_rotation_speed: 5,
         kiosk_pan_map: true,
+        shiptable_sort: null,
         shiptable_columns: ["shipname", "mmsi", "imo", "callsign", "shipclass", "lat", "lon", "last_signal", "level", "distance", "bearing", "speed", "repeat", "ppm", "status"],
         realtime_background_streaming: false,
         realtime_filters: [],
         ship_filter: {},
-        binary_messages: "highlight",
+        binary_messages: "badge",
         binary_color_class: true,
         binary_id_labels: true,
         binary_group_areas: false,
@@ -159,6 +166,15 @@ function updateForLegacySettings() {
         settings.track_class_colors = saved;
     }
 
+    // the white ring around a vessel with a message was the default: it is a choice now, and off
+    // until it is made. Once, for settings saved before that.
+    if (!settings.badge_ring_asked) {
+        settings.badge_ring_asked = true;
+        if (settings.binary_messages === "highlight") settings.binary_messages = "badge";
+    }
+
+    if (!settings.theme) settings.theme = settings.dark_mode ? "dark" : "light";
+
     if (!("showPlanesAtFirst" in settings)) {
         settings.showPlanesAtFirst = true;
         settings.map_overlay.push("Aircraft");
@@ -189,13 +205,14 @@ export function loadSettingsFromURL() {
             if (key === 'map_overlay') {
                 if (!Array.isArray(settings[key])) settings[key] = [];
                 settings[key].push(value);
-            } else {
+            } else if (typeof DEFAULT_SETTINGS[key] !== 'object' || DEFAULT_SETTINGS[key] === null) {
                 settings[key] = value;
             }
         }
     }
 
     convertStringSettingsToActual();
+    if (urlParams.has("dark_mode") && !urlParams.has("theme")) settings.theme = settings.dark_mode ? "dark" : "light";
 }
 
 // ─── writing ─────────────────────────────────────────────────────────────────
@@ -232,10 +249,7 @@ export const saveMapView = debounce(write, 250);
 
 // ─── what a change means ─────────────────────────────────────────────────────
 
-/* What a changed setting means beyond its value; the panel also redraws the map
-   after every change. Each owner registers its own with effects(), beside its
-   actions. A control that needs more than this keeps its own data-on-change
-   action. */
+/* What a change means beyond its value and the panel's redraw; each owner registers its own with effects(). */
 const SETTING_EFFECTS = {};
 
 export function effects(table) {

@@ -1,9 +1,6 @@
-// Map objects on either host: the rows a transport delivers, the viewer's
-// since-feed or the site's tiles, kept by id, aged, drawn, hovered and opened
-// through one kind table. Message markers, areas and receiving stations are
-// kinds; a station whose vessel is on the map rides that vessel as a badge,
-// as do the message badges the ship rows carry. The host supplies transport,
-// vessel lookup, hover bookkeeping and what a click opens.
+// Map objects (message markers, areas, stations, places) from the viewer's since-feed or the website's tiles:
+// kept by id, aged, drawn, hovered and opened. A station whose vessel is on the map rides it as a badge, as
+// the message badges in the ship rows do.
 
 import Feature from 'ol/Feature.js';
 import GeoJSON from 'ol/format/GeoJSON.js';
@@ -25,7 +22,7 @@ import { hasValidCoords } from '@aiscatcher/core/geo.js';
 import * as events from './events.js';
 import * as render from '@aiscatcher/ui/binary.js';
 import { KIND_CAT, CAT_COLORS, AGE_FADE, LAYER_ALPHA, decodeBadge, decorate, tooltipSections, getBinaryMessageList, getBinaryMessageTabs,
-    cardOpen, badgeCanvas, discCanvas, pillCanvas, hatchCanvas, areaRings, ageBucket, isDangerArea, isGroupArea, markerHead, markerCaption,
+    cardOpen, badgeCanvas, discCanvas, pillCanvas, hatchCanvas, areaRings, ageBucket, isDangerArea, isGroupArea, markerAbout, markerCaption,
     messageDialog, kindsOf, glyphsHTML, KIND_LABEL, showsShipBadge } from '@aiscatcher/ui/binary.js';
 import { stationCanvas, stationBadgeCanvas, stationBand, stationStatus } from '@aiscatcher/ui/stations.js';
 
@@ -41,7 +38,6 @@ const WATERWAY = /strait|channel|passage|canal|waterway|fairway|river|sound|estu
 const SECTION_ZOOM = 13; // same minimum as PlaceIndex::Entry::SECTION_ZOOM
 const placeGlyph = (o) => o.place_type === 'water' || o.place_type === 'sector' || (o.place_type === 'guardzone' && WATERWAY.test(o.category || '')) ? 'waterway' : o.place_type || 'place';
 const catOf = (o) => (o.kind === 9 || (o.kind === 10 && o.place_type === 'port')) ? 'port' : o.kind === 10 ? 'place' : KIND_CAT[o.kind] || 'data';
-// the server's clock once a feed has told it; the status of a station is judged against it
 const statusOf = (o) => stationStatus(o);
 const STATUS_RANK = { online: 0, quiet: 1, down: 2, offline: 3 };
 const bestStatus = (members) => members.map(statusOf).reduce((a, b) => (STATUS_RANK[b] < STATUS_RANK[a] ? b : a), 'offline');
@@ -56,7 +52,7 @@ const bandOf = (o) => stationBand(stationInfo(o));
      objectUrl(key), shipMessagesUrl(mmsi), eventsUrl(sinceSeq)
      ship(mmsi) -> {mmsi, lat, lon, name, binary} | null
      shipLabel(mmsi), shipLink(mmsi)      names in cards
-     options() -> {display, colorClass, idLabels, groupAreas, areas, hidden(cat), focus: row | null}
+     options() -> {display, colorClass, idLabels, groupAreas, places, hidden(cat), focus: row | null}
      isHovered(feature), rehover(feature), isHoveringShip(mmsi), rehoverShip(mmsi)
      openVessel(mmsi)
      hoverVessel(mmsi)?, unhoverVessel(mmsi)?  side-list hover on a loaded vessel
@@ -151,8 +147,7 @@ export function create(host) {
         tileIds.set(key, now);
     }
 
-    // a row ages from its last message or, for one without (a station never heard
-    // from), from the tile fetch that carried it: a tile in view refreshes its rows
+    // a row ages from its last message or, without one (a station never heard from), from its last tile fetch
     function prune() {
         for (const [id, o] of objectsDB) {
             if (catOf(o) === 'port') continue;
@@ -190,10 +185,8 @@ export function create(host) {
         return true;
     }
 
-    // every object as features; the host says which kinds are hidden and whether the
-    // view is deep enough for a row. A host showing one object's card wants that
-    // object alone, at any zoom; the row it hands over stands in when the tiles do
-    // not carry it at this zoom.
+    // With `focus` set only that object is drawn, at any zoom; the host's row stands in when the tiles do not
+    // carry it at this zoom.
     function redraw() {
         vector.clear();
         if (receiverMarker) vector.addFeature(receiverMarker);
@@ -268,11 +261,9 @@ export function create(host) {
             if (!want.has(id)) { ov.getMap()?.removeOverlay(ov); pulses.delete(id); }
     }
 
-    // two objects closer than an icon at the view's zoom draw on top of each other:
-    // they share one marker, anchored on the lowest id so it stays put as members
-    // come and go. Anchors sit in cells one reach wide (the reach at the equator,
-    // in degrees, which no latitude exceeds), so an object only measures against
-    // the nine cells around it.
+    // Objects closer than an icon at this zoom share one marker, anchored on the lowest id so it stays put as
+    // members come and go. A cell is one reach wide (at the equator, in degrees, which no latitude exceeds),
+    // so only the nine cells around an object need searching.
     const STACK_PX = 14;
     function stackObjects(rows) {
         const stacks = [];
@@ -512,7 +503,8 @@ export function create(host) {
         const members = feature.object_stack || [feature.binary_object];
         for (const o of members) if (o.kind === 10 && o.has_geometry) revealPlace(feature, o);
         const stations = members.filter((o) => catOf(o) === 'station'), ports = members.filter((o) => catOf(o) === 'port'), markers = members.filter((o) => !['station', 'port'].includes(catOf(o)));
-        const more = markers.reduce((n, o) => n + (o.count || 1), 0) - 1 + Math.max(0, ports.length - HOVER_BANDS);
+        // the card's foot counts the reports of the object it shows: the dots are for other objects behind it
+        const more = markers.length - 1 + Math.max(0, ports.length - HOVER_BANDS);
         return stations.map(bandOf).join('') + ports.slice(0, HOVER_BANDS).map(portBand).join('') + (markers.length ? markerTip(markers[0], feature) : '') + (more > 0 ? MORE_ROW : '');
     }
 
@@ -536,9 +528,7 @@ export function create(host) {
         };
         if (boundaries.has(key)) { show(boundaries.get(key)); return; }
         if (boundaryRequests.has(key)) return;
-        // A host that cannot serve an outline says so by answering nothing, and
-        // is not asked: the fetch is swallowed on failure, so without this it
-        // would 404 quietly on every hover for a boundary nobody can draw.
+        // no URL: the host cannot serve an outline, and a fetch would fail silently on every hover
         const url = 'placeGeometryUrl' in host
             ? host.placeGeometryUrl(row.runtime_id, version)
             : 'place.json?id=' + row.runtime_id + '&version=' + encodeURIComponent(version);
@@ -554,22 +544,21 @@ export function create(host) {
     function markerTip(o, feature) {
         if (o.kind === 10) return `<div class="tip-band"><div class="tooltip-card"><span class="tooltip-name">${sanitizeString(o.label || "Place")}</span></div></div>`;
         if (isGroupArea(o)) revealArea(feature, o);
-        const head = markerHead(o, host.shipLabel, colorOf(catOf(o)));
+        // one card: headed by what the message is once it is fetched, by what the object is until then
         const have = hydrated.get(o.id);
-        if (have && have.seq === o.seq) return head + tooltipSections(have.payload);
+        if (have && have.seq === o.seq) return tooltipSections(have.payload, false, markerAbout(o, host.shipLabel));
         setTimeout(() => { if (host.isHovered(feature)) hydrate(o).then(() => host.rehover(feature)); }, HOVER_DWELL_MS);
-        return head + markerCaption(o, serverTime);
+        return markerCaption(o, serverTime, host.shipLabel);
     }
 
-    // a ship row carries the number of the station riding it; its record comes by one fetch and stays
-    // and is asked for again after a minute: whether it is receiving is a five-minute question
+    // a riding station's record, fetched again after a minute: whether it is receiving is a five-minute question
     const stationRecords = new Map(); // id -> { record, at }, at 0 while a fetch is out
     function ridingStationRecord(id, mmsi) {
         const have = stationRecords.get(id);
         if (have && (have.at === 0 || Date.now() - have.at < 60000)) return have.record;
         const kept = have ? have.record : null;
         stationRecords.set(id, { record: kept, at: 0 });
-        // a lookup that fails keeps what was known and waits out the minute like any other: this is asked per ship per render
+        // a failed lookup keeps what was known and waits out the minute too: this runs per ship per render
         const failed = () => stationRecords.set(id, { record: kept, at: Date.now() });
         host.fetchJSON(host.objectUrl('s' + id))
             .then((data) => {
@@ -603,7 +592,7 @@ export function create(host) {
         if (have && have.badge === ship.binary && have.messages) {
             const list = have.messages.filter(shown).sort((x, y) => y.timestamp - x.timestamp);
             if (!list.length) return have.messages.length ? '' : line(' <span class="tooltip-dim">(no longer retained)</span>');
-            return (tooltipSections([list[0]], true, { mmsi: Number(ship.mmsi) }) || line('')) + (list.length > 1 ? MORE_ROW : '');
+            return tooltipSections([list[0]], true, { mmsi: Number(ship.mmsi), brief: true, more: list.length - 1 }) || line('');
         }
         setTimeout(() => { if (host.isHoveringShip(ship.mmsi)) hydrateShip(ship.mmsi, ship.binary).then(() => host.rehoverShip(ship.mmsi)); }, HOVER_DWELL_MS);
         return line('');

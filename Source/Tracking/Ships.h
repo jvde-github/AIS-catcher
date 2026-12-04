@@ -44,9 +44,7 @@ const int ATON_MASK = (1 << 21) | (1 << 28);
 
 const int MAX_MSG_TYPE = 28;
 
-// Fields cleared once none of their producer types has been heard recently.
-// Only mmsi, count, the last_signal times and group survive; the sweep trims
-// msg_type.
+// cleared once no type that sets them was heard lately; mmsi, count, the last_signal times and group survive
 const uint32_t F_LATLON = 1 << 0;
 const uint32_t F_SPEED_COG = 1 << 1;
 const uint32_t F_HEADING = 1 << 2;
@@ -70,13 +68,13 @@ struct Ship
 	char month, day, hour, minute;
 	float lat, lon, ppm, level, speed, cog, draught, distance;
 	std::time_t last_signal, last_direct_signal, last_static_signal;
+	// when the held position was received, 0 with none
+	std::time_t last_position_signal;
 	char shipname[21], destination[21], callsign[8], country_code[3], vin[9],
 		vendorid[4];
 	std::string msg;
 	uint64_t last_group, group_mask;
-	// The stations that heard the ship, the most recent first: numbers from the
-	// station registry, never a receiver's place in the list; a slot without a
-	// time is empty
+	// station: its id in the registry, never a receiver's place in the list. Most recent first; no time is empty.
 	struct Heard
 	{
 		int32_t station;
@@ -88,9 +86,8 @@ struct Ship
 	// how long a station counts a ship as one it hears: a filter's stations, a
 	// station's vessels
 	static const int STATION_WINDOW = 3600;
-	// Each station that heard the ship and when, the most recent first. A ship
-	// without a station on record, as a backup from before stations restores
-	// one, was heard at the default station, 0, at its last signal.
+	// Most recent first. A ship without a station on record (an old backup) was heard by station 0, the default,
+	// at its last signal.
 	template <typename F> void forEachHeard(F f) const
 	{
 		if (!heard[0].last)
@@ -145,7 +142,8 @@ struct Ship
 
 private:
 	static const int _SHIP_MAGIC = 0x53484950;
-	static const int _SHIP_VERSION = 9;
+	static const int _SHIP_VERSION = 10;
+	static const int _SHIP_VERSION_TURNED = 9; // the rate of turn, no position time
 	static const int _SHIP_VERSION_HEARD = 8; // the station list, no rate of turn
 	static const int _SHIP_VERSION_RESTED = 7; // the rest, no station list
 	static const int _SHIP_VERSION_PREVIOUS = 6; // before the rest on the record

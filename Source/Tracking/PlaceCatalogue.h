@@ -86,10 +86,8 @@ struct PlaceIndex
 		std::shared_ptr<const std::vector<Part>>
 			polygons; // ordered by minimum longitude
 		std::shared_ptr<const PlaceMetadata> metadata;
-		// The place as GeoJSON is read from its file when asked for, not kept: the
-		// file, and the size and hash of the text served, which a file changed since
-		// no longer matches. A place whose text is not its file's whole text (one of
-		// a collection, or one read as an older schema) keeps that text here instead.
+		// The GeoJSON is read from `path` when asked for; `bytes` and `hash` tell whether it changed since. A
+		// place whose text is not its whole file (one of a collection, an older schema) keeps it in `text`.
 		std::shared_ptr<const std::string> path, text;
 		uint64_t hash = 0;
 		size_t bytes = 0;
@@ -122,14 +120,9 @@ struct PlaceIndex
 		return id < entries.size() && entries[id].id != UINT32_MAX ? &entries[id]
 																   : nullptr;
 	}
-	// Candidate selection is separate from exact geometry. A one-degree grid lists
-	// per cell the places whose bounding box reaches into it; a place spanning
-	// more cells than GRID_WIDE_CELLS is checked on every lookup instead. Both
-	// lists hold ranks in polygonCandidates, so merging them keeps the smallest
-	// place first. Without a grid every place is checked: a catalogue smaller
-	// than GRID_MIN_PLACES goes without one, as the cell index alone takes 259 KB.
-	// A place is listed in the cells its PARTS reach into, not its whole bounding
-	// box: an ocean cut into tiles is then a handful of cells per tile, never wide.
+	// A one-degree grid lists per cell the places with a part whose box reaches into it; a place with a part over
+	// GRID_WIDE_CELLS cells is checked on every lookup. Both lists hold ranks in polygonCandidates, so merging
+	// keeps the smallest first. Under GRID_MIN_PLACES there is no grid: its cell index alone takes 259 KB.
 	enum
 	{
 		GRID_COLS = 360,
@@ -137,8 +130,7 @@ struct PlaceIndex
 		GRID_WIDE_CELLS = 256,
 		GRID_MIN_PLACES = 256
 	};
-	// A cell a part covers entirely is a hit for every position in it: the grid
-	// says so with this bit on the rank, and the ring is never walked.
+	// set on the rank when a part covers the whole cell: every position is a hit, and no ring is walked
 	enum : uint32_t
 	{
 		GRID_FULL = 0x80000000u

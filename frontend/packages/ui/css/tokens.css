@@ -1,24 +1,12 @@
-/* ============================================================================
-   tokens.css — design tokens for AIS-catcher
-
-   Copied by build-html.sh to dist/tokens.css and dist/control/css/tokens.css:
-   the hub's server prefixes every path with "control" and cannot reach the
-   viewer's copy, so it is two physical files from one source.
-
-   Layers, in dependency order. A layer may only reference the one above it.
+/* Design tokens, in layers. A layer may only reference the one above it.
      1  PRIMITIVES  raw values, never referenced by component CSS
      2  SEMANTIC    meaning, flips with .dark
      3  CHROME      deliberately theme-independent (app bar, terminals)
      4  SCALES      type, space, radius, shadow, motion, z-index, sizes
      5  COMPONENT   light/dark pairs no semantic role covers
+   The viewer toggles .dark on <html>; the hub stays light on purpose, with its dark bottom bar from layer 3. */
 
-   The viewer toggles .dark on <html>; the hub never does and stays light, its
-   dark bottom bar coming from layer 3. That contrast is intended.
-   ========================================================================= */
-
-/* ---------------------------------------------------------------------------
-   1  PRIMITIVES — do not reference outside this file.
-   ------------------------------------------------------------------------ */
+/* --- 1  PRIMITIVES: do not reference outside this file --- */
 :root {
     /* native controls follow the theme; without it they stay light in dark mode */
     color-scheme: light;
@@ -79,9 +67,7 @@
     --violet-300: #c4b5fd;
 }
 
-/* ---------------------------------------------------------------------------
-   2  SEMANTIC — role, not appearance. Flips with .dark.
-   ------------------------------------------------------------------------ */
+/* --- 2  SEMANTIC: role, not appearance; flips with .dark --- */
 :root {
     /* surface */
     --color-bg: var(--slate-50);
@@ -256,9 +242,7 @@
     --color-timestamp: rgba(255, 255, 255, 0.6);
 }
 
-/* ---------------------------------------------------------------------------
-   3  CHROME — theme-independent by design. None of these flip.
-   ------------------------------------------------------------------------ */
+/* --- 3  CHROME: theme-independent by design, none of these flip --- */
 :root {
     --chrome-bg: var(--zinc-900);
     --chrome-bg-hover: var(--zinc-800);
@@ -303,9 +287,7 @@
     --color-scrim: rgba(0, 0, 0, 0.5);
 }
 
-/* ---------------------------------------------------------------------------
-   4  SCALES — no theme dimension.
-   ------------------------------------------------------------------------ */
+/* --- 4  SCALES: no theme dimension --- */
 :root {
     --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
@@ -404,10 +386,7 @@
     --size-panel-narrow: 288px;
 }
 
-/* ---------------------------------------------------------------------------
-   5  COMPONENT — light/dark pairs no semantic role covers.
-   Adding one means no existing role fits.
-   ------------------------------------------------------------------------ */
+/* --- 5  COMPONENT: light/dark pairs; add one only when no semantic role fits --- */
 :root {
     /* cyan in dark where --color-accent stays blue: deliberately different */
     --color-secondary: var(--cyan-500);
@@ -431,15 +410,15 @@
     --color-pill-border: var(--color-border-strong);
     --color-card-border: var(--color-border);
     --color-menu-border: var(--color-border-strong);
+    --color-menu-text: var(--color-text);
     --color-menu-divider: var(--color-border-strong);
 
     --color-tooltip: var(--color-selected);
     --color-tooltip-border: var(--color-surface);
 
-    /* Card contract. A host re-theming the card overrides these four, and must
-       also provide the semantic tokens the card reads directly: --color-text,
-       --color-text-muted, --color-text-subtle, --color-band-accent, --color-menu,
-       --color-ok-strong, --color-error, --color-off, --color-hover-overlay. */
+    /* Card contract: a host re-theming the card overrides its surface, header, footer and edge, and provides
+       the tokens it reads directly: --color-text, --color-text-muted, --color-text-subtle, --color-band-accent,
+       --color-menu, --color-ok-strong, --color-error, --color-off, --color-hover-overlay. */
     --color-card-surface: color-mix(in srgb, var(--color-band-accent) 37%, var(--color-surface-raised));
     /* the surface a side panel is made of — settings window and side table
        alike; a host that wants its own tint overrides this one token */
@@ -450,10 +429,8 @@
     --color-antenna: #c2136b;
     --color-stat-divider: var(--color-border);
 
-    /* The tabbed card (.mapcard.card-tabs, map.css). Light: a white sheet with
-       hairline dividers, near-black values over quiet grey labels. Dark: the
-       card surface and the text roles above. The section rules and the IMO
-       chip's border are whole values, as dark has none. */
+    /* The tabbed card (.mapcard.card-tabs, map.css). The section rules and the IMO chip's border are whole
+       values, as dark has none. */
     --color-vc-surface: var(--slate-0);
     --color-vc-head: var(--slate-0);
     --color-vc-band: var(--slate-0);
@@ -516,6 +493,7 @@
     --color-menu: var(--color-surface-raised);
     --color-menu-hover: var(--color-hover);
     --color-menu-border: #111111;
+    --color-menu-text: #dedee2;
     --color-pill-border: color-mix(in srgb, var(--ink-500) 30%, var(--ink-400));
     --color-card-border: var(--color-pill-border);
     --color-menu-divider: #505050;

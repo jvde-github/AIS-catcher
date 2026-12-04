@@ -1,7 +1,4 @@
-// Vessel data, tracks, counts and selection, shared by every surface that draws
-// them. Exported as live bindings so an importer sees a reassignment made here
-// but cannot make one itself — reassign through the setters, mutate in place
-// directly.
+// Live bindings: importers see a reassignment but make one only through the setters; they mutate in place.
 
 export let ships = {};
 export let planes = {};
@@ -26,6 +23,8 @@ export let markerTracks = new Set();
 
 export function setCard(mmsi, type) { cardMmsi = mmsi; cardType = type; }
 export function setHover(mmsi, type) { hoverMmsi = mmsi; hoverType = type; }
+export let hoverFeature = undefined;
+export function setHoverFeature(f) { hoverFeature = f; }
 export function setMarkerTracks(v) { markerTracks = v; }
 
 export function setShips(v) { ships = v; }

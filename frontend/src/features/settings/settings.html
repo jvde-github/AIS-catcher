@@ -25,9 +25,22 @@
 		</section>
 		<section>
 			<div class="noandroid">
-				<span>Dark Mode</span><span>
-					<input type="checkbox" id="settings_darkmode" data-setting="dark_mode" />
+				<span>Theme</span><span>
+					<select id="settings_theme" data-setting="theme">
+						<option value="light">Light</option>
+						<option value="dark">Dark</option>
+						<option value="system">System</option>
+						<option value="scheduled">Scheduled</option>
+					</select>
 				</span>
+				<div class="dualrange" id="settings_day" hidden>
+					<div class="dr-track"><div class="dr-fill"></div>
+						<input type="range" class="dr-min" data-setting="day_start" min="0" max="24" step="0.5" />
+						<input type="range" class="dr-max" data-setting="day_end" min="0" max="24" step="0.5" />
+					</div>
+				</div>
+				<small class="st-desc" id="settings_day_label" hidden></small>
+				<small class="st-desc" id="settings_system_desc">System follows the light or dark setting of this device</small>
 			</div>
 			<div>
 				<span>Header tabs</span><span>
@@ -312,7 +325,7 @@
 						<option value="pastel">Altitude, colours</option>
 					</select>
 				</span>
-			<small class="st-desc">One orange for every flying aircraft; by altitude in one orange, warm when low and pale when high; or by altitude in a range of colours. Aircraft on the ground are grey</small>
+			<small class="st-desc">Aircraft on the ground are always grey</small>
 				</div>
 		
 			<div>
@@ -321,6 +334,21 @@
 				</span>
 			<small class="st-desc">Fade icons with age</small>
 				</div>
+		</section>
+		<section>
+			<h5 class="st-title">Old Positions</h5>
+			<div>
+				<span>Hide</span><span>
+					<input type="checkbox" id="settings_hide_old_positions" data-setting="hide_old_positions" />
+				</span>
+				<small class="st-desc">Hide vessels that stopped sending a position</small>
+			</div>
+			<div>
+				<span data-caption-for="old_position_minutes" data-caption-format="After ({v} min)">After (30 min)</span>
+				<span>
+					<input type="range" id="settings_old_position_minutes" min="5" max="180" step="5" data-setting="old_position_minutes" />
+				</span>
+			</div>
 		</section>
 		
 		<section>
@@ -355,7 +383,7 @@
 					<select id="settings_binary_messages" data-setting="binary_messages">
 						<option value="off">Off</option>
 						<option value="badge">Badge</option>
-						<option value="highlight">Badge + highlight</option>
+						<option value="highlight">Badge with a white ring</option>
 					</select>
 				</span>
 			<small class="st-desc">How binary messages appear on the map</small>
@@ -628,7 +656,7 @@
 						<option value="15">15 minutes</option>
 					</select>
 				</span>
-			<small class="st-desc">Where a moving ship will be at its speed and course, bent by its rate of turn; a flag when it only reports turning hard</small>
+			<small class="st-desc">Where a moving ship will be at its speed and course, bent by its rate of turn and colored by its speed</small>
 			</div>
 		</section>
 		<section>

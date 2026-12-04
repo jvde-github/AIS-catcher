@@ -45,6 +45,7 @@ class Receiver : public Setting
 	// 0, the default station, when the configuration names none; its messages carry the
 	// number (stamp_station) once stations are configured
 	int station = 0;
+	bool upstream = false;
 	bool stamp_station = false;
 
 	AIS::Mode channel_mode = AIS::Mode::AB;
@@ -94,6 +95,8 @@ public:
 	ByteCounter &bytesIn() { return bytes; }
 
 	int getStation() const { return station; }
+	bool fromUpstream() const { return upstream; }
+	bool stampsStation() const { return stamp_station; }
 	bool hasPosition() const { return isValidCoord(station_lat, station_lon); }
 	FLOAT32 getLat() const { return station_lat; }
 	FLOAT32 getLon() const { return station_lon; }
@@ -136,6 +139,7 @@ public:
 	Connection<AIS::Message> &Output(int i) { return decoders[i].model->Output().out; }
 	Connection<AIS::GPS> &OutputGPS(int i) { return decoders[i].model->OutputGPS().out; }
 	Connection<AIS::Control> &OutputControl(int i) { return decoders[i].model->OutputControl().out; }
+	Connection<AIS::Metric> &OutputMetric(int i) { return decoders[i].model->OutputMetric().out; }
 	Connection<Plane::ADSB> &OutputADSB(int i) { return decoders[i].model->OutputADSB().out; }
 
 	Connection<JSON::JSON> &OutputJSON(int i) { return decoders[i].json->out; }
@@ -145,7 +149,7 @@ public:
 	// a model by its number (-1 for the default), with the zones of its own
 	AIS::Model &addModel(int m, const std::vector<std::string> &zones = std::vector<std::string>());
 	AIS::Model &model(int i) { return *decoders[i].model; }
-	int modelCount() const { return decoders.size(); }
+	int modelCount() const { return (int)decoders.size(); }
 	std::string modelIndex(int i) const { return "#" + std::to_string(receiver_index) + "-" + std::to_string(i); }
 	std::string modelLabel(int i) const { return decoders[i].model->getName() + " " + modelIndex(i); }
 	void addZone(const std::string &zone) { zones.push_back(zone); }
@@ -174,6 +178,10 @@ public:
 	IO::StreamCounter &counter(int i) { return *decoders[i].counter; }
 	// the messages all its models decoded
 	uint64_t messages();
+	// when one of them last decoded one, 0 if none yet
+	std::time_t lastMessage();
+	// theirs with errors, added to `out`: checksum, undersized, oversized
+	void addErrors(uint64_t out[3]);
 
 	void setupDevice();
 	// delivery: the lock its models deliver under, shared by every receiver; none for lock-free
@@ -190,12 +198,10 @@ public:
 	void logSummary() const;
 };
 
-// its own name, else its kind of device with its place among the receivers of that kind
-// ("RTL-SDR #1"), as the control panel names it; the console is "Console"
+// its own name, else its kind with its place among that kind, as the panel names it: "RTL-SDR #1", "Console"
 std::string receiverLabel(const std::vector<std::unique_ptr<Receiver>> &receivers, std::size_t k);
 bool anyZoned(const std::vector<std::unique_ptr<Receiver>> &receivers);
-// Zones are routes. An output with zones takes the receivers that share one; once any receiver
-// is in a zone, an output without zones takes only the receivers without one. Narrowing only:
-// what an output already keeps out, as the community feed keeps out network inputs, stays out.
-// The group mask that is left of groups_in; a warning names `what` when nothing is.
+// What is left of groups_in; a warning names `what` when nothing is. Zones are routes: an output with zones
+// takes the receivers that share one; once any receiver is in a zone, one without takes only those without.
+// It only narrows: what an output already keeps out, as the community feed does network inputs, stays out.
 uint64_t routeGroups(const std::vector<std::unique_ptr<Receiver>> &receivers, const std::vector<std::string> &zones, uint64_t groups_in, const std::string &what);

@@ -28,15 +28,9 @@
 #include "Stream.h"
 #include "Writer.h"
 
-// The ticker's view of the event stream: a safety message, a field of a
-// vessel's record changing, a crossing of a place that asked to be announced.
-// One ring per level, so routine events never push out a distress call. The
-// same words from the same sender while the earlier event is live count on
-// that event: a device left transmitting for days is one event that began
-// days ago. Fixes, stops and moves never enter; they are history, not news.
-//
-// A subscriber of the database's stream (db.events >> ring). Receive copies
-// what it keeps into its own strings; nothing here points at the event.
+// The ticker's events, one ring per level so routine ones never push out a distress call. The same words from
+// the same sender within COLLAPSE_S count on the earlier event: days of transmitting are one event that began
+// days ago. Receive copies what it keeps; nothing here points at the event.
 class EventRing : public StreamIn<Tracking::Event>
 {
 public:
@@ -82,9 +76,7 @@ public:
 		}
 	}
 
-	// what the ring keeps of an event: the kinds the ticker shows, the
-	// crossings seen at places that asked to be announced, as text the ring
-	// owns; false for the rest. The journal keeps the same.
+	// what the ring and the journal keep of an event, as their own text; false for one they leave out
 	static bool entryOf(const Tracking::Event &e, Entry &n)
 	{
 		if (!shown(e.kind))
@@ -157,10 +149,8 @@ public:
 		MAX_PAGE = 100
 	};
 
-	// the events after `since` of at least `level`, newest last; the horizon runs
-	// from an event's onset, longer per level: a repeat counts on an event, it
-	// does not make old news current
-	// `keep` says which senders the reader may see
+	// Events after `since` of at least `level`, newest last; `keep` says which senders the reader may see.
+	// The horizon runs from an event's onset, longer per level: a repeat does not make old news current.
 	template <typename K>
 	std::vector<const Entry *> since(uint64_t since, int level, std::time_t now, K keep) const
 	{
@@ -176,11 +166,8 @@ public:
 		return picked;
 	}
 
-	// One page of the events before `before`, of at least `level`, newest first;
-	// a `before` of zero starts at the newest. No horizon: this reaches everything
-	// the rings still hold. Paging runs on `seq`, so events arriving mid-read
-	// never shift a page. `retained` is what the rings hold; `more` says whether
-	// asking again is worth it, and the last one's seq is the next `before`.
+	// One page of the events before `before` (0: from the newest) of at least `level`, newest first, no horizon.
+	// The last one's seq is the next `before`, so new events never shift a page. `retained`: what the rings hold.
 	template <typename K>
 	std::vector<const Entry *> before(uint64_t before, int level, int limit, K keep,
 									  size_t &retained, bool &more) const

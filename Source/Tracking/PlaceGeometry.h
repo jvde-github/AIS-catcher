@@ -72,9 +72,7 @@ namespace PlaceGeometry
 	// inside the outer ring and in none of the holes
 	bool contains(const PlacePart &part, double lon, double lat);
 
-	// A place's outline as compiled from its GeoJSON: the parts by minimum
-	// longitude, the box, the area on the sphere (R² omitted) and a marker point
-	// inside it. A point place has no parts.
+	// parts by minimum longitude, none for a point; size: area on the sphere, R² omitted; lat, lon lie inside
 	struct Shape
 	{
 		std::shared_ptr<const std::vector<PlacePart>> parts;

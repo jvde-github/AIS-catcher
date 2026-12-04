@@ -31,21 +31,19 @@
 
 namespace Services
 {
-	// /api/v1: the tracker as data. Every list comes in the same envelope,
-	// every time is UTC, every error is problem details. `view` is the
-	// server's: what lies outside it this API does not know of.
+	// /api/v1: lists in one envelope, times in UTC, errors as problem details. It knows nothing outside `view`.
 	class ApiV1 : public Service
 	{
 	public:
 		explicit ApiV1(const Context &context)
-			: tracker(context.tracker), stations(context.stations), spec(context.spec), view(context.spec.view), services(context.spec.served()),
+			: tracker(context.tracker), stations(context.stations), facts(context.facts), spec(context.spec), view(context.spec.view), services(context.spec.served()),
 			  table(context.tracker.ships()), ships(context.ships ? *context.ships : table) {}
 
 		int scope(const Request &request) const override;
 		bool handle(const Request &request, Response &response) override;
 		bool metered(const Request &r) const override { return r.path != "/api/v1" && r.path != "/api/v1/openapi.json"; }
-		// a limited server pages 25 rows unless asked for more, 250 at most; every 25 rows of a page count as one call
-		static const int ROWS_A_CALL = 25, LIMITED_PAGE_MAX = 250;
+		// a limited server pages 100 rows unless asked for more, 1000 at most; every 100 rows of a page count as one call
+		static const int ROWS_A_CALL = 100, LIMITED_PAGE_MAX = 1000, AREA_PAGE_MAX = 300;
 		long long pageMax() const { return spec.limited ? LIMITED_PAGE_MAX : LIST_MAX; }
 		int cost(const Request &request) const override
 		{
@@ -63,12 +61,15 @@ namespace Services
 				return false;
 			if (spec.limited && request.calls_left > 0)
 				limit = std::min<long long>(limit, (long long)request.calls_left * ROWS_A_CALL);
+			if (spec.area_only)
+				limit = std::min<long long>(limit, AREA_PAGE_MAX);
 			return true;
 		}
 
 	private:
 		Tracker &tracker;
 		std::function<StationRegistry()> stations;
+		std::function<SystemFacts()> facts;
 		const ServerSpec &spec;
 		const ViewFilter &view;
 		std::vector<std::string> services;

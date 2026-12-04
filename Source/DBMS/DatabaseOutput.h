@@ -156,6 +156,7 @@ namespace IO
 		bool STATE = true, STATS = true;
 
 		std::string conn_string;
+		std::string target() override { return conn_string; }
 
 		// CSV-only, but every backend accepts it: the hub writes the whole object
 		int capacity = 8192;
@@ -206,6 +207,7 @@ namespace IO
 		using StreamIn<JSON::JSON>::Receive;
 		void Receive(const JSON::JSON *data, int len, TAG &tag) override;
 		bool hasConnection() const override { return true; }
+		bool online() const override { return stats.connected.get() != 0; }
 
 		void setup();
 		void Start() override { setup(); }

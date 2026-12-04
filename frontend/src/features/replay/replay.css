@@ -9,10 +9,6 @@ body.replay-open .map-button-box {
 }
 
 /* The track replay bar. Imported by app.css after style.css. */
-/* ---------------------------------------------------------------------------
-   Replay transport bar — a floating capsule pinned to the bottom of the map.
-   Hidden until the replay feature is opened.
-   --------------------------------------------------------------------------- */
 
 #replaybar {
     position: absolute;
@@ -260,8 +256,7 @@ body.replay-open .map-button-box {
     color: var(--color-text-muted);
 }
 
-/* Touch has no hover, so a thumb that only appears on hover is a handle the
-   user can never see. Show it always, and make it big enough to grab. */
+/* touch has no hover: always show the thumb, large enough to grab */
 @media (hover: none) {
 
     .replaybar-track input[type="range"]::-webkit-slider-thumb,

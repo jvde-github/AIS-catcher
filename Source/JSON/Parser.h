@@ -31,6 +31,8 @@ namespace JSON
 		int dict = 0;
 		bool skipUnknownKeys = false;
 		bool preserveUnknownKeys = false;
+		// a settings document names a key once; the command line's own may repeat one
+		bool repeatedKeys = false;
 
 		const char *p_start = nullptr;
 		const char *p = nullptr;
@@ -74,6 +76,8 @@ namespace JSON
 		void next();
 		void next_key();
 		AISC_COLD_NOINLINE void parse_string_escaped();
+		AISC_COLD_NOINLINE void extend_key();
+		AISC_COLD_NOINLINE double slow_double(const char *from, const char *to);
 
 		// parser
 		[[noreturn]] void error_parser(const std::string &err, bool syntax = true);
@@ -111,6 +115,7 @@ namespace JSON
 		void parse_into(Document &doc, const std::string &j) { parse_into(doc.root, doc.pool, j); }
 		void setSkipUnknown(bool b) { skipUnknownKeys = b; }
 		void setPreserveUnknown(bool b) { preserveUnknownKeys = b; }
+		void setRepeatedKeys(bool b) { repeatedKeys = b; }
 		void setMap(int d) { dict = d; }
 		void setMaxDepth(int d) { max_depth = d; }
 	};

@@ -1,13 +1,5 @@
-/* ============================================================================
-   components.css — shared UI components (layer 2)
-
-   One definition per idiom, used by every host. Markup opts in by class;
-   nothing here names a host's own selectors.
-
-   Load order:
-     viewer  tokens.css -> icons.css -> components.css -> style.css
-     hub     tokens.css -> icons.css -> components.css -> inline \3c style>
-   ========================================================================= */
+/* Shared UI components. Markup opts in by class; nothing here names a host's own selectors.
+   Load tokens.css and icons.css before it, and the host's own styles after it. */
 
 
 /* --- header band -----------------------------------------------------------
@@ -134,9 +126,7 @@
 }
 
 
-/* --- tab strip overflow ----------------------------------------------------
-   components.js toggles .can-left / .can-right. Set --tab-fade wherever the
-   strip sits on something other than the panel background. */
+/* --- tab strip overflow: set --tab-fade where the strip is not on the panel background --- */
 
 .tab-scroll-wrap {
     --tab-fade: var(--color-surface);
@@ -193,9 +183,7 @@
 }
 
 
-/* --- field -----------------------------------------------------------------
-   One config entry: label, control, optional description. The form *engine*
-   on top of it (slider, withButton, dependsOn) stays with the hub. */
+/* --- field: label, control, optional description --- */
 
 .fieldset {
     display: flex;
@@ -280,9 +268,7 @@
 }
 
 
-/* --- form controls ---------------------------------------------------------
-   Width is deliberately unset: the viewer sizes to content, the hub stretches
-   to the field. Each frame sets its own. */
+/* --- form controls: no width on purpose, the viewer sizes to content and the hub stretches to the field --- */
 
 .input {
     padding: 8px 12px;
@@ -336,6 +322,14 @@
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6' fill='none'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%23888' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
     background-repeat: no-repeat;
     background-position: right 12px center;
+}
+
+@media (pointer: coarse) {
+    input,
+    select,
+    textarea {
+        font-size: 16px !important;
+    }
 }
 
 /* keeps a toggle on the same midline as inputs in the same row */
@@ -689,9 +683,7 @@
 }
 
 
-/* --- layout vocabulary -----------------------------------------------------
-   Not a general utility system: needed once means write it against the
-   component instead of adding a class here. */
+/* --- layout vocabulary: what is needed only once belongs with its component --- */
 
 .row {
     display: flex;
@@ -870,9 +862,7 @@
 }
 
 
-/* --- box -------------------------------------------------------------------
-   Bordered container with no header. Unlike .card it neither centres itself
-   nor caps its width, so it nests anywhere. */
+/* --- box: unlike .card it neither centres itself nor caps its width, so it nests anywhere --- */
 
 .box {
     padding: var(--space-4);
@@ -886,9 +876,7 @@
 }
 
 
-/* --- zone chip -------------------------------------------------------------
-   Tint and border are mixed from the one declared hue, so the pair stays
-   consistent in either theme. */
+/* --- zone chip: tint and border are mixed from the one declared hue, for either theme --- */
 
 .zone-1 { --zone: var(--zone-1); }
 .zone-2 { --zone: var(--zone-2); }
@@ -1077,9 +1065,7 @@
 }
 
 
-/* --- toast -----------------------------------------------------------------
-   Driven by AISComponents.toast(). Dark in both themes on purpose: an overlay
-   on the app, not a surface within it, so it bypasses --color-surface. */
+/* --- toast: dark in both themes on purpose, as an overlay on the app and not a surface within it --- */
 
 .toast-container {
     position: absolute;
@@ -1201,12 +1187,9 @@
 }
 
 
-/* --- column header ---------------------------------------------------------
-   One treatment for every "label over a group of values": table column
-   headers and settings section headers alike. */
+/* --- column header: for table columns and settings sections --- */
 
-.col-header,
-.tabulator .tabulator-header .tabulator-col {
+.col-header {
     font-size: var(--fs-xs);
     font-weight: var(--fw-semibold);
     text-transform: uppercase;
@@ -1215,9 +1198,7 @@
 }
 
 
-/* --- visibility ------------------------------------------------------------
-   Last and !important on purpose: must win over components that set their own
-   display (.alert, .row, .field are all flex). */
+/* --- visibility: !important, to win over components that set their own display (.alert, .row, .field) --- */
 
 .hidden {
     display: none !important;
@@ -1436,9 +1417,7 @@
     margin: -4px;
 }
 
-/* --- about panel ------------------------------------------------------------
-   A drawer on the right with a brand band, quick links, a link list and social
-   icons; the scrim behind it dims whatever it covers. */
+/* --- about panel: a drawer on the right --- */
 
 .info-panel {
     position: fixed;
@@ -1461,9 +1440,7 @@
     transform: translateX(0);
 }
 
-/* dark only: between the band it hangs under and the swoosh inside it, so the
-   tiles read as raised rather than sunk into a darker well. Light mode's panel
-   is already brighter than its brand band. */
+/* dark only, so the tiles look raised and not sunk; the light panel is already brighter than its brand band */
 .dark .info-panel {
     background: var(--color-panel-surface);
 }
@@ -1477,7 +1454,8 @@
     background: var(--color-scrim);
     opacity: 0;
     visibility: hidden;
-    transition: opacity var(--dur-slow), visibility var(--dur-slow);
+    /* fades in only: a scrim that fades out still takes the clicks */
+    transition: opacity var(--dur-slow);
     z-index: var(--z-overlay);
 }
 
@@ -1711,7 +1689,7 @@
    the bar's colour is the message kind, set inline by the renderer */
 .meteo-tooltip {
     margin-top: 0;
-    padding: 4px 8px 6px;
+    padding: 8px 10px;
     max-width: 280px;
     color: inherit;
     border-left: 3px solid transparent;
@@ -1719,39 +1697,124 @@
     border-top-color: var(--color-rule);
 }
 
-/* A hover card as a column of bands, each with its own left bar at the card's
-   edge: the vessel's band wears its validity, the message cards their kind, and
-   the bars read as one stripe. */
+/* A hover card as a column of bands. Only a band with something to say has a bar at the card's edge: a map
+   object its kind, a vessel a position that failed validation. */
 #hover-info.tooltip-bands {
     padding: 0;
 }
 
 .tip-band {
-    border-left: 6px solid var(--band, transparent);
-    padding: 5px 8px;
+    padding: 7px 10px;
     text-align: left;
+}
+
+.tip-band.tip-barred {
+    border-left: 4px solid var(--band, transparent);
 }
 
 #hover-info.tooltip-bands .meteo-tooltip {
     margin: 0;
     max-width: none;
-    border-left-width: 6px;
+    border-left: none;
 }
 
-/* a message card's caption row: glyph at text height, time and label, the pin at the end */
+#hover-info.tooltip-bands .meteo-tooltip:first-child {
+    border-top: none;
+}
+
+
+/* a message card's head: the kind's disc and what the message is, the pin at the end */
 .msg-head {
     display: flex;
     align-items: center;
-    gap: 5px;
-    font-size: 11px;
-    padding: 4px 0 3px;
-    margin-bottom: 2px;
+    gap: 8px;
+    margin-bottom: 4px;
+    font-size: 12px;
+    font-weight: 500;
 }
 
 .msg-glyph {
-    width: 1em;
-    height: 1em;
+    width: 18px;
+    height: 18px;
     flex: none;
+}
+
+.msg-title {
+    min-width: 0;
+}
+
+/* at the end of a head: what the object is on the map, in a word */
+.msg-tag {
+    margin-left: auto;
+    padding-left: 10px;
+    font-size: 11px;
+    font-weight: 400;
+    opacity: 0.65;
+    white-space: nowrap;
+}
+
+/* under the head: who sent it, then a rule before what it says */
+.msg-source {
+    margin: -2px 0 8px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--color-rule);
+    font-size: 11px;
+    opacity: 0.65;
+}
+
+/* the short form in a hover over the vessel: the mark, then the title over one line of what it says */
+.msg-brief {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.msg-lines {
+    flex: 1;
+    min-width: 0;
+}
+
+.msg-brief .msg-title {
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.msg-sub {
+    max-width: 260px;
+    overflow: hidden;
+    font-size: 11px;
+    opacity: 0.65;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* its rows: what is told on the left, its value on the right */
+.msg-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 1px 0;
+    font-size: 11px;
+    white-space: nowrap;
+}
+
+.msg-row span {
+    opacity: 0.65;
+}
+
+.msg-row b {
+    font-weight: 500;
+}
+
+/* its foot: how often it was seen and when last, and who sent it to whom */
+.msg-foot {
+    margin-top: 4px;
+    font-size: 11px;
+    opacity: 0.65;
+}
+
+.msg-foot + .msg-foot {
+    margin-top: 1px;
 }
 
 .msg-pin {
@@ -1899,13 +1962,18 @@
     align-items: center;
     gap: 3px;
     margin-left: 8px;
+    vertical-align: middle;
     cursor: pointer;
 }
 
+/* drawn larger than the room it takes in the line */
 .msg-count img {
+    position: relative;
+    top: -0.1em;
     display: block;
-    width: 1.5em;
-    height: 1.5em;
+    width: 1.25em;
+    height: 1.25em;
+    margin: -0.25em 0;
 }
 
 .msg-count:hover img {
@@ -1928,9 +1996,7 @@
    column is worth clips "13 Sept, 18:30" against the table's edge. */
 .port-ship-list table.dated .col-last { width: 116px; }
 
-/* nearby: the same table, with a bearing arrow, a feeding dot and a kind.
-   Only the ships rows carry a sprite, so without a height the three tabs
-   change weight as you switch between them. */
+/* nearby: only the ship rows carry a sprite, so without a height the rows differ between the three tabs */
 .port-ship-list table > tbody > tr > td { height: 32px; }
 .nearby-bearing { display: inline-block; margin-left: .45em; opacity: .6;
     font-size: 1.05em; line-height: 1; vertical-align: -1px; }
@@ -1955,9 +2021,7 @@
 .place-visit-times > div > span:last-child { font-size: var(--fs-sm); overflow-wrap: anywhere; }
 .place-visit-status { font-size: var(--fs-2xs); color: var(--color-text-subtle); text-align: right; }
 
-/* Six tabs and a five-figure count do not share a dialog's width: the strip
-   scrolls, with the same fading arrows the settings tabs use, rather than
-   squeezing every label until the names run into their numbers. */
+/* six tabs and a five-figure count do not fit a dialog's width, so the strip scrolls */
 .place-dialog-tabs { display: flex; gap: 0; margin: 0 -10px; padding: 0 8px; background: var(--color-card-header); border-bottom: 1px solid var(--color-rule); overflow-x: auto; scrollbar-width: none; }
 .place-dialog-tabs::-webkit-scrollbar { display: none; }
 .place-dialog-tabs-wrap { --tab-fade: var(--color-card-header); margin: 0 -10px; }
@@ -2118,17 +2182,14 @@
 .pick__sep { flex-shrink: 0; height: 1px; margin: 4px 6px; background: var(--color-border); }
 .pick__empty { padding: 8px 10px; color: var(--color-text-muted); font-size: 13px; }
 
-/* ==========================================================================
-   Context menu: a rounded panel, quiet outline icons, small section labels,
-   values beside copy items, an arrow on links that leave the viewer,
-   and a bottom sheet on phones.
-   ========================================================================== */
+/* --- context menu --- */
 .floating-menu {
     min-width: 248px;
     padding: 6px;
     border: 0;
     border-radius: 12px;
     box-shadow: 0 16px 40px rgba(15, 23, 42, 0.20), 0 0 0 1px color-mix(in srgb, var(--color-text) 8%, transparent);
+    color: var(--color-menu-text);
     font-size: 13.5px;
     line-height: 1.2;
     max-height: calc(100vh - 24px);
@@ -2142,7 +2203,7 @@
 @media (prefers-reduced-motion: reduce) { .floating-menu { animation: none; } }
 .floating-menu li {
     height: auto;
-    min-height: 36px;
+    min-height: 32px;
     gap: 10px;
     padding: 0 10px;
     border-radius: 8px;
@@ -2198,8 +2259,7 @@
 .floating-menu .feed_icon { --svg: url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 -960 960 960"%3E%3Cpath d="M277-279h275v-60H277v60Zm0-171h406v-60H277v60Zm0-171h406v-60H277v60Zm-97 501q-24 0-42-18t-18-42v-600q0-24 18-42t42-18h600q24 0 42 18t18 42v600q0 24-18 42t-42 18H180Zm0-60h600v-600H180v600Zm0-600v600-600Z"/%3E%3C/svg%3E'); }
 .floating-menu .highlight_alt_icon { --svg: url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 -960 960 960"%3E%3Cpath d="M180-180v60q-24.75 0-42.37-17.63Q120-155.25 120-180h60Zm-60-105v-60h60v60h-60Zm0-165v-60h60v60h-60Zm0-165v-60h60v60h-60Zm60-165h-60q0-24.75 17.63-42.38Q155.25-840 180-840v60Zm105 660v-60h60v60h-60Zm0-660v-60h60v60h-60Zm165 660v-60h60v60h-60Zm0-660v-60h60v60h-60Zm165 660v-60h60v60h-60Zm0-660v-60h60v60h-60Zm165 600h60q0 24.75-17.62 42.37Q804.75-120 780-120v-60Zm0-105v-60h60v60h-60Zm0-165v-60h60v60h-60Zm0-165v-60h60v60h-60Zm0-165v-60q24.75 0 42.38 17.62Q840-804.75 840-780h-60Z"/%3E%3C/svg%3E'); }
 
-/* phones: a sheet along the bottom, bigger rows for a thumb; it leaves 96px of map
-   at the top, dimmed (a tap there closes it), and a Cancel row stays at the bottom of the sheet */
+/* phones: a bottom sheet with a sticky Cancel row; it leaves 96px of dimmed map, where a tap closes it */
 .floating-menu li.ctx-cancel { display: none !important; }
 @media (max-width: 600px) {
     .floating-menu {

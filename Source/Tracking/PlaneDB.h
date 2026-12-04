@@ -16,6 +16,7 @@
 */
 
 #pragma once
+#include <atomic>
 #include "ADSB.h"
 #include "SlotTable.h"
 #include "Geodesy.h"
@@ -32,6 +33,7 @@ class PlaneDB : public StreamIn<Plane::ADSB>
 	// the viewer's lists of the aircraft, written from the table under its lock
 	friend struct Services::UiFormat;
 	std::mutex mtx;
+	std::atomic<bool> received{false};
 
 	static const int CPR_CACHE_SIZE = 3;
 
@@ -135,7 +137,7 @@ class PlaneDB : public StreamIn<Plane::ADSB>
 		if (!cur.cpr.Valid() || !prev.cpr.Valid() || !independent.cpr.Valid() || cur.even == prev.even)
 			return false;
 
-		double deltat = 1 + cur.cpr.timestamp - independent.cpr.timestamp;
+		double deltat = (double)(1 + cur.cpr.timestamp - independent.cpr.timestamp);
 		if (deltat >= CONFIRM_WINDOW)
 			return false;
 
@@ -158,6 +160,7 @@ class PlaneDB : public StreamIn<Plane::ADSB>
 		if (ptr == Table::NIL)
 			return;
 
+		received = true;
 		Plane::ADSB &plane = table[ptr];
 
 		plane.rxtime = msg->rxtime;
@@ -265,6 +268,9 @@ public:
 				e.clear();
 	}
 
+	// an aircraft has been heard since the start
+	bool hasReceived() const { return received; }
+
 	void Receive(const Plane::ADSB *msg, int len, TAG &tag)
 	{
 		std::lock_guard<std::mutex> lock(mtx);
@@ -280,7 +286,7 @@ public:
 		table.forEach([&](int ptr) {
 			const Plane::ADSB &plane = table[ptr];
 			std::time_t rx = plane.getRxTimeUnix();
-			long int age = now - rx;
+			long int age = (long int)(now - rx);
 
 			if (age > TIMEOUT_GROUND)
 				return false;

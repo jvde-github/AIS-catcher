@@ -104,9 +104,8 @@ namespace Services
 	// a time as a query gives it: that form, or seconds since 1970; false when neither
 	bool parseTime(const std::string &s, std::time_t &out);
 
-	// The envelope of every list: the rows under `data`, then under `meta` how
-	// many, whether that is all, and the request for the next page, null on
-	// the last. beginMeta leaves `meta` open for a list's own; endList closes it.
+	// The envelope of every list: `data` has the rows, `meta` how many, whether that is all, and the next page's
+	// request (null on the last). beginMeta leaves `meta` open for a list's own; endList closes it.
 	void beginList(JSON::Writer &w);
 	void beginMeta(JSON::Writer &w, std::size_t count, const std::string &next = std::string());
 	void endList(JSON::Writer &w, std::size_t count, const std::string &next = std::string());
@@ -117,8 +116,7 @@ namespace Services
 	// the numbers of a cursor with this tag and `n` of them; false for anything else
 	bool parseCursor(const std::string &s, const std::string &tag, std::size_t n, std::vector<long long> &out);
 
-	// The longest page of a list, and what a page that cannot be given answers:
-	// a limit out of range, a cursor no page gave, one pointing at what is gone
+	// the longest page, and the answers to a limit out of range, a cursor no page gave, one to what is gone
 	const long long LIST_MAX = 1000;
 	Response badLimit(long long max = LIST_MAX);
 	Response badCursor();

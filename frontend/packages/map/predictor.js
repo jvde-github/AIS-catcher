@@ -1,6 +1,5 @@
-// AIS sends the rate of turn as 4.733 times the square root of the degrees a minute, signed,
-// starboard positive; 127 or -127 is "faster than 10 a minute" from a transponder without a
-// rate sensor, -128 or nothing is not known
+// AIS rate of turn: 4.733 times the square root of the degrees a minute, starboard positive. 127 or -127 is
+// "faster than 10 a minute" from a transponder without a rate sensor; -128 or none is not known.
 const KN = 1852 / 3600;
 const DEG = Math.PI / 180;
 
@@ -8,13 +7,6 @@ export function turnRate(turn) {
     if (turn == null || turn <= -127 || turn >= 127) return null;
     const r = (turn / 4.733) * (turn / 4.733);
     return turn < 0 ? -r : r;
-}
-
-export function turnSide(turn) {
-    if (turn === 127) return "starboard";
-    if (turn === -127) return "port";
-    const rate = turnRate(turn);
-    return rate >= 1 ? "starboard" : rate <= -1 ? "port" : null;
 }
 
 // an arc stops at half a turn: past that a rate of turn foretells nothing, and a wrong one

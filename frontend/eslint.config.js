@@ -27,16 +27,14 @@ export default [
       sourceType: 'module',
       globals: {
         ...globals.browser,
-        // server-injected (Source/Web/WebViewer.cpp); read through the top-of-file `config`
+        // server-injected (Source/Services/Ui.cpp); read through the top-of-file `config`
         __SERVER_CONFIG__: 'readonly',
-        // dead code in updatePlots (an `if (true) {} else { ... }` branch); kept quiet until removed
-        chart_json: 'readonly',
       },
     },
     rules,
   },
   // node scripts: the build tools and the tests
-  { files: ['test/**/*.js', 'test/**/*.mjs', 'src/tools/*.mjs'], languageOptions: { globals: { ...globals.node } } },
+  { files: ['test/**/*.js', 'test/**/*.mjs', 'src/tools/*.mjs', 'src/vite.config.js'], languageOptions: { globals: { ...globals.node } } },
   {
     files: ['packages/core/**/*.js'],
     rules: {

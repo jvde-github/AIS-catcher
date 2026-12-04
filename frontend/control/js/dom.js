@@ -1,7 +1,6 @@
 import { icon } from './icons.js';
 
-// A property of the element is set as one, anything else is an attribute (true for a bare one);
-// a string for a boolean property (spellcheck: 'false', open: '') is an attribute too.
+// Sets properties, else attributes; a string for a boolean property (spellcheck: 'false') is an attribute.
 export function el(tag, cls, attrs, ...kids) {
     const n = document.createElement(tag);
     if (cls) n.className = cls;
@@ -28,6 +27,20 @@ export function fromHtml(markup) {
 export const on = (v, unset = false) => (v === undefined || v === null ? unset : v === true || ['true', 'on'].includes(String(v).trim().toLowerCase()));
 export const isActive = item => on(item?.active, true);
 export const listOf = v => (Array.isArray(v) ? v : []);
+
+// a copy that shares nothing with the original; what JSON cannot carry is dropped, as on the way to the receiver
+export const clone = value => JSON.parse(JSON.stringify(value));
+
+// "3 s ago", "5 min ago", "2 h ago"; `soon` replaces the seconds where the page would not keep them current
+export const ago = (s, soon) => (s < 60 ? soon || `${s} s ago` : s < 3600 ? `${Math.round(s / 60)} min ago` : `${Math.round(s / 3600)} h ago`);
+
+// The switch itself: a checkbox and its track, in a <label> unless the row around it is one (tag: 'span').
+// `label` names it for a screen reader; `kids` follow the track.
+export function switchEl(checked, onChange, { tag = 'label', title, label, disabled } = {}, ...kids) {
+    return el(tag, 'st-switch', { title },
+        el('input', '', { type: 'checkbox', checked: !!checked, disabled: !!disabled, 'aria-label': label, onChange: e => onChange(e.target.checked) }),
+        el('span', 'st-switch__track'), ...kids);
+}
 
 export function highlightJson(text) {
     const esc = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');

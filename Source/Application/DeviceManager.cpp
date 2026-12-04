@@ -33,9 +33,8 @@
 #include "Device/SpyServer.h"
 #include "Device/SoapySDR.h"
 #include "Device/Serial.h"
-#include "Device/ZMQ.h"
 #include "Device/UDP.h"
-#include "Device/N2KsktCAN.h"
+#include "Device/TCPServerInput.h"
 #include "Device/HYDRASDR.h"
 
 std::vector<Device::Description> DeviceManager::device_list;
@@ -48,15 +47,16 @@ const DeviceManager::DeviceEntry DeviceManager::device_settings[] = {
 	{'s', AIS::KEY_SETTING_SDRPLAY, Type::SDRPLAY, true, true, "SDRplay", []() -> Device::Device * { return new Device::SDRPLAY(); }},
 	{'f', AIS::KEY_SETTING_HACKRF, Type::HACKRF, true, true, "HackRF", []() -> Device::Device * { return new Device::HACKRF(); }},
 	{'u', AIS::KEY_SETTING_SOAPYSDR, Type::SOAPYSDR, true, true, "SoapySDR", []() -> Device::Device * { return new Device::SOAPYSDR(); }},
-	{0, AIS::KEY_SETTING_NMEA2000, Type::N2K, true, false, "NMEA 2000", []() -> Device::Device * { return new Device::N2KSCAN(); }},
+	{0, AIS::KEY_SETTING_NMEA2000, Type::N2K, true, false, "NMEA 2000", []() -> Device::Device * { return new Device::RTLTCP(Type::N2K); }},
 	{'e', AIS::KEY_SETTING_SERIALPORT, Type::SERIALPORT, true, false, "Serial", []() -> Device::Device * { return new Device::SerialPort(); }},
 	{'d', AIS::KEY_SETTING_HYDRASDR, Type::HYDRASDR, true, true, "HydraSDR", []() -> Device::Device * { return new Device::HYDRASDR(); }},
 	{'a', AIS::KEY_SETTING_FILE, Type::RAWFILE, false, false, "File", []() -> Device::Device * { return new Device::RAWFile(); }},
 	{'w', AIS::KEY_SETTING_WAVFILE, Type::WAVFILE, false, false, "WAV file", []() -> Device::Device * { return new Device::WAVFile(); }},
 	{'t', AIS::KEY_SETTING_RTLTCP, Type::RTLTCP, false, false, "Network", []() -> Device::Device * { return new Device::RTLTCP(); }},
 	{'y', AIS::KEY_SETTING_SPYSERVER, Type::SPYSERVER, false, false, "SpyServer", []() -> Device::Device * { return new Device::SpyServer(); }},
-	{'z', AIS::KEY_SETTING_ZMQ, Type::ZMQ, false, false, "ZMQ", []() -> Device::Device * { return new Device::ZMQ(); }},
-	{0, AIS::KEY_SETTING_UDPSERVER, Type::UDP, false, false, "UDP", []() -> Device::Device * { return new Device::UDP(); }}};
+	{'z', AIS::KEY_SETTING_ZMQ, Type::ZMQ, false, false, "ZMQ", []() -> Device::Device * { return new Device::RTLTCP(Type::ZMQ); }},
+	{0, AIS::KEY_SETTING_UDPSERVER, Type::UDP, false, false, "UDP", []() -> Device::Device * { return new Device::UDP(); }},
+	{0, AIS::KEY_SETTING_TCPSERVER, Type::TCPSERVER, false, false, "TCP server", []() -> Device::Device * { return new Device::TCPServerInput(); }}};
 
 Device::Device &DeviceManager::object(const DeviceEntry &d)
 {

@@ -1,7 +1,4 @@
-// Which vessels show a track: the ones picked (markerTracks in core/store.js),
-// every vessel, the selected vessel's while the settings ask for that, the
-// hovered one's likewise, and from what time on. The points themselves are
-// fetched by data.js. Also the Tracks page of the settings panel.
+// Which vessels show a track, and from when; data.js fetches the points. Also the Tracks page of the settings.
 
 import { settings } from './core/state.js';
 import {
@@ -15,8 +12,13 @@ import { fetchTracks, trackCutoff, setTrackCutoff, resetTrackCursor, trackWindow
 import { redraw } from './fleet.js';
 import { saveSettings, effects, defaultTrackColors } from './settings-store.js';
 import { showNotification } from './dialog.js';
-import { updateTrackOption } from './features/targetcard/card.js';
 import { register } from './actions.js';
+
+// set once by script.js, so that this module imports no features
+let changed = () => {};
+export function wire(parts) {
+    changed = parts.changed;
+}
 
 // the hovered vessel's track is on the map because of the hover, the
 // selected vessel's because of the selection: each goes when that ends
@@ -42,18 +44,18 @@ export async function toggleTrack(m) {
     else {
         ToggleTrackOnMap(m);
     }
-    updateTrackOption();
+    changed();
 
 }
 
 function showTrack(m) {
     if (!marker_tracks.has(Number(m))) ToggleTrackOnMap(m);
-    updateTrackOption();
+    changed();
 }
 
 function hideTrack(m) {
     if (marker_tracks.has(Number(m))) ToggleTrackOnMap(m);
-    updateTrackOption();
+    changed();
 }
 
 export function trackIsShown(m) {
@@ -114,7 +116,7 @@ function setTrackVisibility(mode) {
     settings.show_all_tracks = false;
     saveSettings();
     redraw();
-    updateTrackOption();
+    changed();
 }
 
 async function showAllTracks() {
@@ -123,12 +125,13 @@ async function showAllTracks() {
     resetTrackCursor();
     await fetchTracks();
     redraw();
-    updateTrackOption();
+    changed();
     saveSettings();
 }
 
+// the vessels whose track is on, null when the tracks did not load
 export async function showTracksForMMSIs(mmsis) {
-    let added = 0;
+    let added = 0, loaded = true;
     for (const m of mmsis) {
         if (!marker_tracks.has(Number(m))) {
             marker_tracks.add(Number(m));
@@ -137,11 +140,11 @@ export async function showTracksForMMSIs(mmsis) {
     }
     if (added > 0) {
         resetTrackCursor();
-        await fetchTracks();
+        loaded = await fetchTracks();
         redraw();
-        updateTrackOption();
+        changed();
     }
-    return mmsis.length;
+    return loaded ? mmsis.length : null;
 }
 
 function deleteAllTracks() {
@@ -162,7 +165,8 @@ function deleteAllTracks() {
 
     setPaths(p);
 
-    redraw(); updateTrackOption();
+    redraw();
+    changed();
     saveSettings();
 }
 
@@ -180,7 +184,7 @@ async function toggleTrackCutoff() {
     dropTracks();
     await fetchTracks();
     redraw();
-    updateTrackOption();
+    changed();
     showNotification(trackCutoff ? "Tracks now start from " + trackCutoffLabel()
         : "Tracks restored to the full history", "success");
 }
@@ -233,12 +237,11 @@ function updateTrackColorInputs() {
     }
 }
 
-// Only one of the two coloring blocks is on screen at a time: the per-class
-// pickers, or the palette with its scale.
+// The per-class pickers, or the palette with its scale; the predictor's lines use the scale too.
 function updateTrackColorModeUI() {
     const speed = settings.track_color_mode === "speed";
     document.querySelectorAll(".track-class-color").forEach((el) => el.classList.toggle("hidden", speed));
-    document.querySelectorAll(".track-speed-color").forEach((el) => el.classList.toggle("hidden", !speed));
+    document.querySelectorAll(".track-speed-color").forEach((el) => el.classList.toggle("hidden", !speed && !settings.show_predictor));
     updateSpeedLegend();
 }
 
@@ -293,6 +296,7 @@ effects({
     track_speed_max: () => updateSpeedLegend(),
     track_speed_palette: () => updateSpeedLegend(),
     track_color_mode: () => updateTrackColorModeUI(),
+    show_predictor: () => updateTrackColorModeUI(),
 });
 
 register({

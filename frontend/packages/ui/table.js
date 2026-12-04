@@ -36,9 +36,7 @@ export function renderVesselRows(ships, { distance = false, idAttribute = 'data-
     }).join('');
 }
 
-/* Moving between cells of one row keeps the map highlight steady. The host
-   resolves the row identifier against its map data; a server list may also
-   contain vessels the map has not loaded. */
+/* enter() and leave() fire per row, not per cell, with its id: it may be a vessel the map has not loaded. */
 export function bindVesselHover(body, { enter, leave, idAttribute = 'data-mmsi' }) {
     let hovered = null;
     const clear = () => {
@@ -75,14 +73,12 @@ export function bindVesselHover(body, { enter, leave, idAttribute = 'data-mmsi' 
     };
 }
 
-/* How many rows fit, measured from a row that is actually on screen: an
-   assumed row height is wrong the moment a column wraps or the type scale
-   changes. Returns 0 while the panel has no height yet, which is the case on
-   the frame it opens. */
+/* How many rows fit, measured from a row on screen, as a column can wrap and the type scale can change.
+   0 while the panel has no height yet, as on the frame it opens. */
 export function pageSize(inner, head, sampleRow) {
-    var declared = inner ? parseFloat(getComputedStyle(inner).getPropertyValue('--vessel-row-height')) : NaN;
-    var rowHeight = Math.max(18, sampleRow ? sampleRow.getBoundingClientRect().height : declared || 26);
-    var space = (inner ? inner.getBoundingClientRect().height : 0) -
+    let declared = inner ? parseFloat(getComputedStyle(inner).getPropertyValue('--vessel-row-height')) : NaN;
+    let rowHeight = Math.max(18, sampleRow ? sampleRow.getBoundingClientRect().height : declared || 26);
+    let space = (inner ? inner.getBoundingClientRect().height : 0) -
         (head ? head.getBoundingClientRect().height : 0);
 
     return space < rowHeight ? 0 : Math.max(1, Math.floor(space / rowHeight));
@@ -93,13 +89,12 @@ export function pageSize(inner, head, sampleRow) {
 export function rowsFitting(inner, rows) {
     if (!inner) return 0;
 
-    var bottom = inner.getBoundingClientRect().bottom;
+    let bottom = inner.getBoundingClientRect().bottom;
     return Array.prototype.filter.call(rows, function (tr) {
         return tr.getBoundingClientRect().bottom <= bottom + 1;
     }).length;
 }
 
-/* A stable footer: the visible range at left, page controls at right. */
 /* A scrollbar that is the pager: a drag, a click or the wheel turns pages through go(page). */
 export function pageRail(inner, go) {
     const rail = document.createElement('div');
@@ -138,8 +133,8 @@ export function renderPager(pager, { page, perPage, total, shown = Math.min(perP
     if (count) count.textContent = shown > 0
         ? `${page * perPage + 1}–${page * perPage + shown} of ${total.toLocaleString()}`
         : `0 of ${total.toLocaleString()}`;
-    var buttons = pager.querySelectorAll("button");
-    var label = pager.querySelector("span");
+    let buttons = pager.querySelectorAll("button");
+    let label = pager.querySelector("span");
 
     if (label) label.textContent = (page + 1) + " / " + pages;
     if (buttons[0]) buttons[0].disabled = loading || page === 0;

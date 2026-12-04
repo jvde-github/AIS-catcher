@@ -1,6 +1,5 @@
-/* --- the header's tab pill: names or icons, and what fits (header.js) -------
-   .header in every selector, so these win over a host's own rules whatever the
-   load order. A host sets --header-divider to the colour behind the pill. */
+/* The header's tab pill (header.js). Every selector has .header, so these win over a host's own rules whatever
+   the load order. A host sets --header-divider to the colour behind the pill. */
 
 .header .header-title {
     --header-gap: 64px;
@@ -16,7 +15,12 @@
     overflow: hidden;
 }
 
-.header .header-title.no-pill > span:first-child {
+/* without the pill the title needs no room kept for it, and may come closer to the bow */
+.header .header-title.no-pill {
+    padding-right: 40px;
+}
+
+.header .header-title.no-pill > :first-child {
     padding-right: 15px;
 }
 
@@ -91,8 +95,7 @@
 }
 
 
-/* --- header: the menu button keeps its own darker square; the hull's bow ends with a clear gap before the icons, and the open tab is a filled segment
-   in the pill rather than a colour change; no dividers between tabs */
+/* --- header: the open tab is a filled segment in the pill, with no dividers between tabs --- */
 .header .header-title { margin-right: 14px; }
 .header #menubar_mini { padding: 4px; display: flex; align-items: center; gap: 2px; }
 .header #menubar_mini i {

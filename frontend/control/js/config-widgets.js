@@ -113,9 +113,7 @@ export const Renderer = {
             const parsedCurrent = parseInteger(currentValue);
             const isPreset = field.presets && field.presets.some(p => parseInteger(p.value) === parsedCurrent);
 
-            // Free text so "1536K" can be typed; it is stored and shown as the plain number
-            // (1536000), the unit being whatever the field is in (Hz for rates). A value
-            // below the minimum whose ×1000 fits gets a hint rather than a silent save.
+            // Takes "1536K" but stores and shows the plain number, in the field's unit (Hz for rates).
             const hint = el('div', 'field-hint hidden');
             const check = (input, raw) => {
                 let cleaned = raw.replace(/[^0-9kK]/g, '').replace(/[kK](?=.)/g, '');
@@ -284,8 +282,9 @@ export const Renderer = {
                         .filter(st => !st.types || st.types.includes(type))
                         .forEach(st => {
                             const own = entry.settings || {};
-                            const toggle = Renderer.createInput({ type: 'toggle' }, own[st.name], on => {
-                                if (on) (entry.settings = entry.settings || {})[st.name] = true;
+                            const usual = !!st.defaultValue;
+                            const toggle = Renderer.createInput({ type: 'toggle' }, own[st.name] ?? usual, on => {
+                                if (on !== usual) (entry.settings = entry.settings || {})[st.name] = on;
                                 else if (entry.settings) {
                                     delete entry.settings[st.name];
                                     if (!Object.keys(entry.settings).length) delete entry.settings;
@@ -327,31 +326,29 @@ export const Renderer = {
                 }, 200)
             });
         }
-        const isNumber = type === 'number';
+        if (type === 'number') {
+            const decimal = !Number.isInteger(field.step ?? 1);
+            const commit = debounce(onUpdate, 200);
+            return el('input', `${Styles.input} st-input--mono`, {
+                type: 'text',
+                inputMode: field.min < 0 ? undefined : (decimal ? 'decimal' : 'numeric'),
+                autocomplete: 'off',
+                value: currentValue ?? '',
+                placeholder: field.placeholder || '',
+                onInput: (e) => {
+                    const text = e.target.value.trim();
+                    const n = text === '' ? undefined : parseNumberLike(decimal ? text.replace(',', '.') : text);
+                    const bad = n === null || (n !== undefined && (!(decimal || Number.isInteger(n)) || n < field.min || n > field.max));
+                    e.target.classList.toggle('invalid', bad);
+                    if (bad) commit.cancel(); else commit(n);
+                }
+            });
+        }
         return el('input', Styles.input, {
             type: type || 'text',
             value: currentValue !== undefined ? currentValue : '',
             placeholder: field.placeholder || '',
-            min: isNumber ? field.min : undefined,
-            max: isNumber ? field.max : undefined,
-            step: isNumber ? field.step : undefined,
-            onInput: debounce((e) => {
-                let val = e.target.value;
-                if (isNumber) {
-                    // a cleared field removes the key (never NaN -> null in
-                    // the saved JSON); unparsable input keeps the last value
-                    if (val.trim() === '') {
-                        val = undefined;
-                    } else {
-                        let n = parseNumberLike(val);
-                        if (n === null) return;
-                        if (field.min !== undefined && n < field.min) n = field.min;
-                        if (field.max !== undefined && n > field.max) n = field.max;
-                        val = n;
-                    }
-                }
-                onUpdate(val);
-            }, 200)
+            onInput: debounce((e) => onUpdate(e.target.value), 200)
         });
     },
 

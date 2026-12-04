@@ -8,16 +8,11 @@ html {
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
     font-family: var(--font-sans);
-    /* color-scheme makes the UA default ink pure white in dark and pure black
-       in light; without this every element that does not name a token inherits
-       that instead of the theme's body ink */
+    /* else color-scheme's default ink applies: pure black in light, pure white in dark */
     color: var(--color-text);
     display: flex;
     flex-direction: column;
     justify-content: stretch;
-    /*-webkit-user-select: none;
-    -ms-user-select: none;
-    user-select: none;*/
     -webkit-touch-callout: none;
     overflow: hidden;
     touch-action: none;
@@ -320,19 +315,7 @@ a:focus-visible {
     fill: var(--color-secondary) !important;
 }
 
-/* shown instead of a station's range rows and charts when its position is private */
-.range-note {
-    display: none;
-    grid-column: 1 / -1;
-    margin: 12px 25px 0;
-    color: var(--color-text-muted);
-    font-size: var(--fs-md);
-}
-
-.range-hidden .range-note {
-    display: block;
-}
-
+/* a station's range rows and charts stay away when its position is private */
 .range-hidden .range-row,
 .range-hidden .range-panel {
     display: none;

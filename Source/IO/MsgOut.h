@@ -35,6 +35,7 @@
 #include "JSON/JSON.h"
 #include "JSON/Writer.h"
 #include "Logger.h"
+#include "N2K.h"
 
 class Receiver;
 
@@ -46,6 +47,7 @@ namespace IO
 		std::string json;
 		AIS::Filter filter;
 		JSON::Serializer builder{JSON_DICT_FULL};
+		AIS::MessageToN2K n2k;
 
 		OutputStats stats;
 		std::string description, link, type;
@@ -129,7 +131,7 @@ namespace IO
 		bool usesJSONStream() const
 		{
 			return fmt == MessageFormat::JSON_FULL || fmt == MessageFormat::JSON_ANNOTATED ||
-				   fmt == MessageFormat::JSON_SPARSE;
+				   fmt == MessageFormat::JSON_SPARSE || fmt == MessageFormat::N2K;
 		}
 
 		bool jsonFormat() const
@@ -144,10 +146,12 @@ namespace IO
 			uuid = arg;
 		}
 
+		// where it sends, as its settings say it: only for key()
+		virtual std::string target() { return description; }
+
 		virtual bool readyToSend() { return true; }
-		// Unreachable by construction: the outputs with no sendFormatted all use a
-		// JSON format, so usesJSONStream() routes them elsewhere. Kept loud in case
-		// that wiring ever slips, since the alternative is silent total data loss.
+		// Unreachable: the outputs without sendFormatted use a JSON format, which usesJSONStream() routes elsewhere.
+		// Loud in case that slips: the alternative is silent total data loss.
 		bool warned_no_formatter = false;
 		virtual void sendFormatted(const char *, int, const AIS::Message *, TAG &)
 		{
@@ -171,6 +175,9 @@ namespace IO
 		virtual void Stop() {}
 		const std::string &getType() const { return type; }
 		const std::string &getDescription() const { return description; }
+		uint32_t key() { return outputKey(type + '|' + target()); }
+		// false while it knows that it does not get through: without its connection, after a post that failed
+		virtual bool online() const { return true; }
 
 		// from the engine's main loop: the decoding thread only ever sends
 		virtual void poll() {}
@@ -215,7 +222,15 @@ namespace IO
 
 				stats.messages++;
 				json.clear();
-				builder.stringify(data[i], json, line_suffix);
+				if (fmt != MessageFormat::N2K)
+					builder.stringify(data[i], json, line_suffix);
+				else
+				{
+					// frame lines; nothing for a message NMEA 2000 has no message for
+					n2k.encode(msg, data[i], json);
+					if (json.empty())
+						continue;
+				}
 				sendFormatted(json.data(), (int)json.size(), &msg, tag);
 			}
 			batchDone(tag);
@@ -223,11 +238,13 @@ namespace IO
 
 		void Receive(const AIS::GPS *data, int len, TAG &tag) override
 		{
-			if (!forward_gps || !filter.includeGPS() || !readyToSend())
+			if (!forward_gps || fmt == MessageFormat::N2K || !filter.includeGPS() || !readyToSend())
 				return;
 
 			for (int i = 0; i < len; i++)
 			{
+				if (!data[i].hasPosition())
+					continue;
 				json.clear();
 				json += jsonFormat() ? data[i].getJSON() : data[i].getNMEA();
 				json += line_suffix;
@@ -332,9 +349,8 @@ namespace IO
 		}
 	};
 
-	// Stub base for output channels whose backing library is not compiled into this build.
-	// Configuration is silently accepted (so shared configs don't break across builds);
-	// any attempt to actually start the channel fails fast with a build-flag hint.
+	// For an output whose library is not compiled in: settings are silently accepted, so a shared config
+	// works across builds; starting it fails with a build-flag hint.
 	class OutputUnavailable : public OutputMessage
 	{
 		std::string build_flag;

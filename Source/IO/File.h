@@ -27,6 +27,7 @@ namespace IO
 	{
 		std::ofstream file;
 		std::string filename;
+		std::string target() override { return filename; }
 
 		bool append_mode = true;
 

@@ -1,6 +1,6 @@
 // Data & history: the tracking section, which every server reads.
 
-import { el, on } from './dom.js';
+import { ago, el, on, switchEl } from './dom.js';
 import { App, ConfigStore, registerEditor } from './config-store.js';
 import { api } from './api.js';
 import { hub } from './hub.js';
@@ -18,7 +18,6 @@ const LIVE_MS = 30000;
 const CONTAINER = 'history-config';
 
 const duration = s => (s % 3600 === 0 ? `${s / 3600} h` : `${Math.round(s / 60)} min`);
-const ago = s => (s < 90 ? 'just now' : s < 3600 ? `${Math.round(s / 60)} min ago` : `${Math.round(s / 3600)} h ago`);
 
 export function createHistoryEditor(host) {
     const state = { data: {}, statsFile: '', saved: null, timer: null };
@@ -32,8 +31,7 @@ export function createHistoryEditor(host) {
         el('div', 'st-hrow__controls', {}, ...controls));
     const select = (options, current, onChange, label) => el('select', 'st-input select', { 'aria-label': label, onChange: e => onChange(e.target.value) },
         options.map(([v, t]) => el('option', '', { value: v, selected: String(v) === String(current), text: t })));
-    const toggle = (checked, onChange, label) => el('label', 'st-switch', { title: label },
-        el('input', '', { type: 'checkbox', checked, 'aria-label': label, onChange: e => onChange(e.target.checked) }), el('span', 'st-switch__track'));
+    const toggle = (checked, onChange, label) => switchEl(checked, onChange, { title: label, label });
     const number = (v, onChange, attrs) => el('input', 'st-input st-hrow__num', { type: 'number', value: v ?? '', ...attrs, onChange: e => onChange(e.target.value === '' ? undefined : Number(e.target.value)) });
 
     function render() {
@@ -71,7 +69,7 @@ export function createHistoryEditor(host) {
         const every = Number(value('backup')) || 10;
         const last = !kept ? 'Off: every restart starts afresh'
             : state.saved === null ? 'Ships, tracks and statistics, on disk'
-            : `Ships, tracks and statistics are saved to disk · last saved ${ago(state.saved)}`;
+            : `Ships, tracks and statistics are saved to disk · last saved ${ago(state.saved, 'just now')}`;
         host.append(row('Keep data over a restart', last,
             kept ? select(EVERY, EVERY.some(([m]) => m === every) ? every : 10, v => set('backup', Number(v) === DEFAULTS.backup ? undefined : Number(v)), 'How often') : null,
             toggle(kept, v => {

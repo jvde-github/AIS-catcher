@@ -40,26 +40,23 @@ namespace AIS
 		const char* description;
 		const std::vector<std::string>* lookup_table;
 
-		KeyInfo(const char* u, const char* d, const std::vector<std::string>* lt = nullptr)
+		constexpr KeyInfo(const char* u, const char* d, const std::vector<std::string>* lt = nullptr)
 			: unit(u), description(d), lookup_table(lt) {}
 	};
 
-	// Lightweight string-view-like cell for KeyMap, also used as the parameter
-	// type for the JSON Writer's key/kv methods (replaces the older KeyRef).
-	// {ptr, length} pair: cell values are resolved at compile time via the
-	// X-macro; call sites passing literals deduce length via the array
-	// constructor (no runtime strlen). uint16_t length is ample for AIS keys
-	// (typically <30 chars; 64KB ceiling is hard to hit in practice).
+	// A string and its length: the cells of KeyMap, resolved at compile time, and the keys the Writer takes.
+	// uint16_t is ample for AIS keys (typically <30 chars).
 	struct KeyStr
 	{
 		const char *p;
 		uint16_t n;
 
-		KeyStr() : p(""), n(0) {}
-		KeyStr(const char *s, size_t l) : p(s), n(static_cast<uint16_t>(l)) {}
+		constexpr KeyStr() : p(""), n(0) {}
+		// constexpr, so that KeyMap is constant data and not filled at every start
+		constexpr KeyStr(const char *s, size_t l) : p(s), n(static_cast<uint16_t>(l)) {}
 		KeyStr(const char *s) : p(s), n(static_cast<uint16_t>(strlen(s))) {}
 		template <size_t N>
-		KeyStr(const char (&s)[N]) : p(s), n(N - 1) {}
+		constexpr KeyStr(const char (&s)[N]) : p(s), n(N - 1) {}
 		KeyStr(const std::string &s) : p(s.data()), n(static_cast<uint16_t>(s.size())) {}
 
 		bool empty() const { return n == 0; }

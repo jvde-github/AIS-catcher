@@ -179,9 +179,8 @@ private:
 public:
 	void setPlaces(std::shared_ptr<const PlaceIndex> next);
 
-	// What a dump needs, copied under the lock in one go so the file is written
-	// with the lock released. Kept between dumps so the copy allocates nothing
-	// under the lock: the hub's 500,000 ships are some 220 MB.
+	// What a dump needs, copied under the lock so the file is written without it. Kept between dumps so the
+	// copy allocates nothing under the lock: the hub's 500,000 ships are some 220 MB.
 	struct Snapshot
 	{
 		SlotTable<Ship, uint32_t> ships;
@@ -190,9 +189,8 @@ public:
 		std::shared_ptr<const PlaceIndex> places;
 		const std::string &matchedPort(int ptr) const { return destinations.code(ptr); }
 	};
-	// The kept copy, handed to f with the table's lock released. The first dump
-	// to arrive refreshes it under that lock; one that arrives while another is
-	// still reading shares the copy as it is, a few seconds old at most.
+	// Hands f the kept copy with the table's lock released. The first dump refreshes it under that lock; one
+	// that arrives while another still reads shares it as it is, a few seconds old at most.
 	template <typename F> void withSnapshot(F f)
 	{
 		struct Reading
@@ -247,13 +245,9 @@ public:
 			f(i, ptr == SHIP_NIL ? nullptr : &ships[ptr]);
 		}
 	}
-	// A ship silent this long has stopped being present - the same span a visit
-	// survives, so a stay and its ship never disagree about when it ended.
-	// Shared by the place dialog, the visits export and the loader's sweep.
+	// a ship silent this long is no longer present; the span a visit survives, so the two end together
 	static const std::time_t VISIT_SILENT = VisitTracker::SILENT;
-	// A vessel in a place now, as a place's lists name it: inside and heard of
-	// lately, and where a stay needs a stop, a vessel that has lain still in it.
-	// A ship steaming through, an aid or a base station is not news at a berth.
+	// inside and heard lately; where a stay needs a stop, only a vessel (no aid or base station) that lay still
 	static bool insideNow(const Ship &s, const VisitTracker::Visit &v, bool requiresStop, std::time_t now)
 	{
 		return v.inside() && now - s.last_signal <= VISIT_SILENT && (!requiresStop || (s.shipclass < CLASS_PLANE && v.idle > 0));
@@ -324,9 +318,8 @@ public:
 		std::lock_guard<std::mutex> lock(mtx);
 		ships.forEach([&](int ptr) { return f(ships[ptr], ptr); });
 	}
-	// The ships heard since `since`, newest first, under the table's lock. The
-	// window is the caller's own - no time_history clamp - and outside callers
-	// must come through here: the walk follows LRU links the decode path relinks.
+	// The ships heard since `since`, newest first, without the time_history clamp. Takes the lock; outside
+	// callers must come through here: the walk follows LRU links the decode path relinks.
 	template <typename F>
 	void forEachRecent(std::time_t now, std::time_t since, F f)
 	{
@@ -337,8 +330,7 @@ public:
 	// Quality bits that mark a message as a copy: delivered, but it does not
 	// move a ship, count, or add a path point. Zero (default) takes everything.
 	void setQualityMask(uint16_t m) { quality_mask = m; }
-	// a host that counts each station's messages says when one was last heard; station
-	// records and rows carry it, so a connected but silent station can be drawn as such
+	// tells when a station was last heard, when the host counts that: a connected but silent one is drawn as such
 	void setStationHeard(std::function<std::time_t(int)> f) { station_heard = std::move(f); }
 	// messages the mask turned away
 	uint64_t getCopiesDropped() const { return copies_dropped; }
@@ -391,9 +383,8 @@ public:
 		}
 	};
 
-	// Seeding from another source in one locked pass: `body(seeder)` walks the
-	// caller's records and calls seeder.add(mmsi, fill) for each. Nothing outside
-	// observes the table until it returns, so the order is restored at the end.
+	// Seeds in one locked pass: body(seeder) calls seeder.add(mmsi, fill) for each record. Nothing outside sees
+	// the table until it returns, so the order is restored once, at the end.
 	template <typename Body> void seedShips(Body body, SeedCount &count)
 	{
 		std::lock_guard<std::mutex> lock(mtx);
@@ -685,8 +676,8 @@ public:
 	{
 		return binary.badge(mmsi, now);
 	}
-	// the station riding a vessel, -1 for none or one whose own share_loc keeps it home: for a
-	// caller without a server (the hub's tiles), inside the locked walk
+	// Caller holds mtx and has no server (the hub's tiles): the station riding a vessel, -1 for none or one
+	// whose own share_loc is off.
 	int stationHeld(uint32_t mmsi) const
 	{
 		const int id = stations.idFor(mmsi);

@@ -33,6 +33,11 @@
 #include "Parse.h"
 #include "Convert.h"
 
+namespace AIS
+{
+	struct Metric;
+}
+
 namespace Device
 {
 
@@ -109,6 +114,7 @@ namespace Device
 		bool isLost() const { return lost; }
 		virtual bool isConnected() { return true; }
 		virtual bool isReplay() { return false; }
+		virtual void report(std::vector<AIS::Metric> &) {}
 		// the connection counts of an input that dials a remote; null for the rest
 		virtual const IO::OutputStats *getConnectionStats() const { return nullptr; }
 
@@ -125,7 +131,7 @@ namespace Device
 				tuner_bandwidth = Util::Parse::Integer(arg, 0, 1000000);
 				break;
 			case AIS::KEY_SETTING_FREQOFFSET:
-				freq_offset = Util::Parse::Float(arg, -150, 150);
+				freq_offset = (FLOAT32)Util::Parse::Float(arg, -150, 150);
 				break;
 			case AIS::KEY_SETTING_FORMAT:
 			{
@@ -195,9 +201,8 @@ namespace Device
 		Type getDriver() { return DeviceType; }
 	};
 
-	// Stub base for devices whose backing library is not compiled into this build.
-	// Configuration is silently accepted (so shared configs don't break across builds);
-	// any attempt to actually start the device fails fast with a build-flag hint.
+	// For a device whose library is not compiled in: settings are silently accepted, so a shared config
+	// works across builds; starting it fails with a build-flag hint.
 	class Unavailable : public Device
 	{
 		std::string device_name;

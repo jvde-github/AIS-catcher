@@ -26,7 +26,7 @@ export default defineConfig({
     rollupOptions: {
       input: {
         script: path.resolve(__dirname, 'bootstrap.js'),
-        'control-app': path.resolve(__dirname, '../control/js/app.js'),
+        'control-app': path.resolve(__dirname, '../control/js/boot.js'),
       },
       output: {
         format: 'es',
@@ -39,17 +39,12 @@ export default defineConfig({
           // importing the other's entry point (which would run startup twice).
           if (id.includes('vite/preload-helper')) return 'preload';
           if (id.endsWith('/features/server-config/server-config.js')) return 'configuration';
-          // core/ and the packages are one chunk, shared by the viewer, its
-          // lazy tabs and the hub. A lazy tab imports the rest of the viewer
-          // from the chunk bootstrap.js loads, never from the entry the page
-          // names (script.js?hash=...), which the browser would run twice.
-          if (id.includes('/frontend/src/core/') || id.includes('/frontend/packages/')) return 'core';
-          if (id.includes('/frontend/src/overlays/pollingtile')) return 'core';
+          // Our own code is left to Rollup: what only the viewer uses goes with the viewer, what the hub uses too
+          // gets a chunk of its own, so the hub does not load the viewer's map and ship code. A lazy chunk never
+          // imports the entry a page names (script.js?hash=..., control-app.js?hash=...), which the browser
+          // would run twice: both entries only start the chunk that holds the app.
 
-          if (id.includes('node_modules/chart.js') ||
-              id.includes('node_modules/chartjs-plugin-annotation')) return 'chart';
           if (id.includes('node_modules/ol/')) return 'ol';
-          if (id.includes('node_modules/tabulator-tables')) return 'tabulator';
           if (id.includes('node_modules/marked')) return 'marked';
           if (id.includes('node_modules/ol-mapbox-style') || id.includes('node_modules/@maplibre') ||
               id.includes('node_modules/mapbox-to-css-font')) return 'mapbox-style';

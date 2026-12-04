@@ -22,9 +22,8 @@
 #include <utility>
 #include <vector>
 
-// The JS and CSS the station owner adds on top of the built-in viewer, plus the
-// "about" text. Loading is best-effort: a broken plugin is reported to the
-// frontend through the manifest rather than taking the viewer down.
+// The owner's JS and CSS on top of the built-in viewer, and the "about" text. Best-effort: a broken plugin
+// is reported to the frontend through the manifest and does not take the viewer down.
 class PluginStore
 {
 	std::string code;
@@ -36,7 +35,6 @@ class PluginStore
 	// version 0 means "no declared version" (CSS plugins).
 	std::vector<std::pair<std::string, int>> loaded_list;
 	std::vector<std::string> error_list;
-	std::vector<std::string> dir_list;
 
 public:
 	PluginStore() : code("\n\nfunction loadPlugins() {\n") {}
@@ -47,9 +45,7 @@ public:
 	// generated rather than read from disk (map tile sources)
 	void setAbout(const std::string &path);
 
-	// the function loadPlugins that runs them all, without its closing brace
-	const std::string &getCode() const { return code; }
-	// the same, closed: the plugins as one script
+	// the function loadPlugins that runs them all: the plugins as one script
 	std::string script() const { return code + "}\n"; }
 	const std::string &version() const;
 	const std::string &getStylesheets() const { return stylesheets; }
@@ -61,5 +57,4 @@ public:
 		return loaded_list;
 	}
 	const std::vector<std::string> &errors() const { return error_list; }
-	const std::vector<std::string> &dirs() const { return dir_list; }
 };

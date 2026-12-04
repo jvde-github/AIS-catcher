@@ -25,10 +25,7 @@
 
 namespace Services
 {
-	// The names the API gives what the tracker keeps as numbers, in the order
-	// of those numbers: a vessel's class, its MMSI type, its navigational
-	// status, whether its position held. The filters of /api/v1/vessels take
-	// the same names.
+	// the API's names, in the order of the tracker's numbers; the filters of /api/v1/vessels take the same names
 	extern const char *const VESSEL_CLASSES[];
 	extern const int N_VESSEL_CLASSES;
 	extern const char *const MMSI_TYPES[];
@@ -54,10 +51,8 @@ namespace Services
 		bool required, list;
 	};
 
-	// One resource of /api/v1, as the index, the OpenAPI document and the MCP
-	// tools describe it: the one place the API is written down. `response` names
-	// the schema of what it answers, `geojson` the one it answers with format=geojson;
-	// `area` marks what a server of an area (area_only) still offers.
+	// One resource of /api/v1, for the index, the OpenAPI document and the MCP tools. `response` names the schema
+	// of its answer, `geojson` the one with format=geojson; `area`: an area_only server offers it too.
 	struct Route
 	{
 		const char *path, *service, *id, *tag, *summary;
@@ -71,12 +66,15 @@ namespace Services
 	const std::vector<Route> &routes();
 	const Route *route(const std::string &path);
 
+	// where the OpenAPI document, index and paging links put the API: the server's public URL if any, else /api/v1
+	inline std::string apiBase(const std::string &public_url) { return public_url.empty() ? "/api/v1" : public_url; }
+	inline std::string apiRelative(const std::string &path) { return path.size() > 7 ? path.substr(7) : "/"; }
+
 	// the OpenAPI 3.1 document of the routes the given services offer
 	void writeOpenAPI(JSON::Writer &w, const std::vector<std::string> &services, const std::string &public_url = std::string(),
 					  bool area_only = false);
-	// a JSON Schema object of the named parameters of a route, for a tool's input
-	// `brief`: shorter descriptions by parameter name for a reader that pays for every word, the
-	// MCP tools; an empty one leaves the description out, a name not in it keeps the route's
+	// A JSON Schema object of a route's named parameters, for a tool's input. `brief`: shorter descriptions by
+	// name; an empty one leaves the description out, a name not in it keeps the route's
 	void writeInputSchema(JSON::Writer &w, const Route &r, const std::vector<std::string> &names,
 						  const std::map<std::string, std::string> &brief);
 }

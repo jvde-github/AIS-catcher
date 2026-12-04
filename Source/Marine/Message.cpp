@@ -57,12 +57,12 @@ namespace AIS
 		return check;
 	}
 
-	const std::string GPS::formatLatLon(float value, bool isLatitude) const
+	const std::string GPS::formatLatLon(double value, bool isLatitude) const
 	{
 		std::stringstream ss;
 
 		int degrees = static_cast<int>(std::abs(value));
-		float minutes = (std::abs(value) - degrees) * 60;
+		double minutes = (std::abs(value) - degrees) * 60;
 
 		ss << std::setfill('0') << std::setw(isLatitude ? 2 : 3) << std::abs(degrees);
 		ss << std::setfill('0') << std::setw(5) << std::fixed << std::setprecision(2) << minutes;
@@ -237,11 +237,11 @@ namespace AIS
 			*sp++ = 's';
 			char tmp[12];
 			int n = 0;
-			int v = station;
-			if (v < 0)
+			unsigned v = (unsigned)station;
+			if (station < 0)
 			{
 				*sp++ = '-';
-				v = -v;
+				v = 0u - v;
 			}
 			do
 			{
@@ -306,12 +306,10 @@ namespace AIS
 
 		int numBytes = (length + 7) / 8;
 
-		// Reserve worst case directly in `out`: header (≤23) + payload (numBytes)
-		// + optional CRC (2), each byte possibly doubled by escaping, plus the
-		// literal trailing '\n' framing terminator.
+		// Worst case: header (≤23), payload and CRC (2), each byte possibly doubled by escaping, and the final '\n'.
 		size_t base = out.size();
 		size_t worst = (23 + (size_t)numBytes + 2) * 2 + 1;
-		AISC_STRING_RESIZE_UNINIT(out, base + worst);
+		out.resize(base + worst);
 
 		char *const p0 = &out[base];
 		char *p = p0;
@@ -324,10 +322,7 @@ namespace AIS
 			else                { *p++ = (char)b; }
 		};
 
-		// Scan-and-copy in 8-byte chunks. Clean chunk: store all 8 bytes,
-		// advance. Trigger hit: store the bytes before it, emit the 2-byte
-		// escape, advance past the triggering byte. The <8-byte tail goes
-		// through `put` byte-by-byte (which handles its own escape).
+		// 8 bytes at a time: a clean chunk whole, else up to the byte that needs escaping. `put` does the tail.
 		auto put_seq = [&](const unsigned char *src, size_t len)
 		{
 			const unsigned char *s = src;
@@ -375,9 +370,8 @@ namespace AIS
 			flags |= 0x10;
 		*p++ = (char)flags;
 
-		// 8-byte timestamp (big-endian) as one bulk-escaped sequence, in microseconds:
-		// readers reject frames with flag bits they do not know, so nanoseconds (flag
-		// 0x20, which NMEA.cpp reads) wait until the hub ingress takes them
+		// 8-byte big-endian timestamp in microseconds: readers reject frames with flag bits they do not know,
+		// so nanoseconds (flag 0x20, which NMEA.cpp reads) wait until the hub ingress takes them
 		unsigned char ts_buf[8];
 		{
 			long long ts = (long long)(rxtime / 1000);
@@ -445,6 +439,25 @@ namespace AIS
 
 		if (mmsi() == 0)
 			return false;
+
+		// the latitude follows the longitude, one bit shorter; 181 and 91 degrees say not available
+		int at = 0, bits = 28, degree = 600000;
+		switch (type())
+		{
+		case 1: case 2: case 3: case 9: at = 61; break;
+		case 4: case 11: at = 79; break;
+		case 18: case 19: at = 57; break;
+		case 21: at = 164; break;
+		case 28: at = 44; break;
+		case 17: at = 40; bits = 18; degree = 600; break;
+		case 27: at = 44; bits = 18; degree = 600; break;
+		}
+		if (at)
+		{
+			const int lon = getInt(at, bits), lat = getInt(at + bits, bits - 1);
+			if ((std::abs(lon) > 180 * degree && lon != 181 * degree) || (std::abs(lat) > 90 * degree && lat != 91 * degree))
+				return false;
+		}
 
 		int expected = 0;
 		switch (type())
@@ -521,8 +534,8 @@ namespace AIS
 		constexpr int WORD_BITS = CHARS_PER * 8;
 
 		const int nchars = (len + 5) / 6;
-		// Upper bound; `last_nonspace` trims uninitialized tail past the terminator.
-		AISC_STRING_RESIZE_UNINIT(str, nchars);
+		// Upper bound; `last_nonspace` trims the tail past the terminator.
+		str.resize(nchars);
 		char *p = &str[0];
 		int n = 0, last_nonspace = 0;
 
@@ -644,7 +657,7 @@ namespace AIS
 		{
 			std::string &out = NMEA[s];
 			// Upper bound; trimmed to `i` after writing; interior bytes fully overwritten.
-			AISC_STRING_RESIZE_UNINIT(out, 128);
+			out.resize(128);
 			char *p = &out[0];
 
 			std::memcpy(p, "!AIVDM,X,X,X,X,", 11);

@@ -26,10 +26,8 @@
 #include <tuple>
 #include <unordered_set>
 
-// Where each ship is and has been: ten visits per ship, one place each. A
-// visit names its place by runtime id and nothing else; a place that leaves
-// the catalogue takes its visits with it. The DB feeds only validated
-// positions, so every fix here is a ship. Caller holds the DB lock.
+// Where each ship is and has been. Caller holds the DB lock and feeds only validated positions. A visit names
+// its place by runtime id only, so a place that leaves the catalogue takes its visits with it.
 class VisitTracker
 {
 public:
@@ -44,9 +42,7 @@ public:
 
 	struct Visit
 	{
-		// ENTERING and LEAVING are crossings seen once, waiting for the next fix
-		// to agree. Nobody outside sees an ENTERING visit; a LEAVING one is still
-		// inside.
+		// ENTERING and LEAVING wait for the next fix to agree: ENTERING is not shown yet, LEAVING is still inside
 		enum State : uint8_t
 		{
 			FREE,
@@ -246,11 +242,8 @@ public:
 				f(v);
 	}
 
-	// The places as found, with no crossing seen: a first fix, a fix after an
-	// hour of silence, a catalogue change. A visit the ship is no longer in
-	// ended when it was last seen; a place it is in now began now. Emit hears
-	// both, as inferences (entryTime and exitTime stay 0), so a record of the
-	// visits can be kept outside; the ticker shows only what was seen.
+	// The places as found, no crossing seen: a first fix, one after SILENT, a catalogue change. A visit left
+	// ended when the ship was last seen, a new one begins now; emit hears both with no entryTime or exitTime.
 	template <class Emit>
 	void refresh(uint32_t slot, const std::vector<uint32_t> &inside,
 				 std::time_t now, const PlaceIndex *index, Emit emit)
@@ -308,9 +301,9 @@ public:
 			r.stopped = stopped;
 			return;
 		}
-		const uint32_t elapsed = now - r.last;
+		const uint32_t elapsed = (uint32_t)(now - r.last);
 		const bool watchedStop = stopped && r.stopped && elapsed <= SAMPLE;
-		r.last = now;
+		r.last = (uint32_t)now;
 		r.stopped = stopped;
 		for (auto &v : r.visits)
 		{
@@ -335,7 +328,7 @@ public:
 				if (!in)
 				{
 					v.state = Visit::LEAVING;
-					v.exited = now;
+					v.exited = (uint32_t)now;
 				}
 			}
 			else if (in)
@@ -356,7 +349,7 @@ public:
 					if (auto *v = allocate(r, id, *index))
 					{
 						v->state = Visit::ENTERING;
-						v->entered = now;
+						v->entered = (uint32_t)now;
 					}
 		reindex(slot);
 	}
@@ -484,18 +477,18 @@ public:
 					any = true;
 					if (offsets[v.id] == UINT32_MAX)
 					{
-						offsets[v.id] = table.size();
+						offsets[v.id] = (uint32_t)table.size();
 						table.push_back(v.id);
 					}
 				}
 			count += any;
 		}
-		uint32_t n = table.size();
+		uint32_t n = (uint32_t)table.size();
 		put(out, n);
 		for (auto id : table)
 		{
 			const auto &uuid = index->entries[id].metadata->uuid;
-			uint32_t len = uuid.size();
+			uint32_t len = (uint32_t)uuid.size();
 			put(out, len);
 			out.write(uuid.data(), len);
 		}
@@ -600,8 +593,8 @@ public:
 				}
 				auto &v = records[slot].visits[next++];
 				v.id = ids[offset];
-				v.entered = stamp;
-				v.exited = exit;
+				v.entered = (uint32_t)stamp;
+				v.exited = (uint32_t)exit;
 				v.idle = idle;
 				v.state = state & 1 ? Visit::INSIDE : Visit::DONE;
 				// before version 3 only observed crossings were written

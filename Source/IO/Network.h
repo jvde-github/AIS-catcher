@@ -84,6 +84,8 @@ namespace IO
 		std::list<std::string> msg_list;
 		std::mutex msg_list_mutex;
 		int msg_count = 0, pos_count = 0, dropped_count = 0;
+		std::atomic<bool> failing{false};
+		std::string target() override { return url + '|' + stationid; }
 
 		static const size_t MSG_LIST_MAX = 100000;
 		bool dropped_warned = false;
@@ -111,6 +113,7 @@ namespace IO
 	public:
 		~HTTPStreamer() { Stop(); }
 		bool hasConnection() const override { return true; }
+		bool online() const override { return !failing; }
 		HTTPStreamer() : OutputMessage("HTTP"), url("http://127.0.0.1") { fmt = MessageFormat::JSON_FULL; }
 
 		Setting &applyKey(AIS::Keys key, const std::string &arg) override;
@@ -119,28 +122,31 @@ namespace IO
 		void Stop() override;
 	};
 
+	// sendFormatted() on the decoding thread only sends; poll() on the engine's loop looks
+	// the host up, again while that fails and every `reset` minutes
 	class UDPStreamer : public OutputMessage
 	{
 		SOCKET sock = -1;
-		struct addrinfo *address = NULL;
+		std::unique_ptr<Net::AddressInfo> address;
+		Net::Resolver resolver;
+		Net::Clock::time_point last_lookup;
+		std::mutex mtx;
 		std::string host = "127.0.0.1";
 		std::string port = "10110";
 		int reset = -1;
-		long last_reconnect = 0;
 		bool broadcast = false;
+		bool persistent = true;
 
-		void ResetIfNeeded();
-		bool applySocketOptions();
+		int failures = 0;
+		std::atomic<bool> up{false}; // it has a socket to send on: false while its host is not found
 
-		bool readyToSend() override
-		{
-			ResetIfNeeded();
-			return true;
-		}
+		std::string open(std::unique_ptr<Net::AddressInfo> found);
+		std::string target() override { return host + ':' + port; }
 
 		void sendFormatted(const char *data, int len, const AIS::Message *, TAG &) override
 		{
-			if (sock != -1 && sendto(sock, data, len, 0, address->ai_addr, (int)address->ai_addrlen) > 0)
+			std::lock_guard<std::mutex> lock(mtx);
+			if (sock != -1 && sendto(sock, data, len, 0, address->get()->ai_addr, (int)address->get()->ai_addrlen) > 0)
 				stats.bytes_out += len;
 			else
 				stats.dropped++;
@@ -157,6 +163,8 @@ namespace IO
 
 		void Start() override;
 		void Stop() override;
+		void poll() override;
+		bool online() const override { return up; }
 	};
 
 	// an output over one connection: sendFormatted() on the decoding thread only sends,
@@ -183,10 +191,12 @@ namespace IO
 
 		// after each step of the connection, under the lock
 		virtual void polled() {}
+		std::string target() override { return tcp.getHost() + ':' + tcp.getPort(); }
 
 	public:
 		SessionStreamer(const std::string &type) : OutputMessage(type) {}
 		bool hasConnection() const override { return true; }
+		bool online() const override { return stats.connected.get() != 0; }
 
 		void Stop() override
 		{
@@ -235,12 +245,12 @@ namespace IO
 		Protocol::Hub hub;
 
 		static const int KEEPALIVE_S = 300;
-		Protocol::Clock::time_point last_send;
+		Net::Clock::time_point last_send;
 
 		void sendFormatted(const char *data, int len, const AIS::Message *, TAG &) override
 		{
 			std::lock_guard<std::mutex> lock(mtx);
-			last_send = Protocol::Clock::now();
+			last_send = Net::Clock::now();
 			sendLocked(data, len);
 		}
 
@@ -258,10 +268,12 @@ namespace IO
 	class TCPlistenerStreamer : public OutputMessage, public IO::TCPServer
 	{
 		int port = 5010;
+		std::string target() override { return std::to_string(port); }
 
 		void sendFormatted(const char *data, int len, const AIS::Message *, TAG &) override
 		{
-			SendAll(data, len);
+			if (stats.connected.get())
+				SendAll(data, len);
 		}
 
 	public:
@@ -283,9 +295,16 @@ namespace IO
 		Protocol::MQTT mqtt;
 		Protocol::TLS tls;
 		Protocol::WebSocket ws;
+#if defined(__linux__) && !defined(__ANDROID__)
+		Protocol::SocketCAN can;
+#endif
+		Protocol::N2KNode node;
 
 		Util::TemplateString topic_template;
 		std::string topic_buf;
+
+		// two feeds to one broker differ in their topic
+		std::string target() override { return SessionStreamer::target() + '|' + topic_template.text(); }
 
 		void sendFormatted(const char *data, int len, const AIS::Message *msg, TAG &tag) override
 		{
@@ -302,7 +321,7 @@ namespace IO
 		}
 
 	public:
-		MQTTStreamer() : SessionStreamer("MQTT"), topic_template("ais/data")
+		MQTTStreamer(const std::string &type = "MQTT") : SessionStreamer(type), topic_template("ais/data")
 		{
 			session = &tcp;
 			fmt = MessageFormat::JSON_FULL;
@@ -313,5 +332,24 @@ namespace IO
 		void Start() override;
 
 		Setting &applyKey(AIS::Keys key, const std::string &arg) override;
+	};
+
+	// the AIS messages as NMEA 2000 on a CAN interface of this machine: -Q can://<interface>
+	class N2KStreamer : public MQTTStreamer
+	{
+	public:
+		N2KStreamer() : MQTTStreamer("NMEA2000")
+		{
+			applyKey(AIS::KEY_SETTING_HOST, "can0");
+			applyKey(AIS::KEY_SETTING_PROTOCOL, "CAN");
+		}
+
+		Setting &applyKey(AIS::Keys key, const std::string &arg) override
+		{
+			return MQTTStreamer::applyKey(key == AIS::KEY_SETTING_DEVICE ? AIS::KEY_SETTING_HOST : key, arg);
+		}
+
+		bool hasConnection() const override { return false; }
+		bool online() const override { return true; }
 	};
 }

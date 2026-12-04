@@ -30,13 +30,11 @@
 
 namespace Services
 {
-	// The viewer's files and its own endpoints: not the API, undocumented and
-	// changed with the viewer. It answers only for what it has, so /api/v1 on the
-	// same server gets everything else.
+	// The viewer's files and its own, undocumented endpoints. It answers only for these: the rest is /api/v1's.
 	class Ui : public Service
 	{
 	public:
-		Ui(const Context &context, std::function<int()> clients);
+		Ui(const Context &context);
 
 		int scope(const Request &request) const override;
 		bool handle(const Request &request, Response &response) override;
@@ -58,7 +56,6 @@ namespace Services
 		};
 		std::vector<Tiles> maps;
 		std::function<SystemFacts()> facts;
-		std::function<int()> clients;
 		// the station the page draws: the one in focus, or the only one, when it shares where it is
 		bool drawnStation(const std::vector<int> &focus, StationRegistry::Station &at);
 		void openTiles(const std::vector<std::string> &lists, bool overlay, bool mbtiles);
@@ -71,9 +68,8 @@ namespace Services
 		std::string configVersion();
 		bool viewerData(const Request &request, Response &response);
 		std::string statJSON(const std::vector<int> &focus, const DB::Keep &keep);
-		// The stations the page looks through, by the `stations` it sends: their
-		// numbers, separated by commas; none, or -1, for all. Its ships are those
-		// they heard within the time a ship stays on the map.
+		// The stations in the page's `stations`, numbers separated by commas; none, or -1, for all. Its ships are
+		// those they heard within the time a ship stays on the map.
 		std::vector<int> focusOf(const Request &request);
 		// whose figures the page reads: the stations in focus, else the server's
 		// stations; empty for everything

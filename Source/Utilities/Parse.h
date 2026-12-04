@@ -36,7 +36,6 @@ namespace Util
 		static bool Protocol(std::string str, PROTOCOL &protocol);
 		static bool OutputFormat(std::string str, MessageFormat &out);
 		static std::string DeviceTypeString(Type type);
-		static std::time_t DateTime(const std::string &datetime);
 		static bool Switch(const std::string &arg);
 		static bool Switch(std::string arg, const std::string &TrueString, const std::string &FalseString);
 		static bool AutoInteger(std::string arg, int min, int max, int &val);
@@ -50,6 +49,8 @@ namespace Util
 		static std::string URLWithoutCredentials(const std::string &url);
 		// as a log may show it: scheme, host and port, no credentials, path or query
 		static std::string URLForLog(const std::string &url);
+		// no control character: what may go into a header or a request line
+		static bool Printable(const std::string &s);
 		static std::string PercentDecode(const std::string &s);
 		// a query or form value: '+' a space, then percent-decoded
 		static std::string FormDecode(const std::string &s);

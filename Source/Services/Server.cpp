@@ -38,6 +38,7 @@ namespace Services
 				   std::function<SystemFacts()> system)
 		: spec_(spec), tracker(tracker), stations(std::move(stations)), system(std::move(system))
 	{
+		setStats(&traffic_);
 		build();
 	}
 
@@ -127,7 +128,7 @@ namespace Services
 #ifdef HASWEBVIEWER
 		if (spec_.ui)
 		{
-			services.push_back(std::unique_ptr<Service>(new Ui(context, [this] { return numberOfClients(); })));
+			services.push_back(std::unique_ptr<Service>(new Ui(context)));
 			if (spec_.viewer.realtime)
 			{
 				messages.reset(new MessageStream(*this, !spec_.viewer.decoder));
@@ -179,9 +180,8 @@ namespace Services
 		return true;
 	}
 
-	// The key a request names in its Authorization header, found by its hash; null when it
-	// names none of this server's. The hashes are compared, never the keys, so a lookup's
-	// timing says nothing of a key.
+	// The key the Authorization header names, null for none of this server's. Found by its hash, never compared
+	// itself, so a lookup's timing says nothing of a key.
 	const ApiKey *Server::keyOf(const std::string &authorization) const
 	{
 		static const std::string bearer = "bearer ";
@@ -195,10 +195,9 @@ namespace Services
 		return it == keys_.end() ? nullptr : &it->second;
 	}
 
-	// Whether a request to a service of `scope` may go on with `key`, the key
-	// it names; when not, the answer that says why. A server without keys is
-	// this machine's own or declared public, and admits everything; one with
-	// keys admits nothing guarded without a key that has the scope.
+	// Whether a request for `scope` may go on with `key`; when not, the answer that says why. A server without
+	// keys is this machine's own or declared public, and admits everything; one with keys admits nothing
+	// guarded without a key that has the scope.
 	bool Server::admit(int scope, const Services::Request &request, const ApiKey *key, Services::Response &response) const
 	{
 		if (!scope || !keyed())
@@ -296,7 +295,7 @@ namespace Services
 				continue;
 			const std::string methods = s->methods(request);
 			std::string header = "Allow: " + methods + ", OPTIONS";
-			if (!localBind())
+			if (!spec_.local())
 				header += "\r\nAccess-Control-Allow-Origin: *\r\nAccess-Control-Allow-Methods: " + methods +
 						  "\r\nAccess-Control-Allow-Headers: Authorization, Content-Type\r\nAccess-Control-Max-Age: 86400";
 			Response(c, "text/plain", std::string(), IO::Reply(204).with(header));
@@ -357,7 +356,7 @@ namespace Services
 		IO::Reply reply(response.status);
 		reply.header = response.header;
 		reply.cache = response.cache;
-		reply.cors = response.cors && !localBind();
+		reply.cors = response.cors && !spec_.local();
 		if (response.stream)
 			upgradeSSE(c, response.stream, response.stream_topic, response.stream_backlog);
 		else if (response.raw)

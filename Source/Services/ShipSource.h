@@ -25,9 +25,8 @@
 
 namespace Services
 {
-	// Where the API's walk over the ships comes from: the ship table under its lock, or a copy a
-	// program built on AIS-catcher keeps for its readers, as the hub does for its tiles. The rows
-	// of a page are read from the table either way; the walk decides which ships make the page.
+	// The ships the API walks to make a page: the table's under its lock, or a copy a program built on
+	// AIS-catcher keeps, as the hub does for its tiles. The rows are read from the table either way.
 	struct ShipSource
 	{
 		// degrees; west > east crosses the antimeridian

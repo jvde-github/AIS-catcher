@@ -12,6 +12,7 @@
 #
 # Options:
 #   -p, --package    Install from pre-built package (faster, recommended)
+#   -u, --update     Update and keep the installed mode, package or source build
 #   -i, --interactive Source build with interactive feature selection
 #   --no-systemd     Skip systemd service installation (useful for containers)
 #   -h, --help       Display this help message
@@ -35,9 +36,12 @@ AIS-catcher Installation Script
 Usage: sudo $0 [OPTIONS]
 
 Options:
-  -p, --package              Install from pre-built package (faster, recommended)
+  -p, --package              Install from pre-built package (faster, recommended); builds from source when this system has none
+  --package-file FILE        Install this .deb or .rpm instead of downloading one; no source fallback
   -i, --interactive          Source build with interactive feature selection (forces source path)
   -b, --branch               Specify git branch to clone (default: main)
+  -u, --update               Update and keep what is installed: managed or manual mode, package or source build,
+                             and a stopped service stays stopped. Add -p for the package or -b main for a source build
   -M, --managed              Run the service in managed mode (-E ${MANAGED_CONFIG_FILE} ${MANAGED_BIND})
   --no-systemd               Skip systemd service installation (useful for containers)
   --no-user                  Skip user creation and run as root (useful for containers)
@@ -49,6 +53,7 @@ Options:
 
 Examples:
   sudo $0 --package                    # Install from pre-built package
+  sudo $0 --update                     # Update, keeping the mode and the package or source build
   sudo $0                              # Build and install from source (main branch)
   sudo $0 -i                           # Source build, asks per-feature what to include
   sudo $0 -b develop                   # Build from develop branch
@@ -81,13 +86,14 @@ require_root() {
 
 # Constants
 SCRIPT_NAME=$(basename "$0")
+# from curl | bash or bash <(curl ...), $0 is bash or /dev/fd/63: the log and the hints take the script's own name
+[[ "$SCRIPT_NAME" =~ ^(-?bash|sh|[0-9]+)$ ]] && SCRIPT_NAME="aiscatcher-install"
 readonly SCRIPT_NAME
 LOG_FILE="/var/log/${SCRIPT_NAME%.*}.log"
 readonly LOG_FILE
 readonly CONFIG_DIR="/etc/AIS-catcher"
 readonly PLUGIN_DIR="${CONFIG_DIR}/plugins"
 readonly DBMS_DIR="${CONFIG_DIR}/DBMS"
-readonly README_DIR="${CONFIG_DIR}/README"
 readonly LIB_DIR="/usr/lib/ais-catcher"
 readonly CONFIG_FILE="${CONFIG_DIR}/config.json"
 readonly CMD_FILE="${CONFIG_DIR}/config.cmd"
@@ -108,6 +114,9 @@ readonly MAKE_JOBS
 
 # Global variables
 INSTALL_PACKAGE=false
+SOURCE_REQUESTED=false
+UPDATE=false
+PACKAGE_FILE=""
 INTERACTIVE=false
 SKIP_SYSTEMD=false
 SKIP_USER=false
@@ -125,7 +134,7 @@ DEB_TMP_DIR=""
 
 # User-facing CMake feature toggles (defaults mirror CMakeLists.txt option() lines).
 # Infrastructure libs (SOXR, SAMPLERATE, ZLIB, OPENSSL) and link-style toggles
-# (RTLSDR_STATIC, HYDRASDR_STATIC, ARMV6, RBIT) are intentionally not exposed
+# (RTLSDR_STATIC, HYDRASDR_STATIC, RBIT) are intentionally not exposed
 # interactively — they stay at their CMake defaults.
 FEATURE_RTLSDR=ON
 FEATURE_AIRSPY=ON
@@ -134,13 +143,11 @@ FEATURE_HACKRF=ON
 FEATURE_HYDRASDR=ON
 FEATURE_SDRPLAY=ON
 FEATURE_SOAPYSDR=OFF
-FEATURE_ZMQ=ON
-FEATURE_NMEA2000=ON
 FEATURE_PSQL=ON
 FEATURE_SQLITE=ON
 FEATURE_WEBVIEWER=ON
 
-readonly FEATURES=(RTLSDR AIRSPY AIRSPYHF HACKRF HYDRASDR SDRPLAY SOAPYSDR ZMQ NMEA2000 PSQL SQLITE WEBVIEWER)
+readonly FEATURES=(RTLSDR AIRSPY AIRSPYHF HACKRF HYDRASDR SDRPLAY SOAPYSDR PSQL SQLITE WEBVIEWER)
 
 # Color constants (using ANSI escape codes)
 if [[ -t 1 ]]; then
@@ -197,18 +204,14 @@ log() {
     printf '[%s] [%s] %s\n' "${timestamp}" "${level}" "$*" >> "$LOG_FILE"
 }
 
-# Error handler
+# Error handler; to stderr, so that inside a $(...) the message is shown and not taken as the value
 error_exit() {
-    log "ERROR" "$1"
+    log "ERROR" "$1" >&2
     exit 1
 }
 
-# Runs on every exit, also after Ctrl-C: a service stopped for the installation is put back
+# Runs on every exit, also after Ctrl-C. The service runs on through the installation, so there is nothing to put back
 cleanup() {
-    if [[ -n "$SERVICE_STATE" ]]; then
-        log "WARN" "Installation did not finish; restoring the service's state"
-        restore_service_state || log "WARN" "Failed to restore service state"
-    fi
     log "INFO" "Cleaning up temporary directory ${TMP_DIR}"
     rm -rf "$TMP_DIR"
     if [[ -n "$DEB_TMP_DIR" ]]; then
@@ -257,8 +260,6 @@ interactive_feature_select() {
 
     echo
     echo -e "${COLOR_BOLD}Inputs / outputs${COLOR_RESET}"
-    FEATURE_ZMQ=$(prompt_yes_no      "  ZMQ (-z input / ZMQ output)"          "$FEATURE_ZMQ")
-    FEATURE_NMEA2000=$(prompt_yes_no "  NMEA2000 socketCAN (-i / -I)"         "$FEATURE_NMEA2000")
     FEATURE_PSQL=$(prompt_yes_no     "  PostgreSQL output (-D)"               "$FEATURE_PSQL")
     FEATURE_SQLITE=$(prompt_yes_no   "  SQLite (offline map tiles and -D output)" "$FEATURE_SQLITE")
 
@@ -329,12 +330,11 @@ handle_reboot_setting() {
     fi
 
     if [[ "$SET_REBOOT" == "true" ]]; then
+        # a service installed before the watchdog existed has neither its script nor its unit
+        install_reboot_script
         sed_replace_or_insert StartLimitBurst    "${REBOOT_BURST}"    Unit "$SERVICE_FILE"
         sed_replace_or_insert StartLimitIntervalSec "${REBOOT_INTERVAL}" Unit "$SERVICE_FILE"
-        # Add OnFailure= if not already present
-        if ! grep -q "^OnFailure=" "$SERVICE_FILE"; then
-            sed -i "/^After=network.target/a OnFailure=${REBOOT_SERVICE_NAME}" "$SERVICE_FILE"
-        fi
+        sed_replace_or_insert OnFailure "${REBOOT_SERVICE_NAME}" Unit "$SERVICE_FILE"
         log "INFO" "Reboot on failure enabled (burst: ${REBOOT_BURST}, interval: ${REBOOT_INTERVAL}s)"
     else
         sed_replace_or_insert StartLimitBurst    0 Unit "$SERVICE_FILE"
@@ -406,7 +406,7 @@ pkg_update() {
 
 pkg_install() {
     if [[ "$PKG_MANAGER" == "apt" ]]; then
-        DEBIAN_FRONTEND=noninteractive apt-get install -y \
+        DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
             -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold "$@"
     else
         dnf -y install "$@"
@@ -450,6 +450,8 @@ get_system_info() {
         arch=$(uname -m) || error_exit "Failed to determine system architecture (uname -m)"
     else
         arch=$(dpkg --print-architecture) || error_exit "Failed to determine system architecture (dpkg --print-architecture)"
+        # the armhf packages are built for ARMv7: a Pi Zero or Pi 1 has no package and builds from source
+        [[ "$arch" == "armhf" && "$(uname -m)" == "armv6l" ]] && arch="armv6l"
     fi
 
     echo "${os}_${version}_${arch}"
@@ -465,8 +467,7 @@ get_system_info() {
 install_source_build_dependencies() {
     local required_deps optional_deps=""
     if [[ "$PKG_MANAGER" == "apt" ]]; then
-        required_deps="git cmake build-essential pkg-config libssl-dev zlib1g-dev libusb-1.0-0-dev curl"
-        [[ "$FEATURE_ZMQ"      == "ON" ]] && optional_deps+=" libzmq3-dev"
+        required_deps="git cmake build-essential pkg-config libssl-dev zlib1g-dev libusb-1.0-0-dev"
         [[ "$FEATURE_PSQL"     == "ON" ]] && optional_deps+=" libpq-dev"
         [[ "$FEATURE_SQLITE"   == "ON" ]] && optional_deps+=" libsqlite3-dev"
         [[ "$FEATURE_AIRSPY"   == "ON" ]] && optional_deps+=" libairspy-dev"
@@ -474,8 +475,7 @@ install_source_build_dependencies() {
         [[ "$FEATURE_HACKRF"   == "ON" ]] && optional_deps+=" libhackrf-dev"
         [[ "$FEATURE_SOAPYSDR" == "ON" ]] && optional_deps+=" libsoapysdr-dev"
     else
-        required_deps="git cmake gcc-c++ make pkgconf-pkg-config openssl-devel zlib-devel libusb1-devel curl"
-        [[ "$FEATURE_ZMQ"      == "ON" ]] && optional_deps+=" zeromq-devel"
+        required_deps="git cmake gcc-c++ make pkgconf-pkg-config openssl-devel zlib-devel libusb1-devel"
         [[ "$FEATURE_PSQL"     == "ON" ]] && optional_deps+=" libpq-devel"
         [[ "$FEATURE_SQLITE"   == "ON" ]] && optional_deps+=" sqlite-devel"
         [[ "$FEATURE_AIRSPY"   == "ON" ]] && optional_deps+=" airspyone_host-devel"
@@ -485,13 +485,16 @@ install_source_build_dependencies() {
     fi
 
     log "INFO" "Installing required build dependencies: $required_deps"
-    pkg_install $required_deps || error_exit "Failed to install required dependencies"
+    pkg_install $required_deps || error_exit "Failed to install the build dependencies; AIS-catcher was left as it was. If apt was busy with another update, run the installer again in a few minutes"
 
     if [[ -n "$optional_deps" ]]; then
         log "INFO" "Installing optional dependencies (failures allowed):$optional_deps"
+        # a package this release lacks only costs its feature; apt busy with another update stops the installation
         for pkg in $optional_deps; do
-            if pkg_install "$pkg"; then
+            if pkg_install "$pkg" 2>&1 | tee "$TMP_DIR/optional.log"; then
                 log "INFO" "Installed $pkg"
+            elif grep -qE "Could not get lock|Unable to acquire the dpkg" "$TMP_DIR/optional.log"; then
+                error_exit "apt became busy with another update; AIS-catcher was left as it was. Run the installer again in a few minutes"
             else
                 log "WARN" "Could not install $pkg - corresponding feature may be unavailable"
             fi
@@ -518,27 +521,13 @@ install_librtlsdr_from_source() {
 # Install libhydrasdr from source
 install_libhydrasdr_from_source() {
     log "INFO" "Installing libhydrasdr from source"
-    git clone https://github.com/hydrasdr/rfone_host.git --depth 1 || error_exit "Failed to clone rfone_host repository"
-    cd rfone_host/libhydrasdr || error_exit "Failed to change directory to rfone_host/libhydrasdr"
+    git clone https://github.com/hydrasdr/hydrasdr-host.git --depth 1 || error_exit "Failed to clone hydrasdr-host repository"
+    cd hydrasdr-host/libhydrasdr || error_exit "Failed to change directory to hydrasdr-host/libhydrasdr"
     mkdir build && cd build || error_exit "Failed to create and enter build directory"
     cmake .. -DCMAKE_INSTALL_PREFIX="${LIB_DIR}" -DINSTALL_UDEV_RULES=ON || error_exit "Failed to run cmake"
     make -j"$MAKE_JOBS" || error_exit "Failed to build libhydrasdr"
     make install || error_exit "Failed to install libhydrasdr"
     cd ../../.. || error_exit "Failed to return to parent directory"
-}
-
-# Install NMEA2000 library from source
-install_nmea2000_from_source() {
-    log "INFO" "Building NMEA2000 library from source"
-    git clone https://github.com/jvde-github/NMEA2000.git --depth 1 || error_exit "Failed to clone NMEA2000 repository"
-    cd NMEA2000/src || error_exit "Failed to change directory to NMEA2000/src"
-    
-    # Build as static library
-    log "INFO" "Building NMEA2000 as static library"
-    g++ -O3 -c N2kMsg.cpp N2kStream.cpp N2kMessages.cpp N2kTimer.cpp NMEA2000.cpp N2kGroupFunctionDefaultHandlers.cpp N2kGroupFunction.cpp -I. || error_exit "Failed to compile NMEA2000"
-    ar rcs libnmea2000.a *.o || error_exit "Failed to create NMEA2000 static library"
-    
-    cd ../.. || error_exit "Failed to return to parent directory"
 }
 
 # Install SDR libraries from source (only for source build).
@@ -552,8 +541,11 @@ install_sdr_libraries_from_source() {
     [[ "$FEATURE_RTLSDR"   == "ON" ]] && install_librtlsdr_from_source
     [[ "$FEATURE_HYDRASDR" == "ON" ]] && install_libhydrasdr_from_source
 
-    # NMEA2000 library (built only if the feature is enabled)
-    [[ "$FEATURE_NMEA2000" == "ON" ]] && install_nmea2000_from_source
+    # their udev rules take hold now, as the packages' postinst does, not at the next plug-in or reboot
+    if command -v udevadm &>/dev/null; then
+        udevadm control --reload-rules 2>/dev/null || true
+        udevadm trigger --subsystem-match=usb 2>/dev/null || true
+    fi
 
     # Explicit success: under `set -e`, a trailing `[[ ]] && fn` whose test is
     # false makes the whole function return 1 (the && short-circuits, leaving
@@ -569,8 +561,8 @@ build_ais_catcher_from_source() {
     git clone https://github.com/jvde-github/AIS-catcher.git --depth 1 --branch "${BRANCH}" || error_exit "Failed to download AIS-catcher (branch: ${BRANCH})"
     cd AIS-catcher
 
-    # Set environment variables to find custom libraries
-    export PKG_CONFIG_PATH="${LIB_DIR}/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
+    # Set environment variables to find custom libraries; Fedora's GNUInstallDirs puts them in lib64 on 64-bit
+    export PKG_CONFIG_PATH="${LIB_DIR}/lib64/pkgconfig:${LIB_DIR}/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
     export CMAKE_PREFIX_PATH="${LIB_DIR}:${CMAKE_PREFIX_PATH:-}"
     
     # Build with rpath to custom library directory
@@ -578,17 +570,9 @@ build_ais_catcher_from_source() {
 
     local cmake_args=(
         -DCMAKE_BUILD_TYPE=Release
-        -DCMAKE_INSTALL_RPATH="${LIB_DIR}/lib;${LIB_DIR}"
-        -DCMAKE_BUILD_RPATH="${LIB_DIR}/lib;${LIB_DIR}"
+        -DCMAKE_INSTALL_RPATH="${LIB_DIR}/lib64;${LIB_DIR}/lib;${LIB_DIR}"
+        -DCMAKE_BUILD_RPATH="${LIB_DIR}/lib64;${LIB_DIR}/lib;${LIB_DIR}"
     )
-
-    # Only point at the source-built NMEA2000 archive when that feature is enabled.
-    if [[ "$FEATURE_NMEA2000" == "ON" ]]; then
-        cmake_args+=(
-            -DNMEA2000_INCLUDE="${TMP_DIR}/NMEA2000/src"
-            -DNMEA2000_LIB="${TMP_DIR}/NMEA2000/src/libnmea2000.a"
-        )
-    fi
 
     # Per-feature toggles (mirror CMakeLists.txt option() names).
     local f vname
@@ -598,13 +582,13 @@ build_ais_catcher_from_source() {
     done
 
     cmake .. "${cmake_args[@]}" || error_exit "Failed to run cmake"
-    make -j"$MAKE_JOBS" || error_exit "Failed to build AIS-catcher"
+    make -j"$MAKE_JOBS" || error_exit "Failed to build AIS-catcher; the installed version keeps running"
     
     cd ../..
     install -m 755 AIS-catcher/build/AIS-catcher /usr/bin/AIS-catcher || error_exit "Failed to install AIS-catcher executable"
 }
 
-# Install additional files (plugins, DBMS, README, LICENSE) from source
+# Install additional files (plugins, DBMS) from source
 install_source_additional_files() {
     # Ensure the config directory exists before copying files into it.
     # Do not rely on mkdir -p "$PLUGIN_DIR" creating the parent as a side-effect.
@@ -617,13 +601,6 @@ install_source_additional_files() {
     log "INFO" "Installing DBMS"
     mkdir -p "$DBMS_DIR" || error_exit "Failed to create DBMS directory"
     cp --remove-destination "${TMP_DIR}/AIS-catcher/Source/DBMS/create_pg.sql" "${TMP_DIR}/AIS-catcher/Source/DBMS/create_sqlite.sql" "$DBMS_DIR" || error_exit "Failed to copy DBMS"
-
-    log "INFO" "Installing README"
-    mkdir -p "$README_DIR" || error_exit "Failed to create README directory"
-    cp --remove-destination "${TMP_DIR}/AIS-catcher/README.md" "$README_DIR" || error_exit "Failed to copy README"
-
-    log "INFO" "Copying LICENSE"
-    cp --remove-destination "${TMP_DIR}/AIS-catcher/LICENSE" /etc/AIS-catcher/LICENSE || error_exit "Failed to copy LICENSE"
 }
 
 ################################################################################
@@ -668,7 +645,7 @@ check_package_availability() {
     )
 
     for package in "${packages[@]}"; do
-        if [[ $package == *"$system_info"* ]]; then
+        if [[ "$package" == "ais-catcher_${system_info}."* ]]; then
             echo "$package"
             return 0
         fi
@@ -687,16 +664,39 @@ download_and_install_pkg() {
     log "INFO" "Installing AIS-catcher from package: $package"
 
     # chmod 755 so apt's _apt sandbox user can read the .deb; global so the EXIT trap cleans it.
-    DEB_TMP_DIR=$(mktemp -d)
+    DEB_TMP_DIR=$(mktemp -d) || return 1
     chmod 755 "$DEB_TMP_DIR"
 
-    # Download the package
-    log "INFO" "Downloading package..."
-    if ! curl -fsL -o "$DEB_TMP_DIR/$(basename "$download_url")" "$download_url"; then
-        rm -rf "$DEB_TMP_DIR"; DEB_TMP_DIR=""
-        log "WARN" "Failed to download package"
-        return 1
+    # a package file is installed as given: there is no checksum to check it against
+    local attempt expected actual
+    if [ -n "$PACKAGE_FILE" ]; then
+        cp "$PACKAGE_FILE" "$DEB_TMP_DIR/$package" || { rm -rf "$DEB_TMP_DIR"; DEB_TMP_DIR=""; return 1; }
     fi
+    # Download the package and check it against its .sha256 on the release
+    for attempt in 1 2; do
+        [ -n "$PACKAGE_FILE" ] && break
+        log "INFO" "Downloading package..."
+        if ! curl -fsL -o "$DEB_TMP_DIR/$package" "$download_url"; then
+            rm -rf "$DEB_TMP_DIR"; DEB_TMP_DIR=""
+            log "WARN" "Failed to download package"
+            return 1
+        fi
+        expected=$(curl -fsL "$download_url.sha256" 2>/dev/null | awk '{print $1}') || expected=""
+        actual=$(sha256sum "$DEB_TMP_DIR/$package" | awk '{print $1}')
+        if [ -z "$expected" ]; then
+            log "WARN" "No checksum published for $package: installing it unverified"
+            break
+        elif [ "$expected" = "$actual" ]; then
+            log "INFO" "Checksum verified (sha256 $actual)"
+            break
+        elif [ "$attempt" = 2 ]; then
+            rm -rf "$DEB_TMP_DIR"; DEB_TMP_DIR=""
+            log "WARN" "Checksum mismatch for $package: not installed"
+            return 1
+        fi
+        log "WARN" "Checksum mismatch for $package, the release may be updating: trying again in 30 seconds"
+        sleep 30
+    done
 
     # Ensure the downloaded file has correct permissions
     chmod 644 "$DEB_TMP_DIR/$package"
@@ -704,13 +704,14 @@ download_and_install_pkg() {
     log "INFO" "Installing package and dependencies..."
     local install_success=false
     if [[ "$package" == *.rpm ]]; then
-        if dnf -y install "$DEB_TMP_DIR/$package"; then
+        # dnf skips a version already installed, also when a source build replaced its binary
+        if dnf -y install "$DEB_TMP_DIR/$package" && { binary_from_package || dnf -y reinstall "$DEB_TMP_DIR/$package"; }; then
             install_success=true
             log "INFO" "Package installed successfully"
         fi
     else
         # Use --allow-downgrades to handle version conflicts and better error handling
-        local apt_opts=(-y --allow-downgrades -o Dpkg::Options::=--force-confnew)
+        local apt_opts=(-y --reinstall --allow-downgrades -o Dpkg::Options::=--force-confnew)
         if DEBIAN_FRONTEND=noninteractive apt-get install "${apt_opts[@]}" "$DEB_TMP_DIR/$package"; then
             install_success=true
             log "INFO" "Package installed successfully"
@@ -737,24 +738,30 @@ download_and_install_pkg() {
 
 # Resolve which pre-built package to use for this system and drive download_and_install_pkg.
 install_package_method() {
+    # errexit is off in here (the caller tests the result), so each failure is caught by hand.
+    # A system that cannot be identified has no package, unless the package was given
     local system_info
-    system_info=$(get_system_info)
+    system_info=$(get_system_info) || [ -n "$PACKAGE_FILE" ] || return 2
     log "INFO" "Detected system: $system_info"
 
     # Declare separately so the assignment exit-code is not masked by 'local'.
     local package
-    package=$(check_package_availability "$system_info") || true
+    if [ -n "$PACKAGE_FILE" ]; then
+        package=$(basename "$PACKAGE_FILE")
+    else
+        package=$(check_package_availability "$system_info") || true
+    fi
 
     if [ -z "$package" ]; then
-        log "WARN" "No pre-built package available for $system_info"
-        return 1
+        log "INFO" "No pre-built package available for $system_info"
+        return 2
     fi
 
     log "INFO" "Package available: $package"
 
     # Install minimal dependencies for package installation (skip if curl is
     # already present — on Fedora, installing curl over curl-minimal conflicts)
-    if ! command -v curl &>/dev/null; then
+    if [ -z "$PACKAGE_FILE" ] && ! command -v curl &>/dev/null; then
         log "INFO" "Installing minimal dependencies for package installation"
         pkg_install curl || error_exit "Failed to install minimal dependencies"
     fi
@@ -784,6 +791,17 @@ setup_aiscatcher_user() {
         log "INFO" "User aiscatcher already exists"
     fi
     
+    # The receivers' udev rules need plugdev, which Fedora lacks; udev looks it up when it loads them
+    if ! getent group plugdev &>/dev/null; then
+        log "INFO" "Creating plugdev group"
+        if groupadd --system plugdev; then
+            udevadm control --reload-rules 2>/dev/null || true
+            udevadm trigger --subsystem-match=usb 2>/dev/null || true
+        else
+            log "WARN" "Failed to create plugdev group"
+        fi
+    fi
+
     # Add user to necessary groups for SDR device access
     for group in plugdev dialout; do
         if getent group "$group" &>/dev/null; then
@@ -829,6 +847,9 @@ setup_configuration() {
 EOF
     fi
 
+    # managed mode keeps its configuration in aiscatcher.json; a later run without -M writes these two
+    [[ "$MANAGED" == true ]] && return 0
+
     if [[ ! -f "$CONFIG_FILE" && ! -L "$CONFIG_FILE" ]]; then
         echo '{"config":"aiscatcher","version":1,"screen":0,"verbose":true,"verbose_time":60,"sharing":true,"udp":[],"tcp":[],"server":{"active":false,"plugin_dir":"/etc/AIS-catcher/plugins","cdn":"/etc/AIS-catcher/webassets","file":"/etc/AIS-catcher/stat.bin","realtime":false,"geojson":false,"prome":false,"port":"8100","backup":"10","context":"settings"},"rtlsdr":{"tuner":"auto","bandwidth":"192K","sample_rate":"1536K","biastee":false,"rtlagc":true},"airspyhf":{"threshold":"low","preamp":false},"rtltcp":{"protocol":"none","sample_rate":"288K","bandwidth":"0","rtlagc":false}}' | tee "$CONFIG_FILE" > /dev/null || error_exit "Failed to create config.json"
     fi
@@ -870,6 +891,19 @@ SCRIPT
 
     chmod 755 "$script_path" || error_exit "Failed to set permissions on reboot script"
     log "INFO" "Reboot watchdog script installed to ${script_path}"
+
+    # Write the reboot watchdog unit — fires only when OnFailure is triggered (StartLimitBurst > 0)
+    # Type=simple: systemd spawns the script and does not wait for it to exit, which avoids
+    # hitting TimeoutStartSec (90s default) during the 5-minute cancellation window.
+    cat > "$REBOOT_SERVICE_FILE" << EOF || error_exit "Failed to write ${REBOOT_SERVICE_FILE}"
+[Unit]
+Description=Reboot system due to repeated AIS-catcher failures
+
+[Service]
+Type=simple
+ExecStart=${LIB_DIR}/wait-and-reboot.sh
+EOF
+    log "INFO" "Reboot watchdog service written to ${REBOOT_SERVICE_FILE}"
 }
 
 # Setup systemd service
@@ -889,28 +923,15 @@ setup_systemd_service() {
 
     install_reboot_script
 
-    # Write the reboot watchdog unit — fires only when OnFailure is triggered (StartLimitBurst > 0)
-    # Type=simple: systemd spawns the script and does not wait for it to exit, which avoids
-    # hitting TimeoutStartSec (90s default) during the 5-minute cancellation window.
-    cat > "$REBOOT_SERVICE_FILE" << EOF
-[Unit]
-Description=Reboot system due to repeated AIS-catcher failures
-
-[Service]
-Type=simple
-ExecStart=${LIB_DIR}/wait-and-reboot.sh
-EOF
-    log "INFO" "Reboot watchdog service written to ${REBOOT_SERVICE_FILE}"
-
-    # Preserve existing burst/interval/restart from current service file if present
+    # Preserve existing burst/interval/restart from current service file if present; the last line counts
     local burst=0
     local interval=0
     local restart_policy="always"
     if [[ -f "$SERVICE_FILE" ]]; then
-        burst=$(grep "^StartLimitBurst=" "$SERVICE_FILE" | cut -d= -f2 || echo 0)
-        interval=$(grep "^StartLimitIntervalSec=" "$SERVICE_FILE" | cut -d= -f2 || echo 0)
+        burst=$(grep "^StartLimitBurst=" "$SERVICE_FILE" | tail -n 1 | cut -d= -f2 || echo 0)
+        interval=$(grep "^StartLimitIntervalSec=" "$SERVICE_FILE" | tail -n 1 | cut -d= -f2 || echo 0)
         local existing_restart
-        existing_restart=$(grep "^Restart=" "$SERVICE_FILE" | cut -d= -f2 || true)
+        existing_restart=$(grep "^Restart=" "$SERVICE_FILE" | tail -n 1 | cut -d= -f2 || true)
         burst=${burst:-0}
         interval=${interval:-0}
         [[ "$burst" =~ ^[0-9]+$ ]] || burst=0
@@ -956,8 +977,12 @@ StartLimitBurst=${burst}
     if [ "$SKIP_USER" = false ]; then
         service_content+="
 User=aiscatcher
-Group=aiscatcher
-SupplementaryGroups=plugdev dialout"
+Group=aiscatcher"
+        local group groups=""
+        for group in plugdev dialout; do
+            if getent group "$group" &>/dev/null; then groups+=" $group"; fi
+        done
+        if [[ -n "$groups" ]]; then service_content+=$'\n'"SupplementaryGroups=${groups# }"; fi
     fi
 
     local exec_start="/usr/bin/AIS-catcher -G level debug -o 0 -C ${CONFIG_FILE} @${CMD_FILE}"
@@ -984,44 +1009,21 @@ WantedBy=multi-user.target"
     systemctl daemon-reload || error_exit "Failed to reload systemd"
 }
 
-# Function to stop the service and save its state
-stop_disable_and_save_service_state() {
-    log "INFO" "Checking AIS-catcher service state, stopping if active, and disabling"
+# Notes whether the service runs and is enabled. It keeps running during the installation: Linux lets
+# the package and the source build replace a binary or library in use, and the restart at the end takes
+# the new one. An installation that stops early leaves the station as it was
+save_service_state() {
     local was_active=false
     local was_enabled=false
 
-    # Check if the service is active
-    if systemctl is-active --quiet "$SERVICE_NAME"; then
+    # a service in a failed or crash-loop state was meant to be running
+    if systemctl is-active --quiet "$SERVICE_NAME" || systemctl is-failed --quiet "$SERVICE_NAME" 2>/dev/null; then
         was_active=true
-        log "INFO" "$SERVICE_NAME is active, attempting to stop"
-        if systemctl stop "$SERVICE_NAME"; then
-            log "INFO" "$SERVICE_NAME stopped successfully"
-        else
-            log "WARN" "Failed to stop $SERVICE_NAME"
-        fi
-    elif systemctl is-failed --quiet "$SERVICE_NAME" 2>/dev/null; then
-        # Service is in a failed/crash-loop state — it was intended to be running
-        was_active=true
-        log "INFO" "$SERVICE_NAME is in failed state, resetting before update"
-        systemctl reset-failed "$SERVICE_NAME" || log "WARN" "Failed to reset failed state"
-    else
-        log "INFO" "$SERVICE_NAME is not active, no need to stop"
     fi
-
-    # Check if the service is enabled
-    if systemctl is-enabled --quiet "$SERVICE_NAME"; then
+    if systemctl is-enabled --quiet "$SERVICE_NAME" 2>/dev/null; then
         was_enabled=true
-        log "INFO" "$SERVICE_NAME is enabled, attempting to disable"
-        if systemctl disable "$SERVICE_NAME"; then
-            log "INFO" "$SERVICE_NAME disabled successfully"
-        else
-            log "WARN" "Failed to disable $SERVICE_NAME"
-        fi
-    else
-        log "INFO" "$SERVICE_NAME is not enabled, no need to disable"
     fi
 
-    # Save the state to the global variable
     SERVICE_STATE="${was_active},${was_enabled}"
     log "INFO" "Service state saved: $SERVICE_STATE"
 }
@@ -1052,7 +1054,7 @@ verify_service_active() {
     return 1
 }
 
-# FIXED: Improved service state restoration with better error handling
+# Enables the service if it was enabled and restarts it if it was running, now on the new binary
 restore_service_state() {
     if [[ -z "$SERVICE_STATE" ]]; then
         log "INFO" "No service state to restore"
@@ -1075,19 +1077,19 @@ restore_service_state() {
         fi
     fi
 
-    # Then start if it was active
+    # Then restart if it was active
     if [[ "$was_active" == true ]]; then
-        # Clear any stale failed state from before the update so start isn't blocked
+        # Clear any stale failed state from before the update so the restart isn't blocked
         systemctl reset-failed "$SERVICE_NAME" 2>/dev/null || true
-        if systemctl start "$SERVICE_NAME"; then
-            log "INFO" "$SERVICE_NAME start command issued"
+        if systemctl restart "$SERVICE_NAME"; then
+            log "INFO" "$SERVICE_NAME restart command issued"
             # Only verify the managed default-start (the script's own decision);
             # a plain restore of the user's prior state is taken at face value.
             if [[ "$MANAGED" == true ]]; then
                 verify_service_active || SERVICE_START_FAILED=true
             fi
         else
-            log "ERROR" "Failed to start $SERVICE_NAME"
+            log "ERROR" "Failed to restart $SERVICE_NAME"
             return 1
         fi
     fi
@@ -1112,15 +1114,25 @@ parse_arguments() {
                 INSTALL_REQUESTED=true
                 shift
                 ;;
+            --package-file)
+                [[ -n "${2:-}" && -f "$2" ]] || error_exit "--package-file needs an existing .deb or .rpm"
+                PACKAGE_FILE="$(cd "$(dirname "$2")" && pwd)/$(basename "$2")"
+                log "INFO" "Installation from package file $PACKAGE_FILE requested"
+                INSTALL_PACKAGE=true
+                INSTALL_REQUESTED=true
+                shift 2
+                ;;
             -i|--interactive)
                 log "INFO" "Interactive feature selection requested (forces source build)"
                 INTERACTIVE=true
+                SOURCE_REQUESTED=true
                 INSTALL_REQUESTED=true
                 shift
                 ;;
             -b|--branch)
                 if [[ -n "${2:-}" && "${2:0:1}" != "-" ]]; then
                     BRANCH="$2"
+                    SOURCE_REQUESTED=true
                     INSTALL_REQUESTED=true
                     log "INFO" "Will clone branch: ${BRANCH}"
                     shift 2
@@ -1131,6 +1143,12 @@ parse_arguments() {
             -M|--managed)
                 log "INFO" "Managed mode service requested (-E ${MANAGED_CONFIG_FILE} ${MANAGED_BIND})"
                 MANAGED=true
+                INSTALL_REQUESTED=true
+                shift
+                ;;
+            -u|--update)
+                log "INFO" "Update requested"
+                UPDATE=true
                 INSTALL_REQUESTED=true
                 shift
                 ;;
@@ -1183,6 +1201,10 @@ parse_arguments() {
         esac
     done
 
+    if [[ "$UPDATE" == true && "$MANAGED" == true ]]; then
+        error_exit "--update keeps the installed mode: use --update without -M, or -M without --update to switch to managed mode"
+    fi
+
     # Warn if --branch is ignored because --package was also specified
     if [[ "$INSTALL_PACKAGE" == true && "$BRANCH" != "main" ]]; then
         log "WARN" "--branch is ignored when --package is used (pre-built packages are always Edge)"
@@ -1197,6 +1219,44 @@ parse_arguments() {
 
 
 
+# A source build replaces the package's binary: only the checksum shows it
+binary_from_package() {
+    local binary="/usr/bin/AIS-catcher" changed
+    if [[ "$PKG_MANAGER" == "apt" ]]; then
+        dpkg-query -S "$binary" &>/dev/null || return 1
+        changed=$(dpkg --verify ais-catcher 2>/dev/null) || true
+    else
+        rpm -qf "$binary" &>/dev/null || return 1
+        changed=$(rpm -V ais-catcher 2>/dev/null) || true
+    fi
+    # rpm also reports a changed mode, owner or time: only the checksum (5) or a missing file counts
+    ! grep -qE "^(..5|missing).* ${binary}$" <<< "$changed"
+}
+
+detect_installation() {
+    # with --no-systemd there is no service to read the mode and the user from
+    if [ "$SKIP_SYSTEMD" = false ]; then
+        local unit
+        unit=$(systemctl show "$SERVICE_NAME" --property=ExecStart --property=User) || unit=""
+        if [[ ! "$unit" =~ argv\[\]=[^\ ]*/AIS-catcher(\ [^\;]*)?\; ]]; then
+            error_exit "Cannot tell how ${SERVICE_NAME} runs; nothing was changed. Run the installer with -p -M for managed mode or -p for manual mode"
+        fi
+        if [[ "${BASH_REMATCH[1]}" == *" -E "* ]]; then
+            MANAGED=true
+        fi
+        # a service installed with --no-user runs as root
+        if [[ $'\n'"$unit"$'\n' == *$'\nUser=\n'* ]]; then
+            SKIP_USER=true
+        fi
+    fi
+
+    if [[ "$SOURCE_REQUESTED" == false ]] && { [[ ! -e /usr/bin/AIS-catcher ]] || binary_from_package; }; then
+        INSTALL_PACKAGE=true
+    fi
+
+    log "INFO" "Updating: managed mode ${MANAGED}, package ${INSTALL_PACKAGE}, no user ${SKIP_USER}"
+}
+
 # Install from source
 install_from_source_method() {
     log "INFO" "AIS-catcher installation from source"
@@ -1207,17 +1267,19 @@ install_from_source_method() {
     install_sdr_libraries_from_source
     build_ais_catcher_from_source
     install_source_additional_files
-    
+
     log "INFO" "AIS-catcher source installation completed successfully"
 }
 
-# Install binary (delegates to package or source method, with source fallback)
+# Install binary: the package, or a source build when there is no package for this system.
+# A package that fails to install stops the installation instead
 install_binary() {
     if [ "$INSTALL_PACKAGE" = true ]; then
-        if install_package_method; then
-            return 0
-        fi
-        log "WARN" "Package installation failed, falling back to source build..."
+        local status=0
+        install_package_method || status=$?
+        [ "$status" = 0 ] && return 0
+        [ "$status" = 2 ] || error_exit "Package installation failed; AIS-catcher was left as it was. If apt was busy with another update, run the installer again in a few minutes"
+        log "INFO" "Building from source instead: this can take an hour on a Raspberry Pi 2, AIS-catcher keeps running meanwhile"
     fi
     install_from_source_method
 }
@@ -1277,12 +1339,14 @@ display_installation_summary() {
     echo -e "${COLOR_BOLD}INSTALLED FILES:${COLOR_RESET}"
     echo "  • Executable:         /usr/bin/AIS-catcher"
     echo "  • Configuration:      ${CONFIG_DIR}/"
-    echo "    - Main config:      ${CONFIG_FILE}"
-    echo "    - Command options:  ${CMD_FILE}"
+    if [ "$MANAGED" = true ]; then
+        echo "    - Managed config:   ${MANAGED_CONFIG_FILE}"
+    else
+        echo "    - Main config:      ${CONFIG_FILE}"
+        echo "    - Command options:  ${CMD_FILE}"
+    fi
     echo "    - Plugins:          ${PLUGIN_DIR}/"
     echo "    - Database schema:  ${DBMS_DIR}/create_pg.sql, ${DBMS_DIR}/create_sqlite.sql"
-    echo "    - Documentation:    ${README_DIR}/README.md"
-    echo "    - License:          ${CONFIG_DIR}/LICENSE"
     if [ "$SKIP_SYSTEMD" = false ]; then
         echo "  • Service file:       ${SERVICE_FILE}"
         echo "  • Reboot watchdog:    ${REBOOT_SERVICE_FILE}"
@@ -1405,7 +1469,6 @@ display_installation_summary() {
     echo -e "${COLOR_BOLD}DOCUMENTATION:${COLOR_RESET}"
     echo -e "  • Online docs:  ${COLOR_CYAN}https://docs.aiscatcher.org/${COLOR_RESET}"
     echo -e "  • GitHub repo:  ${COLOR_CYAN}https://github.com/jvde-github/AIS-catcher${COLOR_RESET}"
-    echo "  • Local README: ${README_DIR}/README.md"
     echo ""
     
     echo -e "${COLOR_BOLD_BLUE}${divider}${COLOR_RESET}\n"
@@ -1413,6 +1476,11 @@ display_installation_summary() {
 
 # Main function
 main() {
+    # the help needs neither root nor the log
+    local arg
+    for arg in "$@"; do
+        case "$arg" in -h|--help) usage ;; esac
+    done
     require_root "$@"
 
     # Phase 1: Logging, temp dir, and cleanup trap
@@ -1424,6 +1492,9 @@ main() {
     # Phase 2: Parse arguments first — ensures --help exits cleanly and standalone
     # toggle flags don't hit the installation pre-flight checks unnecessarily.
     parse_arguments "$@"
+    if [[ "$UPDATE" == true ]]; then
+        detect_installation
+    fi
 
     # Phase 3: Cancel any pending watchdog — must happen before any service state change,
     # whether we're on the standalone-toggle path or the full-install path.
@@ -1434,13 +1505,14 @@ main() {
     # Phase 4: Handle standalone toggles (no reinstall needed).
     # If -p or -b was also passed (INSTALL_REQUESTED=true), skip early-exit and let
     # setup_systemd_service() apply the overrides inline during the installation instead.
-    if [[ -n "$SET_REBOOT" && "$INSTALL_REQUESTED" == "false" ]]; then
-        handle_reboot_setting
-        exit 0
-    fi
-
-    if [[ -n "$SET_AUTO_RESTART" && "$INSTALL_REQUESTED" == "false" ]]; then
-        handle_auto_restart_setting
+    # Both toggles may be given at once.
+    if [[ "$INSTALL_REQUESTED" == "false" && ( -n "$SET_REBOOT" || -n "$SET_AUTO_RESTART" ) ]]; then
+        if [[ -n "$SET_REBOOT" ]]; then
+            handle_reboot_setting
+        fi
+        if [[ -n "$SET_AUTO_RESTART" ]]; then
+            handle_auto_restart_setting
+        fi
         exit 0
     fi
 
@@ -1454,11 +1526,11 @@ main() {
 
     # Phase 6: System preparation
     require_package_manager
-    pkg_update || error_exit "Failed to update package lists"
+    pkg_update || error_exit "Failed to update package lists; nothing was changed. If apt was busy with another update, run the installer again in a few minutes"
 
-    # Phase 7: Stop existing service if needed
+    # Phase 7: Note the service's state; it runs on until the restart in phase 10
     if [ "$SKIP_SYSTEMD" = false ]; then
-        stop_disable_and_save_service_state
+        save_service_state
     fi
 
     # Phase 8: Install binary (package or source)
@@ -1468,12 +1540,12 @@ main() {
     # Phase 9: Post-install configuration
     configure_installation
 
-    # Phase 10: Setup and start service
+    # Phase 10: Setup and restart service
     if [ "$SKIP_SYSTEMD" = false ]; then
         setup_systemd_service
 
-        # Managed installs (-M) are enabled and started by default, regardless of prior state.
-        if [ "$MANAGED" = true ]; then
+        # Managed installs (-M) are enabled and started by default, regardless of prior state, unless updating.
+        if [[ "$MANAGED" == true && "$UPDATE" == false ]]; then
             log "INFO" "Managed mode: enabling and starting ${SERVICE_NAME} by default"
             SERVICE_STATE="true,true"
         fi

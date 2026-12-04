@@ -1,10 +1,5 @@
-/* ============================================================================
-   shipcard.js — what the ship card says
-   The values every host shows about a vessel and the renderers for its hull,
-   its reported changes and its draught history. The tabbed layout in
-   shipcard-tabs.js builds the cells and hands them here to be filled. A cell
-   key may map to several elements when the layout shows a value more than once.
-   ========================================================================= */
+/* What the ship card says: the values every host shows, and the renderers for hull, changes and draught.
+   shipcard-tabs.js builds the cells; a key may map to several elements when a value shows more than once. */
 import { visitListHTML } from '@aiscatcher/core/visits.js';
 import { CHANGE, getCountryName, getEtaVal, getMmsiTypeVal, getShipTypeShort, getStatusVal, sanitizeString } from '@aiscatcher/core/text.js';
 import { getChangeListHTML, getDraughtChartSVG, getShipDimensionSVG, getSpeedHistorySVG } from '@aiscatcher/core/spark.js';
@@ -37,8 +32,7 @@ export function setPortLink(el, port, openPort, goTo) {
     else { el.removeAttribute('role'); el.removeAttribute('tabindex'); }
 }
 
-/* Fills the common cells. `h` carries the host's units, `infoIcon(kind)` for the sender and ship-type details, and optionally
-   `callsign(ship)` where a host words an absent callsign itself. */
+/* h: units, infoIcon(kind) for the sender and ship type, and optionally callsign(ship) to word an absent one */
 export function populate(cells, ship, h) {
     const u = h.units;
     const each = (k) => (Array.isArray(cells[k]) ? cells[k] : cells[k] ? [cells[k]] : []);

@@ -103,7 +103,7 @@ namespace IO
 
 	void HTTPStreamer::Receive(const AIS::GPS *data, int len, TAG &tag)
 	{
-		if (!filter.includeGPS() || len <= 0)
+		if (!filter.includeGPS() || len <= 0 || !data[len - 1].hasPosition())
 			return;
 		const std::lock_guard<std::mutex> lock(msg_list_mutex);
 		lat = std::to_string(data[len - 1].getLat());
@@ -203,10 +203,26 @@ namespace IO
 			counts += ", " + std::to_string(drop_snap) + " dropped";
 		counts += ", " + std::to_string(pos_snap) + " positions";
 
-		if (r < 200 || r > 299)
-			Error() << "HTTP Client [" << Util::Parse::URLForLog(url) << "]: " << IO::httpStatusString(r) << " (" << counts << ")";
-		else if (show_response)
-			Info() << "HTTP Client [" << Util::Parse::URLForLog(url) << "]: return code " << r << " (" << counts << ")";
+		const bool failed = r < 200 || r > 299;
+		failing = failed;
+		// a post that failed lost its batch
+		if (failed)
+			stats.dropped += (uint64_t)sent;
+		if (!failed && !show_response)
+			return;
+
+		std::string reply = r >= 100 ? http.getResponse().substr(0, 200) : std::string();
+		for (char &c : reply)
+			if ((unsigned char)c < 32)
+				c = ' ';
+		reply.erase(reply.find_last_not_of(' ') + 1);
+
+		const std::string line = "HTTP Client [" + Util::Parse::URLForLog(url) + "]: " + (failed ? IO::httpStatusString(r) : "return code " + std::to_string(r)) +
+								 " (" + counts + ")" + (reply.empty() ? "" : ": " + reply);
+		if (failed)
+			Error() << line;
+		else
+			Info() << line;
 	}
 
 	void HTTPStreamer::process()
@@ -224,6 +240,15 @@ namespace IO
 	{
 		switch (key)
 		{
+		// the uploads are built from the JSON stream: a format of the message stream would send nothing
+		case AIS::KEY_SETTING_MSGFORMAT:
+			OutputMessage::applyKey(key, arg);
+			if (!usesJSONStream())
+				throw std::runtime_error("HTTP: msgformat " + arg + " is not one an HTTP output sends; for NMEA lines use protocol NMEA");
+			break;
+		case AIS::KEY_SETTING_JSON:
+			Warning() << "HTTP: the json option is ignored; an HTTP output always sends JSON";
+			break;
 		case AIS::KEY_SETTING_URL:
 			http.setURL(arg);
 			url = Util::Parse::URLWithoutCredentials(arg);
@@ -335,47 +360,37 @@ namespace IO
 		Stop();
 	}
 
-	bool UDPStreamer::applySocketOptions()
+	// under the lock. The address found and a socket to it take the place of what there was;
+	// on an error, which is returned, what there was stays
+	std::string UDPStreamer::open(std::unique_ptr<Net::AddressInfo> found)
 	{
-		if (!Net::setNonBlocking(sock))
-			return false;
-		if (broadcast)
+		if (!found->isSuccess())
+			return "address and/or port not valid: " + found->getErrorMessage();
+
+		const struct addrinfo *a = found->get();
+		SOCKET s = socket(a->ai_family, a->ai_socktype, a->ai_protocol);
+		if (s == -1)
+			return "cannot create socket";
+
+		int on = 1;
+		if (!Net::setNonBlocking(s) || (broadcast && setsockopt(s, SOL_SOCKET, SO_BROADCAST, (char *)&on, sizeof(on)) < 0))
 		{
-			int broadcastEnable = 1;
-			if (setsockopt(sock, SOL_SOCKET, SO_BROADCAST, (char *)&broadcastEnable, sizeof(broadcastEnable)) < 0)
-				return false;
+			Net::closeSocket(s);
+			return "cannot configure socket";
 		}
-		return true;
-	}
 
-	void UDPStreamer::ResetIfNeeded()
-	{
-		if (reset > 0)
-		{
-			long now = (long)std::time(nullptr);
-			if ((now - last_reconnect) > 60 * reset)
-			{
-				Info() << "UDP: recreate socket (" << host << ":" << port << ")";
-
-				Net::closeSocket(sock);
-				sock = socket(address->ai_family, address->ai_socktype, address->ai_protocol);
-
-				if (sock == -1 || !applySocketOptions())
-				{
-					Critical() << "UDP: cannot recreate socket (" << host << ":" << port << "). Requesting termination.";
-					Net::closeSocket(sock);
-					sock = -1;
-					StopRequest(true);
-					return;
-				}
-				last_reconnect = now;
-			}
-		}
+		if (sock != -1)
+			Net::closeSocket(sock);
+		sock = s;
+		address = std::move(found);
+		up = true;
+		return "";
 	}
 
 	void UDPStreamer::Start()
 	{
 		std::string info = "UDP: open socket for host: " + host + ", port: " + port;
+		info += ", persist: " + Util::Convert::toString(persistent);
 		if (broadcast)
 			info += ", broadcast: true";
 		if (reset > 0)
@@ -383,55 +398,65 @@ namespace IO
 
 		Info() << info << ", " << startInfo();
 
+		std::lock_guard<std::mutex> lock(mtx);
 		if (sock != -1)
-		{
 			throw std::runtime_error("UDP: internal error, socket already defined.");
-		}
 
-		struct addrinfo h;
-		memset(&h, 0, sizeof(h));
-		h.ai_family = AF_UNSPEC;
-		h.ai_socktype = SOCK_DGRAM;
-		h.ai_protocol = IPPROTO_UDP;
-#ifndef _WIN32
-		h.ai_flags = AI_ADDRCONFIG;
-#endif
+		last_lookup = Net::Clock::now();
+		const struct addrinfo hints = Net::lookupHints(SOCK_DGRAM, IPPROTO_UDP);
+		const std::string error = open(std::unique_ptr<Net::AddressInfo>(new Net::AddressInfo(host, port, &hints)));
+		if (error.empty())
+			return;
+		if (!persistent)
+			throw std::runtime_error("UDP (" + host + ":" + port + "): " + error);
+		Warning() << "UDP (" << host << ":" << port << "): " << error << ". Nothing is sent to it; retrying.";
+	}
 
-		int code = getaddrinfo(host.c_str(), port.c_str(), &h, &address);
+	void UDPStreamer::poll()
+	{
+		std::unique_lock<std::mutex> lock(mtx, std::try_to_lock);
+		if (!lock.owns_lock())
+			return;
 
-		if (code != 0 || address == NULL)
+		if (std::unique_ptr<Net::AddressInfo> found = resolver.take())
 		{
-			std::string error = (const char *)gai_strerror(code);
-			throw std::runtime_error("UDP network address and/or port not valid: " + host + " port " + port + " code: " + error);
+			const bool was_down = sock == -1;
+			const std::string error = open(std::move(found));
+			// the pause counts from the result, not from the start of the lookup
+			last_lookup = Net::Clock::now();
+			if (error.empty())
+			{
+				failures = 0;
+				Info() << "UDP (" << host << ":" << port << "): " << (was_down ? "host found, sending" : "socket recreated");
+			}
+			else
+			{
+				failures++;
+				(was_down || failures > 1 ? Debug() : Warning()) << "UDP (" << host << ":" << port << "): " << error << (was_down ? ", retrying." : ", socket kept.");
+			}
 		}
 
-		sock = socket(address->ai_family, address->ai_socktype, address->ai_protocol);
-
-		if (sock == -1)
+		// a lookup while there is no address, and one every `reset` minutes
+		const int wait = sock == -1 ? Protocol::backoff(failures) : 60 * reset;
+		if (wait > 0 && Net::secondsSince(last_lookup) > wait)
 		{
-			throw std::runtime_error("cannot create socket for UDP " + host + " port " + port);
+			last_lookup = Net::Clock::now();
+			resolver.start(host, port, Net::lookupHints(SOCK_DGRAM, IPPROTO_UDP));
 		}
-
-		if (!applySocketOptions())
-			throw std::runtime_error("cannot configure UDP socket for " + host + " port " + port);
-
-		if (reset > 0)
-			last_reconnect = (long)std::time(nullptr);
 	}
 
 	void UDPStreamer::Stop()
 	{
+		std::lock_guard<std::mutex> lock(mtx);
 		if (sock != -1)
 		{
 			Debug() << "UDP: close socket for host: " << host << ", port: " << port;
 			Net::closeSocket(sock);
 			sock = -1;
 		}
-		if (address != NULL)
-		{
-			freeaddrinfo(address);
-			address = NULL;
-		}
+		up = false;
+		address.reset();
+		resolver.cancel();
 	}
 
 	Setting &UDPStreamer::applyKey(AIS::Keys key, const std::string &arg)
@@ -449,6 +474,9 @@ namespace IO
 			break;
 		case AIS::KEY_SETTING_RESET:
 			reset = Util::Parse::Integer(arg, 1, 24 * 60);
+			break;
+		case AIS::KEY_SETTING_PERSIST:
+			persistent = Util::Parse::Switch(arg);
 			break;
 		case AIS::KEY_SETTING_UUID:
 			setUUID(arg);
@@ -556,15 +584,15 @@ namespace IO
 		session->connect();
 		bool ready = session->waitConnected(2);
 
-		last_send = Protocol::Clock::now();
+		last_send = Net::Clock::now();
 		Info() << "Hub feed: open socket for host: " << AISCATCHER_URL << ", port: " << AISCATCHER_PORT << ", " << startInfo() << ", status: " << (ready ? "connected" : "pending");
 	}
 
 	void HubStreamer::polled()
 	{
-		if (session->isConnected() && Protocol::secondsSince(last_send) >= KEEPALIVE_S)
+		if (session->isConnected() && Net::secondsSince(last_send) >= KEEPALIVE_S)
 		{
-			last_send = Protocol::Clock::now();
+			last_send = Net::Clock::now();
 			hub.keepAlive();
 		}
 	}
@@ -647,6 +675,14 @@ namespace IO
 			ws.setOptionKey(AIS::KEY_SETTING_PROTOCOLS, "mqtt");
 			ws.setOptionKey(AIS::KEY_SETTING_BINARY, "on");
 			break;
+		case PROTOCOL::CAN:
+#if defined(__linux__) && !defined(__ANDROID__)
+			can.setInterface(tcp.getHost());
+			session = can.add(&node);
+			break;
+#else
+			throw std::runtime_error("NMEA2000: a CAN interface is written on Linux only.");
+#endif
 		default:
 			break;
 		}
@@ -682,6 +718,10 @@ namespace IO
 			std::string a = arg;
 			if (!Util::Parse().Protocol(a, protocol))
 				throw std::runtime_error("MQTT output: unknown protocol: " + arg);
+#ifndef HASOPENSSL
+			if (protocol == PROTOCOL::TLS || protocol == PROTOCOL::MQTTS || protocol == PROTOCOL::WSSMQTT)
+				throw std::runtime_error("MQTT output: " + arg + " needs a build with OpenSSL.");
+#endif
 
 			switch (protocol)
 			{
@@ -694,6 +734,9 @@ namespace IO
 			case PROTOCOL::TCP:
 			case PROTOCOL::WSSMQTT:
 			case PROTOCOL::MQTTS:
+				break;
+			case PROTOCOL::CAN:
+				fmt = MessageFormat::N2K;
 				break;
 			default:
 				throw std::runtime_error("MQTT output: unsupported protocol: " + arg);

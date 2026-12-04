@@ -32,9 +32,7 @@ namespace Device
 	//---------------------------------------
 	// Device SDRPLAY
 
-	// The API service connection is opened on first use, not on construction,
-	// and held until process exit. A failed open is retried on the next call,
-	// so a service started after AIS-catcher is picked up.
+	// Opened on first use and held until exit; a failed open is retried, so a service started later is found.
 	static std::mutex api_mtx;
 	static bool api_open = false;
 
@@ -77,10 +75,8 @@ namespace Device
 
 		device = devices[h];
 
-		// Tuner and mode must be set before SelectDevice. A free RSPduo is
-		// claimed single-tuner on the requested tuner; when another app runs
-		// as master only slave mode is on offer and the API dictates the
-		// tuner and the sample clock.
+		// Set before SelectDevice. A free RSPduo is claimed single-tuner on the requested tuner; when another app
+		// is master, only slave mode is on offer and the API dictates the tuner and the sample clock.
 		if (device.hwVer == SDRPLAY_RSPduo_ID)
 		{
 			sdrplay_api_TunerSelectT want = (tuner == 'B') ? sdrplay_api_Tuner_B : sdrplay_api_Tuner_A;

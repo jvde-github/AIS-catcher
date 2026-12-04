@@ -15,8 +15,7 @@ env:
   # Where build outputs are attached: the published GitHub Release on a `release` event,
   # otherwise the rolling `Edge` pre-release on pushes to main.
   RELEASE_TARGET: ${{ github.event_name == 'release' && github.event.release.tag_name || 'Edge' }}
-  # Build the tagged commit on a release, the pull request's own commit on a pull request,
-  # otherwise the tip of main, which includes the bake commit pushed by the first job.
+  # The tip of main includes the bake commit pushed by the first job.
   CHECKOUT_REF: ${{ github.event_name == 'release' && github.event.release.tag_name || github.event_name == 'pull_request' && github.event.pull_request.head.sha || 'main' }}
 
 jobs:
@@ -45,7 +44,7 @@ jobs:
     - name: Install required tools
       run: |
         sudo apt-get update
-        sudo apt-get install gzip xxd -y
+        sudo apt-get install gzip xxd zopfli -y
 
     - name: Run bake script
       run: |
@@ -95,7 +94,7 @@ jobs:
         sudo apt-get update
         sudo apt-get install -y build-essential cmake pkg-config \
           zlib1g-dev libssl-dev libsqlite3-dev libpq-dev \
-          librtlsdr-dev libzmq3-dev libusb-1.0-0-dev
+          librtlsdr-dev libusb-1.0-0-dev
     - name: Configure
       run: cmake -S . -B build -DWARNINGS_AS_ERRORS=ON
     - name: Build
@@ -112,6 +111,18 @@ jobs:
         ref: ${{ env.CHECKOUT_REF }}
     - name: Cross-compile and link for armv6
       run: docker run --rm -v "$PWD":/src:ro debian:trixie bash /src/scripts/check-armv6.sh
+
+  static:
+    name: Alpine static (MINIMAL)
+    needs: bakeHTML
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout Repository
+      uses: actions/checkout@v6
+      with:
+        ref: ${{ env.CHECKOUT_REF }}
+    - name: Build and run a minimal static binary on musl
+      run: docker run --rm -v "$PWD":/src:ro alpine:3.21 sh /src/scripts/check-static.sh
 
   build_debian:
     needs: pre_build_checks
@@ -163,7 +174,9 @@ jobs:
 
     - name: Upload to release
       if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'release'
-      run: gh release upload "${{ env.RELEASE_TARGET }}" ${{ env.filename }} --repo ${{ github.repository }} --clobber
+      run: |
+        sha256sum "${{ env.filename }}" > "${{ env.filename }}.sha256"
+        gh release upload "${{ env.RELEASE_TARGET }}" "${{ env.filename }}" "${{ env.filename }}.sha256" --repo ${{ github.repository }} --clobber
 
     - name: Upload artifact
       uses: actions/upload-artifact@v7
@@ -224,7 +237,9 @@ jobs:
 
     - name: Upload to release
       if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'release'
-      run: gh release upload "${{ env.RELEASE_TARGET }}" ${{ env.filename }} --repo ${{ github.repository }} --clobber
+      run: |
+        sha256sum "${{ env.filename }}" > "${{ env.filename }}.sha256"
+        gh release upload "${{ env.RELEASE_TARGET }}" "${{ env.filename }}" "${{ env.filename }}.sha256" --repo ${{ github.repository }} --clobber
 
     - name: Upload artifact
       uses: actions/upload-artifact@v7
@@ -281,7 +296,9 @@ jobs:
 
     - name: Upload to release
       if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'release'
-      run: gh release upload "${{ env.RELEASE_TARGET }}" ${{ env.filename }} --repo ${{ github.repository }} --clobber
+      run: |
+        sha256sum "${{ env.filename }}" > "${{ env.filename }}.sha256"
+        gh release upload "${{ env.RELEASE_TARGET }}" "${{ env.filename }}" "${{ env.filename }}.sha256" --repo ${{ github.repository }} --clobber
 
     - name: Upload artifact
       uses: actions/upload-artifact@v7
@@ -291,7 +308,9 @@ jobs:
 
   test_install:
     runs-on: ubuntu-latest
-    needs: [build_debian, build_ubuntu, build_fedora]
+    needs: [pre_build_checks, build_debian, build_ubuntu, build_fedora]
+    env:
+      RUN_NUMBER: ${{ needs.pre_build_checks.outputs.run_number }}
     strategy:
       fail-fast: false
       matrix:
@@ -331,30 +350,50 @@ jobs:
           *)     echo "platform=linux/${{ matrix.arch }}" >> $GITHUB_OUTPUT ;;
         esac
 
+    - name: Name this run's package
+      id: pkg
+      run: |
+        case "${{ matrix.distro }}" in
+          fedora) a=x86_64; [ "${{ matrix.arch }}" = arm64 ] && a=aarch64
+                  echo "file=ais-catcher_fedora_${{ matrix.codename }}_${a}.rpm" >> $GITHUB_OUTPUT ;;
+          *)      echo "file=ais-catcher_${{ matrix.distro }}_${{ matrix.codename }}_${{ matrix.arch }}.deb" >> $GITHUB_OUTPUT ;;
+        esac
+
+    - name: Download this run's package
+      uses: actions/download-artifact@v8
+      with:
+        name: ${{ steps.pkg.outputs.file }}
+        path: pkg
+
     - name: Test package install and run
       run: |
         docker run --rm \
           --platform ${{ steps.arch.outputs.platform }} \
+          -v $(pwd):/src:ro \
           ${{ matrix.distro }}:${{ matrix.codename }} \
           bash -c "
             set -e
-            if command -v apt-get >/dev/null; then
-              apt-get update -qq
-              apt-get install -y -qq curl
-            fi
-            bash <(curl -fsSL https://raw.githubusercontent.com/jvde-github/AIS-catcher/main/scripts/aiscatcher-install) --package --no-systemd --no-user
+            bash /src/scripts/aiscatcher-install --package-file /src/pkg/${{ steps.pkg.outputs.file }} --no-systemd --no-user
             AIS-catcher -l
+            AIS-catcher -h build | tee /dev/stderr | grep -q -- '-${RUN_NUMBER}-g'
           "
 
   Docker:
     runs-on: ubuntu-latest
-    needs: build_debian
+    needs: [pre_build_checks, build_debian]
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v6
         with:
           ref: ${{ env.CHECKOUT_REF }}
           fetch-depth: 0
+
+      - name: Download this run's trixie packages
+        uses: actions/download-artifact@v8
+        with:
+          pattern: ais-catcher_debian_trixie_*.deb
+          path: scripts/pkg
+          merge-multiple: true
 
       - name: Calculate Container Metadata
         id: meta
@@ -388,7 +427,7 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           build-args: |
-            RUN_NUMBER=${{ needs.bakeHTML.outputs.run_number }}
+            RUN_NUMBER=${{ needs.pre_build_checks.outputs.run_number }}
           no-cache: true
 
   Windows:
@@ -417,7 +456,7 @@ jobs:
     - name: Install vcpkg packages
       working-directory: ${{env.GITHUB_WORKSPACE}}
       run: |
-        vcpkg install libpq:${{matrix.platform}}-windows fftw3:${{matrix.platform}}-windows sqlite3:${{matrix.platform}}-windows openssl:${{matrix.platform}}-windows libusb:${{matrix.platform}}-windows pthread:${{matrix.platform}}-windows zlib:${{matrix.platform}}-windows soxr:${{matrix.platform}}-windows zeromq:${{matrix.platform}}-windows
+        vcpkg install libpq:${{matrix.platform}}-windows sqlite3:${{matrix.platform}}-windows openssl:${{matrix.platform}}-windows libusb:${{matrix.platform}}-windows pthread:${{matrix.platform}}-windows zlib:${{matrix.platform}}-windows soxr:${{matrix.platform}}-windows
 
     - name: Setting up directories
       run: |
@@ -457,8 +496,6 @@ jobs:
         $libusb_lib = "C:\vcpkg\installed\${{matrix.platform}}-windows\lib\libusb-1.0.lib"
         $pthread_lib = "C:\vcpkg\installed\${{matrix.platform}}-windows\lib\pthreadVC3.lib"
         $pthread_inc = "C:\vcpkg\installed\${{matrix.platform}}-windows\include"
-        $fftw3_lib = "C:\vcpkg\installed\${{matrix.platform}}-windows\lib\fftw3.lib"
-        $fftw3_inc = "C:\vcpkg\installed\${{matrix.platform}}-windows\include"
 
         echo "RTLSDR"
         git clone https://github.com/jvde-github/rtl-sdr.git
@@ -495,12 +532,12 @@ jobs:
 
         echo "HACK RF"
         git clone https://github.com/greatscottgadgets/hackrf.git
-        cd hackrf; git reset --hard 34cbbe7330d1e11e7967f84da39d04a61bfdf4f1; cd host; mkdir build; cd build
-        cmake .. -A $msplatform -G $gen -DLIBUSB_LIBRARIES="$libusb_lib" -DLIBUSB_INCLUDE_DIR="$libusb_inc" -DTHREADS_PTHREADS_WIN32_LIBRARY="$pthread_lib" -DTHREADS_PTHREADS_INCLUDE_DIR="$pthread_inc" -DFFTW_LIBRARIES="$fftw3_lib" -DFFTW_INCLUDES="$fftw3_inc"
-        msbuild /verbosity:quiet /m /p:Configuration=$config /p:Platform=$msplatform HackRF.sln
-        cd ..; cd ..; cd ..
-        cp hackrf\host\build\libhackrf\src\Release\*.dll release
-        cp hackrf\host\build\libhackrf\src\Release\*.lib lib
+        cd hackrf; git reset --hard 34cbbe7330d1e11e7967f84da39d04a61bfdf4f1; cd host\libhackrf; mkdir build; cd build
+        cmake .. -A $msplatform -G $gen -DLIBUSB_LIBRARIES="$libusb_lib" -DLIBUSB_INCLUDE_DIR="$libusb_inc" -DTHREADS_PTHREADS_WIN32_LIBRARY="$pthread_lib" -DTHREADS_PTHREADS_INCLUDE_DIR="$pthread_inc"
+        msbuild /verbosity:quiet /m /p:Configuration=$config /p:Platform=$msplatform libhackrf.sln
+        cd ..; cd ..; cd ..; cd ..
+        cp hackrf\host\libhackrf\build\src\Release\*.dll release
+        cp hackrf\host\libhackrf\build\src\Release\*.lib lib
         cp hackrf\host\libhackrf\src\*.h include
         cp hackrf\COPYING output\Licenses\HACKRF
 
@@ -516,7 +553,7 @@ jobs:
 
         echo "AIS-catcher"
         mkdir build; cd build
-        cmake .. -A $msplatform -G $gen -DPOTHOSSDR_INCLUDE_DIR=${{github.workspace}}\include -DPOTHOSSDR_LIBRARY_DIR=${{github.workspace}}\lib -DPOTHOSSDR_BINARY_DIR=${{github.workspace}}\release -DRUN_NUMBER=$env:RUN_NUMBER
+        cmake .. -A $msplatform -G $gen -DWINDOWS_INCLUDE_DIR=${{github.workspace}}\include -DWINDOWS_LIBRARY_DIR=${{github.workspace}}\lib -DWINDOWS_BINARY_DIR=${{github.workspace}}\release -DRUN_NUMBER=${{ env.RUN_NUMBER }}
         msbuild /verbosity:quiet /m /p:Configuration=$config /p:Platform=$msplatform AIS-catcher.sln
         cd ..
         cp LICENSE output\Licenses\AIS-catcher
@@ -583,17 +620,14 @@ jobs:
         bash -c "gh release upload '${{ env.RELEASE_TARGET }}' './output/AIS-catcher ${{matrix.platform}}.zip' --repo ${{ github.repository }} --clobber"
         del "output\AIS-catcher ${{matrix.platform}}.zip"
 
-    # No SDRPLAY build: sdrplay.com serves a bot challenge to runner IPs, so the
-    # API installer cannot be fetched here. The driver itself is unaffected and
-    # still builds on the platforms where users install the API themselves.
+    # No SDRPLAY build: sdrplay.com serves runner IPs a bot challenge, so its API installer cannot be fetched.
 
-  # Written only when every build above succeeded, so "latest built" and
-  # "latest pushed" cannot diverge: the control tool reads this manifest
-  # instead of the branch tip to decide whether an update is installable.
+  # Only after every build above succeeded: the control tool reads this manifest, not the branch tip, to
+  # decide whether an update is installable.
   publish_manifest:
     name: Publish build manifest
     runs-on: ubuntu-22.04
-    needs: [bakeHTML, pre_build_checks, warnings, armv6, build_debian, build_ubuntu, build_fedora, test_install, Docker, Windows]
+    needs: [bakeHTML, pre_build_checks, warnings, armv6, static, build_debian, build_ubuntu, build_fedora, test_install, Docker, Windows]
     if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'release'
     steps:
     - name: Checkout

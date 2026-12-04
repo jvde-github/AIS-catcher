@@ -1,11 +1,9 @@
-// A station number the configuration names but Stations does not have is shown with a way to
-// create it: the engine does not start while an input names a station that is not there.
+// Offers to create a station that is missing: the engine does not start while an input names one.
 
 import { el } from './dom.js';
 import { App, ConfigStore } from './config-store.js';
 import { icon } from './icons.js';
-import { TAGS, modeOf } from './stations-editor.js';
-import { isDefaultStation, stationLabel } from './stations.js';
+import { isDefaultStation, stationLabel, TAGS, modeOf } from './stations.js';
 import { createPicker } from '@aiscatcher/ui/picker.js';
 
 const fmt = v => Number(v).toFixed(4);
@@ -34,9 +32,8 @@ async function createStation(id, name) {
     return id;
 }
 
-// `onPick(id)`: a number, or undefined for the default station. `none`: the words for no station of
-// its own, as an engine that takes the input's; the picker then starts there when nothing is set,
-// and a pick of it is onPick(undefined).
+// `none`: the label for no station of its own, where an unset picker starts. `onPick` gets undefined for
+// that choice if there is one, else for the default station.
 export function createStationPicker(value, { stations, onPick, onCreated, none } = {}) {
     const unset = value === undefined || value === null || value === '';
     let current = unset ? (none ? -1 : 0) : Number(value);

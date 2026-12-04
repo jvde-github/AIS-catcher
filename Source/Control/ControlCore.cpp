@@ -26,6 +26,7 @@
 #include <vector>
 #ifndef _WIN32
 #include <climits>
+#include <sys/stat.h>
 #include <unistd.h>
 #endif
 
@@ -165,7 +166,10 @@ std::string ControlCore::getPanelConfig()
 static bool isSameFile(const std::string &a, const std::string &b)
 {
 #ifdef _WIN32
-	return a == b;
+	char ra[_MAX_PATH], rb[_MAX_PATH];
+	if (!_fullpath(ra, a.c_str(), sizeof(ra)) || !_fullpath(rb, b.c_str(), sizeof(rb)))
+		return a == b;
+	return _stricmp(ra, rb) == 0;
 #else
 	char ra[PATH_MAX], rb[PATH_MAX];
 	if (!realpath(a.c_str(), ra) || !realpath(b.c_str(), rb))
@@ -180,8 +184,7 @@ static std::string configFolder(const std::string &config_file)
 	return slash == std::string::npos ? "." : config_file.substr(0, slash);
 }
 
-// Whether a path, as its reader would open it, is the folder or in it: links
-// and ".." resolved, and for a file not there yet, by the folder it would be in.
+// in the folder, or the folder itself, with links and ".." resolved; a new path by its nearest existing folder
 static bool inFolder(const std::string &path, const std::string &folder)
 {
 #ifdef _WIN32
@@ -189,19 +192,24 @@ static bool inFolder(const std::string &path, const std::string &folder)
 	if (!_fullpath(full, path.c_str(), sizeof(full)) || !_fullpath(base, folder.c_str(), sizeof(base)))
 		return false;
 	const size_t n = strlen(base);
-	return _strnicmp(full, base, n) == 0 && (full[n] == 0 || full[n] == '\\' || full[n] == '/');
+	return _strnicmp(full, base, n) == 0 && (full[n] == 0 || full[n] == '\\' || full[n] == '/' || base[n - 1] == '\\');
 #else
 	char full[PATH_MAX], base[PATH_MAX];
 	if (!realpath(folder.c_str(), base))
 		return false;
-	if (!realpath(path.c_str(), full))
+	std::string at = path;
+	while (!realpath(at.c_str(), full))
 	{
-		const auto slash = path.find_last_of('/');
-		if (!realpath(slash == std::string::npos ? "." : (slash == 0 ? "/" : path.substr(0, slash).c_str()), full))
+		struct stat link;
+		if (lstat(at.c_str(), &link) == 0)
 			return false;
+		const auto slash = at.find_last_of('/');
+		if (at == "." || at == "/" || at.substr(slash == std::string::npos ? 0 : slash + 1) == "..")
+			return false;
+		at = slash == std::string::npos ? "." : slash == 0 ? "/" : at.substr(0, slash);
 	}
 	const size_t n = strlen(base);
-	return strncmp(full, base, n) == 0 && (full[n] == 0 || full[n] == '/');
+	return strncmp(full, base, n) == 0 && (full[n] == 0 || full[n] == '/' || base[n - 1] == '/');
 #endif
 }
 
@@ -253,18 +261,18 @@ static void pathValues(const JSON::Value &v, PathValues &out)
 	}
 }
 
-// what a receiver writes: a serial port's dump_file and a decoding model's dump,
-// a path before "_A.wav" and "_B.wav"; a serial port's own "dump" is a switch
-static void dumpValues(const JSON::JSON &section, bool serial, PathValues &out)
+// what a receiver writes: a serial port's dump_file (its "dump" is a switch) and a decoding model's dump,
+// a path before "_A.wav" and "_B.wav"
+static void dumpValues(const JSON::JSON &section, bool serial, PathValues &out, bool engine = false)
 {
 	for (const auto &m : section.getMembers())
-		if (m.Key() == AIS::KEY_SETTING_DUMP_FILE || (m.Key() == AIS::KEY_SETTING_DUMP && !serial))
+		if (m.Key() == AIS::KEY_SETTING_DUMP_FILE || (m.Key() == AIS::KEY_SETTING_DUMP && !serial) || (m.Key() == AIS::KEY_SETTING_FILE && engine && !m.Get().isObject()))
 		{
 			if (!JSON::text(m.Get()).empty())
-				out.emplace_back(m.Key(), JSON::text(m.Get()));
+				out.emplace_back(m.Key() == AIS::KEY_SETTING_FILE ? AIS::KEY_SETTING_ENGINES : m.Key(), JSON::text(m.Get()));
 		}
 		else if (m.Get().isObject())
-			dumpValues(m.Get().getObject(), serial || m.Key() == AIS::KEY_SETTING_SERIALPORT, out);
+			dumpValues(m.Get().getObject(), serial || m.Key() == AIS::KEY_SETTING_SERIALPORT, out, m.Key() == AIS::KEY_SETTING_SETTINGS);
 		else if (m.Get().isArray())
 			for (const auto &entry : m.Get().getArray())
 				if (entry.isObject())
@@ -309,7 +317,7 @@ static PathValues pathValues(const JSON::JSON &root)
 				{
 					const JSON::Value *file = entry.isObject() ? entry.getObject()[AIS::KEY_SETTING_FILE] : nullptr;
 					if (file)
-						out.emplace_back(AIS::KEY_SETTING_FILE_OUTPUT, file->to_string());
+						out.emplace_back(AIS::KEY_SETTING_FILE_OUTPUT, JSON::text(*file));
 				}
 			break;
 		case AIS::KEY_SETTING_DB:
@@ -323,8 +331,8 @@ static PathValues pathValues(const JSON::JSON &root)
 					for (const auto &p : entry.getObject().getMembers())
 						if (p.Key() == AIS::KEY_SETTING_MODEL_TYPE)
 							type = Util::Convert::toLowerCopy(p.Get().to_string());
-						else if (p.Key() == AIS::KEY_SETTING_CONN_STR && !p.Get().to_string().empty())
-							conn = p.Get().to_string();
+						else if (p.Key() == AIS::KEY_SETTING_CONN_STR && !JSON::text(p.Get()).empty())
+							conn = JSON::text(p.Get());
 					if (type == "csv" || type == "sqlite")
 						out.emplace_back(AIS::KEY_SETTING_CONN_STR, conn);
 				}
@@ -346,10 +354,8 @@ static std::string legacyConfigOf(const JSON::JSON &root)
 	return path;
 }
 
-// What a save from the panel may name: what the file has now, or a file of the
-// configuration's folder of the kind the key reads. The panel's session should
-// not reach every file this program can. The command line and a file edited by
-// hand are not asked.
+// A save from the panel may name only what the file has now, or a file in the configuration's folder of the
+// kind the key reads, so its session cannot reach every file. The command line and hand edits are not asked.
 bool ControlCore::allowedPaths(const JSON::JSON &saved, std::string &error)
 {
 	std::set<std::pair<int, std::string>> known;
@@ -382,11 +388,16 @@ bool ControlCore::allowedPaths(const JSON::JSON &saved, std::string &error)
 	for (const auto &v : known)
 		if (v.first == AIS::KEY_SETTING_KEY)
 			tls_keys.push_back(Util::Helper::resolvePath(v.second, folder));
+	{
+		std::lock_guard<std::mutex> lock(mtx);
+		if (!cli_tls_key.empty())
+			tls_keys.push_back(cli_tls_key);
+	}
 	for (const auto &v : values)
 	{
 		if (known.count(v))
 			continue;
-		const std::string quoted = "\"" + AIS::settingName(v.first) + "\": \"" + v.second + "\"";
+		const std::string quoted = "\"" + AIS::settingName(v.first == AIS::KEY_SETTING_ENGINES ? AIS::KEY_SETTING_FILE : v.first) + "\": \"" + v.second + "\"";
 		if (v.first == AIS::KEY_SETTING_STYLE && !hasExtension(v.second, ".css") && !hasExtension(v.second, ".pss"))
 		{
 			error = quoted + " is not a .css or .pss file.";
@@ -405,15 +416,19 @@ bool ControlCore::allowedPaths(const JSON::JSON &saved, std::string &error)
 		// the site's own are read from the configuration's folder, the others from the working folder
 		const bool site_path = v.first == AIS::KEY_SETTING_FILE || v.first == AIS::KEY_SETTING_PLACES ||
 							   v.first == AIS::KEY_SETTING_CERT || v.first == AIS::KEY_SETTING_KEY;
-		const std::string path = site_path ? Util::Helper::resolvePath(v.second, folder) : v.second;
+		// the tracking file as its reader finds it, which may be the working folder's
+		const std::string named = v.first == AIS::KEY_SETTING_FILE ? SiteReader::backupFile(v.second, folder)
+								  : site_path ? Util::Helper::resolvePath(v.second, folder) : v.second;
+		// a model's dump is a prefix: its files are <dump>_A.wav and <dump>_B.wav
+		const std::string path = v.first == AIS::KEY_SETTING_DUMP ? named + "_A.wav" : named;
 		if (!inFolder(path, folder))
 		{
 			error = quoted + " is outside the configuration's folder (" + folder + "): a path elsewhere can only be written in the file by hand.";
 			return false;
 		}
-		if (isSameFile(path, config_file))
+		if (isSameFile(path, config_file) || isSameFile(path, config_file + ".bak") || isSameFile(path, config_file + ".tmp"))
 		{
-			error = quoted + " is the configuration itself.";
+			error = quoted + " is the configuration itself or its copy.";
 			return false;
 		}
 		if (v.first != AIS::KEY_SETTING_KEY)
@@ -429,9 +444,6 @@ bool ControlCore::allowedPaths(const JSON::JSON &saved, std::string &error)
 
 bool ControlCore::setConfig(const std::string &json, std::string &error)
 {
-	if (!validate(json, error))
-		return false;
-
 	std::lock_guard<std::mutex> lock(file_mtx);
 
 	JSON::Document doc;
@@ -440,10 +452,15 @@ bool ControlCore::setConfig(const std::string &json, std::string &error)
 	{
 		JSON::Parser parser(JSON_DICT_SETTING);
 		doc = parser.parse(json);
-		if (!allowedPaths(doc.root, error))
+		// the paths first: validate() opens the TLS files the document names
+		if (!allowedPaths(doc.root, error) || !validate(json, error))
 			return false;
 		// the password is changed by /api/password alone, whatever the document says
 		putAuth(doc);
+		// and the engine's switch by Start and Stop: a save keeps what the file has
+		const JSON::Document current = load();
+		if (const JSON::Value *engine = current.root[AIS::KEY_SETTING_ENGINE])
+			doc.root.Set(AIS::KEY_SETTING_ENGINE, engine->to_string(), doc.pool);
 		JSON::Serializer serializer(JSON_DICT_SETTING);
 		serializer.stringify(doc.root, out);
 	}
@@ -471,9 +488,7 @@ bool ControlCore::setConfig(const std::string &json, std::string &error)
 	return true;
 }
 
-// Reads the pre-managed-mode config file recorded by the installer in
-// control.legacy_config; only that one path is ever served, never the
-// active config itself.
+// the old config file the installer recorded in control.legacy_config: only that, never the active config
 bool ControlCore::readLegacyConfig(std::string &content)
 {
 	std::string path;
@@ -618,10 +633,9 @@ bool ControlCore::verifyPassword(const std::string &password)
 	return true;
 }
 
-// A panel others can reach and no password yet: the first visitor has to show
-// this code, which only who reads the machine's log has. Straight to the
-// console, the journal: the log's buffer can be read from a viewer, and a log
-// level can hide it.
+// Until a panel others can reach has a password, the first visitor must show this code, which only who reads
+// the machine's log has. Straight to the console, the journal: the log's buffer can be read from a viewer,
+// and a log level can hide it.
 void ControlCore::announceSetupCode()
 {
 	if (!authRequired() || !password_hash.empty())
@@ -658,24 +672,9 @@ bool ControlCore::checkSetupCode(std::string code)
 	return diff == 0;
 }
 
-std::string ControlCore::randomHex(size_t length)
-{
-	static const char *digits = "0123456789abcdef";
-
-	std::random_device rd;
-	std::string s;
-	while (s.size() < length)
-	{
-		uint32_t r = rd();
-		for (int j = 28; j >= 0 && s.size() < length; j -= 4)
-			s += digits[(r >> j) & 0xF];
-	}
-	return s;
-}
-
 void ControlCore::setPassword(const std::string &password)
 {
-	std::string salt = randomHex(32);
+	std::string salt = Util::Helper::randomHex(32);
 	std::string hash = hashPassword(password, salt, PASSWORD_ITERATIONS);
 
 	{
@@ -859,10 +858,8 @@ bool ControlCore::setPanelTLS(const std::string &cert, const std::string &key, s
 
 std::string ControlCore::getDeviceListJSON()
 {
-	// hardware comes and goes between engine runs, so the list the UI shows must
-	// be rescanned; enumerating can disturb a device being opened or streaming
-	// (the SDRplay API in particular) and clears the claimed flags, so leave the
-	// list alone for the whole engine session, device open through close
+	// Hardware comes and goes, so rescan, but not during an engine session, device open through close: enumerating
+	// can disturb a device opening or streaming (the SDRplay API above all) and clears the claimed flags.
 	std::lock_guard<std::mutex> lock(scan_mtx);
 
 	if (!engine_busy)
@@ -928,10 +925,7 @@ bool ControlCore::writeFileAtomic(const std::string &path,
 	return Util::Helper::writeFileAtomic(path, content, error, true);
 }
 
-// A configuration with neither a main server under "services" nor a viewer section
-// gets the main server with the map's defaults, the tracking backup beside the
-// configuration, and the default station named after the machine. A legacy viewer
-// section stays for the panel to move.
+// only without a main server under "services" or a legacy viewer section, which stays for the panel to move
 void ControlCore::addMainDefaults()
 {
 	mutateConfig("add main defaults", [&](JSON::Document &doc) {
@@ -1003,7 +997,7 @@ void ControlCore::refreshPlaces(const JSON::JSON &root)
 		path = viewer->getObject()[AIS::KEY_SETTING_PLACES];
 	if (path && path->isString() && !path->getString().empty())
 	{
-		directory = path->getString();
+		directory = Util::Helper::resolvePath(path->getString(), configFolder(config_file));
 		enabled = true;
 	}
 	std::lock_guard<std::mutex> lock(place_mtx);

@@ -559,12 +559,7 @@ namespace DSP
 	}
 
 
-	// ----------------------------------------------------------------------------
-	// CIC5 downsampling optimized for Raspberry Pi 1
-	// Idea: I and Q signals can be downsampled in parallel and, if stored
-	// as int16, can be worked in parallel with int32 operations.
-	// Self invented so might be more clever approaches
-	// ----------------------------------------------------------------------------
+	// CIC5 downsampling for the Raspberry Pi 1: I and Q, stored as int16, are worked in parallel by int32 operations
 
 	int DS_UINT16::Run(uint32_t *data, int len, int shift)
 	{

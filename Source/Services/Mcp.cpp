@@ -63,7 +63,7 @@ namespace Services
 				{"system_status", "Installation", "The installation: version, uptime, memory, and whether the engine runs.", "/api/v1/system", {}},
 				{"list_receivers", "Receivers", "Each receiver: its station, device, state, and messages in the last minute.", "/api/v1/system/receivers", {}},
 				{"list_outputs", "Outputs", "Each output: where it sends and how it fares.", "/api/v1/system/outputs", {}},
-				{"health", "Health", "pass, warn or fail, with the checks behind it.", "/api/v1/health", {}},
+				{"health", "Health", "ok, degraded or down for AIS and the GPS, station by station, with the issues behind it.", "/api/v1/health", {}},
 				{"read_log", "Log", "The installation's log, oldest line first.", "/api/v1/system/log", {"cursor", "limit"}, PAGE},
 				{"system_events", "Installation events", "Engine started or stopped, receiver lost or back, station quiet or heard again, backup failed: oldest first.", "/api/v1/system/events", {"cursor", "limit"}, PAGE},
 			};
@@ -82,9 +82,8 @@ namespace Services
 			"ships report and are not for navigation. Lists come in pages; pass meta.next as cursor for the next page, and "
 			"meta.poll later for what came since. Vessel lists and figures are short; view=full gives every field where the server allows it.";
 
-		// the parameters as the tools describe them: a model reads every word of every tool on every
-		// turn, and a small local model has a few thousand tokens for all of it. A name or a list of
-		// values that says enough goes without a description; the API's own documents keep the full one.
+		// The parameters for the tools: a model reads every word on every turn, and a small local one has a few thousand
+		// tokens for all of it. One that speaks for itself has no text; the API's own documents keep the full one.
 		const std::map<std::string, std::string> BRIEF = {
 			{"limit", ""}, {"cursor", "meta.next of the last page"}, {"q", "Name, call sign, MMSI or IMO"}, {"view", "Leave out; full only if the short answer lacks a field"}, {"destination", ""}, {"sort", "With near: nearest first"},
 			{"bbox", "west,south,east,north"}, {"near", "lat,lon"}, {"radius_nm", "Around near; 10 unless set"},
@@ -97,12 +96,12 @@ namespace Services
 
 		// told when the installation's tools are there for the caller
 		const char *SYSTEM_INSTRUCTIONS =
-			" The installation itself is here too: its receivers (inputs), outputs, health, log and events. Ask those tools "
+			" The installation itself is here too: its receivers (inputs), outputs, log and events. Ask those tools "
 			"about the station rather than its configuration file.";
 
 		// told when they are there, but not for this caller's key
 		const char *DATA_ONLY_INSTRUCTIONS =
-			" This key reads data alone. The installation's own tools, its receivers (inputs), outputs, health, log and events, "
+			" This key reads data alone. The installation's own tools, its receivers (inputs), outputs, log and events, "
 			"are here for a key with the system scope: ask the station's owner for one if you need them.";
 
 		// the name of a member as the document has it, known key or not
@@ -192,6 +191,7 @@ namespace Services
 	{
 		if (scope(request) == NOT_MINE)
 			return false;
+		spent = 0;
 		if (!trusted(request.origin))
 		{
 			response = Response::problem(403, "Forbidden", "Requests from " + request.origin + " are not taken.");
@@ -283,6 +283,7 @@ namespace Services
 		}
 		else if (m == "tools/call")
 		{
+			spent = 1;
 			const JSON::Value *name = params && params->isObject() ? member(doc, params->getObject(), "name") : nullptr;
 			const JSON::Value *args = params && params->isObject() ? member(doc, params->getObject(), "arguments") : nullptr;
 			const Tool *tool = nullptr;
@@ -310,6 +311,7 @@ namespace Services
 			call.path = tool->route;
 			call.owner = request.owner;
 			call.station = request.station;
+			call.calls_left = request.calls_left;
 			std::string bad, asked;
 			if (args && args->isObject())
 				for (const auto &a : args->getObject().getMembers())
@@ -351,6 +353,8 @@ namespace Services
 				const std::size_t open = call.path.find('{'), close = call.path.find('}', open);
 				refuse(400, "Bad request", "The tool " + std::string(tool->name) + " needs \"" + call.path.substr(open + 1, close - open - 1) + "\".");
 			}
+			if (!readsSystem(*tool))
+				spent = api.cost(call);
 			if (!refused && !(readsSystem(*tool) ? system->handle(call, got) : api.handle(call, got)))
 				got = Response::problem(404, "Not found", "No such resource.");
 			const bool ok = got.status == 200 || got.type == "application/health+json";

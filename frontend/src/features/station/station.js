@@ -5,22 +5,24 @@ import { createPicker } from '@aiscatcher/ui/picker.js';
 import { build as buildStationTabs } from '@aiscatcher/ui/stationcard-tabs.js';
 import { renderStationActivity } from '@aiscatcher/ui/station-activity.js';
 import { stationStateText } from '@aiscatcher/ui/stations.js';
+import { decodeHTMLEntities } from '@aiscatcher/ui/components.js';
 import { stepChartSVG } from '@aiscatcher/core/spark.js';
 import { getCountryName, getDeltaTimeVal } from '@aiscatcher/core/text.js';
-import { focus, switchFocus, refresh } from '../../data.js';
+import { focus, switchFocus } from '../../data.js';
+import { refresh } from '../../poll.js';
 import { ships, clock } from '../../core/store.js';
 import { getDistanceVal, getDistanceUnit, getLatValFormat, getLonValFormat } from '../../core/units.js';
 import { closeDialog } from '../../dialog.js';
 import { replaycardVisible, applyMenuLabels } from '../../panels.js';
 import { ui, cardLayout } from '../../ui.js';
-import { showTab } from '../../tabs/index.js';
+import { showDashboard } from '../../tabs/index.js';
 import { closeSearch } from '../search/search-panel.js';
-import { updateFilterUI } from '../filter/filter.js';
 import { closeTargetcard, openOnTab } from '../targetcard/card.js';
 import * as replaybar from '../replay/replaybar.js';
 import * as mapObjects from '../mapobjects/mapobjects.js';
 import * as range from '../range/range.js';
 import { register } from '../../actions.js';
+import { fetchHealth } from '../status/health-data.js';
 
 function focusName() {
     return stationLabel(focus);
@@ -45,7 +47,6 @@ function onStationChange(id) {
     mapObjects.resetSince();
     range.resetUpdateTime();
     showFocus();
-    shipsItem();
     refresh();
 }
 
@@ -61,10 +62,15 @@ export function resetFocus() {
     if (focus >= 0) onStationChange(-1);
 }
 
+const focusShown = [];
+export function onFocusShown(fn) {
+    focusShown.push(fn);
+}
+
 function showFocus() {
     updateFocusChip();
     updateFilterPicker();
-    updateFilterUI();
+    focusShown.forEach((fn) => fn());
 }
 
 // ─── the header chip ─────────────────────────────────────────────────────────
@@ -101,7 +107,7 @@ export function focusOptions() {
     const onMap = new Map(mapObjects.stationsAll().map((s) => [s.id, s]));
     const listed = (config.stations || []).filter((s) => s.id >= 0);
     return [{ value: -1, name: "All stations", sub: listed.length + " stations", group: "all" },
-        ...listed.map((s) => ({ value: s.id, badge: s.id, name: s.name || stationLabel(s.id), sub: STATUS_TEXT[onMap.get(s.id)?.status], group: "one" }))];
+        ...listed.map((s) => ({ value: s.id, badge: s.id, name: decodeHTMLEntities(s.name) || stationLabel(s.id), sub: STATUS_TEXT[onMap.get(s.id)?.status], group: "one" }))];
 }
 
 // a pick in any picker bound to the focus is a pick everywhere; `scope` draws it
@@ -139,7 +145,7 @@ const stationRow = (id) => mapObjects.stationsAll().find((x) => x.id === id);
 
 /* While a station's card is open the page looks through that station; the close
    goes back to what was in focus before. */
-let card = null, cardStation = null, focusBefore = -1, tabs = null, cardTab = "summary", figuresAt = 0, shipsEl = null;
+let card = null, cardStation = null, focusBefore = -1, tabs = null, cardTab = "summary", figuresAt = 0;
 
 export function stationcardVisible() {
     return cardStation !== null;
@@ -149,7 +155,7 @@ export function stationcardVisible() {
 const FIELDS = [
     [{ key: "ships", label: "Ships" }, { key: "rate", label: "Rate" }, { key: "messages", label: "Messages" }],
     [{ key: "station_id", label: "ID" }, { key: "status", label: "Status" }, { key: "ago", label: "Last message" }],
-    [{ key: "where", label: "Position" }, { key: "furthest", label: "Furthest" }],
+    [{ key: "where", label: "Position" }, { key: "furthest", label: "Furthest" }, { key: "receivers", label: "Receivers" }],
 ];
 
 export function build() {
@@ -158,7 +164,6 @@ export function build() {
 
     card = ui.createCard({ mount: document.getElementById("stationcard"), layout: cardLayout });
     const item = (icon, label, title, action) => card.footer.add({ icon, label, title, action, group: "station" });
-    shipsEl = item("directions_boat", "Ships", "Show only the vessels this station hears", "stationcardShips");
     item("leaderboard", "Statistics", "This station's figures", "stationcardStatistics");
     item("near_me", "Nearby", "Ships, stations and ports nearest this station", "stationcardNearby");
     card.footer.show("station");
@@ -182,7 +187,6 @@ export async function open(id, { fresh, pixel }) {
     openOnTab(tabs, cardTab, fresh);
     card.open(pixel);
     if (offered(id) && hasStationChoice() && focus !== id) onStationChange(id);
-    shipsItem();
     await fillFigures(id);
 }
 
@@ -196,12 +200,13 @@ export function closeStationcard() {
 }
 
 function fillRows(s) {
-    card.header.title().textContent = (s.name || "Station " + s.id).toUpperCase();
+    const name = decodeHTMLEntities(s.name) || "Station " + s.id;
+    card.header.title().textContent = name.toUpperCase();
+    card.header.title().title = name;
     card.header.flag(s.country, getCountryName(s.country));
     card.header.state(HEADER_CLASS[s.status] || "card-dubious");
     set("stationcard_station_id", s.id);
     set("stationcard_status", stationStateText(s) || STATUS_TEXT[s.status] || "No data yet");
-    set("stationcard_ago", s.heard > 0 ? getDeltaTimeVal(clock - s.heard) + " ago" : "-");
     const aboard = s.mmsi ? ships[s.mmsi]?.raw?.shipname || "MMSI " + s.mmsi : null;
     tabs.cells.where.previousElementSibling.textContent = aboard ? "On board" : "Position";
     set("stationcard_where", aboard || (onMap(s) ? getLatValFormat(s) + "  " + getLonValFormat(s) : "-"));
@@ -211,21 +216,23 @@ const json = (url) => fetch(url).then((r) => (r.ok ? r.json() : null)).catch(() 
 
 async function fillFigures(id) {
     figuresAt = Date.now();
-    const [stat, history] = await Promise.all([json("api/stat.json?stations=" + id), json("api/history_full.json?stations=" + id)]);
+    const [stat, history, health] = await Promise.all([json("api/stat.json?stations=" + id), json("api/history_full.json?second=0&hour=48&day=0&stations=" + id), fetchHealth()]);
     if (cardStation !== id) return;
+    // the station's row tells when it was last heard only when the row changes: its health knows it now
+    const age = health?.stations?.[id]?.ais.last_msg_age_s;
+    set("stationcard_ago", age == null ? "-" : getDeltaTimeVal(age) + " ago");
     set("stationcard_ships", stat ? count(stat.vessel_count) : "-");
     set("stationcard_messages", stat ? count(stat.session?.count) : "-");
     set("stationcard_rate", stat ? (Number(stat.msg_rate) || 0).toFixed(1) + " msg/s" : "-");
     set("stationcard_furthest", stat?.session?.dist > 0 ? getDistanceVal(stat.session.dist) + " " + getDistanceUnit() : "-");
+    const receivers = (stat?.device_station || []).filter((s) => s === id).length;
+    set("stationcard_receivers", receivers ? count(receivers) : "-");
     activity(history?.hour, stationRow(id)?.status);
     chart("msgrate", "stationcard_msgrate", history?.minute, 30, "msg/min", "30 min of messages", "Messages per minute over the last 30 minutes");
     card.fit();
 }
 
-// The last day as the website's strip, from the station's messages per hour: an hour
-// it heard messages in is receiving, one the program ran through without any is
-// connected and quiet, an hour before the program's history is no data; the hour
-// running now is not active while the station is offline
+// The last day as the website's strip. An hour without messages: "connected" if the program ran, else no data.
 function timelineFromHours(src, status, nowSec) {
     if (!src || !Array.isArray(src.stat) || !Array.isArray(src.time) || !src.time.length) return null;
     const step = Number(src.interval) || 3600;
@@ -278,28 +285,15 @@ export function populate() {
     if (Date.now() - figuresAt > 30000) fillFigures(cardStation);
 }
 
-// the footer's Ships item: the station's vessels alone, or all of them again
-function shipsItem() {
-    if (!shipsEl) return;
-    const can = cardStation !== null && offered(cardStation) && hasStationChoice();
-    shipsEl.style.display = can ? "" : "none";
-    const span = shipsEl.querySelector("span");
-    if (span) span.textContent = focus === cardStation ? "All ships" : "Ships";
-}
-
 register({
     selectStation: (e, d) => selectStation(d.id),
     closeStationcard: () => closeStationcard(),
-    stationcardShips: () => {
-        if (cardStation === null) return;
-        onStationChange(focus === cardStation ? (focusBefore === cardStation ? -1 : focusBefore) : cardStation);
-    },
     stationcardStatistics: () => {
         if (cardStation !== null && focus !== cardStation && offered(cardStation)) onStationChange(cardStation);
-        showTab('stat');
+        showDashboard('stat');
     },
     stationcardNearby: () => {
         const s = cardStation !== null ? stationRow(cardStation) : null;
-        if (s && onMap(s)) mapObjects.openNearby({ lat: s.lat, lon: s.lon, title: s.name || "Station " + s.id, country: s.country });
+        if (s && onMap(s)) mapObjects.openNearby({ lat: s.lat, lon: s.lon, title: decodeHTMLEntities(s.name) || "Station " + s.id, country: s.country });
     },
 });

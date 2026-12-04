@@ -27,13 +27,9 @@
 #include "SiteConfig.h"
 #include "Tracker.h"
 
-// The events of the journal, posted to each webhook as they come: one event a
-// request, or what came together when it batches, signed as Standard Webhooks
-// has it when it has a secret. Each webhook keeps its own place in the journal
-// and starts at the newest event; one that fails is tried again later, from the
-// event that failed, waiting longer each time. Its own thread, so a slow
-// address holds up only the webhooks; it sleeps until the journal moves on or
-// a retry is due.
+// Posts the journal's events to each webhook; with a secret they are signed as Standard Webhooks has it.
+// Each keeps its own place, from the newest event on; after a failure it goes on from the event that
+// failed, waiting longer each time. Its own thread, so a slow address holds up only the webhooks.
 class Webhooks : public StreamIn<uint64_t>
 {
 public:

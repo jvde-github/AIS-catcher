@@ -1,8 +1,3 @@
-// The context menu: on the map, a vessel, the vessel card, a table row, the
-// plots, the replay bar - what it offers for the vessel or place it was
-// opened on (context_mmsi, context_type), the ticks beside its toggles
-// (MENU_CHECKS), and the lookups, copies and dialogs its items open.
-
 import { settings, isAndroid, isKiosk } from '../../core/state.js';
 import { config } from '../../core/config.js';
 import { cardMmsi as card_mmsi, cardType as card_type, markerTracks as marker_tracks } from '../../core/store.js';
@@ -229,6 +224,10 @@ register({
     openGoogleSearchCtx: (e, d) => openExt('google', d.icao ? getICAOFromHexIdent(context_mmsi) : context_mmsi),
     openVesselFinderCtx: () => openExt('vesselfinder', context_mmsi),
     openAISHubCtx: () => openExt('aishub', context_mmsi),
+    openAISCatcherSiteCard: () => openExt('aiscatcher', card_mmsi),
+    openFlightAwareCard: () => openExt('flightaware', card_mmsi),
+    openPlaneSpottersCard: () => openExt('planespotters', card_mmsi),
+    openADSBExchangeCard: () => openExt('adsbexchange', card_mmsi),
     replayMenu: (e) => showContextMenu(e, 0, null, ['ctx-replay-map']),
     targetcardContextMenu: (e) => showContextMenu(e, card_mmsi, card_type, ['object', 'object-map', 'ctx-targetcard']),
     mapSettingsContextMenu: (e, d, el) => showContextMenu(e, '', '', ['settings', 'ctx-map'], el),

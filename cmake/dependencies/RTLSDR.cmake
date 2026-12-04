@@ -34,12 +34,8 @@ if(RTLSDR)
 
             include(CheckFunctionExists)
             if(STATIC)
-                # A static probe must link the FULL transitive chain or the
-                # feature test fails to link and reports a false negative.
-                # librtlsdr's .pc lists a bare "Libs.private: -lusb-1.0" (not
-                # "Requires.private: libusb-1.0"), so pkg-config does not recurse
-                # into libusb's own deps (udev). Append libusb's static chain so
-                # udev et al. are present for the probe link.
+                # librtlsdr's .pc has "Libs.private: -lusb-1.0", not "Requires.private: libusb-1.0", so pkg-config
+                # misses libusb's own deps (udev). Without them the probe fails to link: a false negative.
                 set(CMAKE_REQUIRED_LIBRARIES ${PKG_RTLSDR_STATIC_LIBRARIES} ${PKG_LIBUSB_STATIC_LIBRARIES})
             else()
                 set(CMAKE_REQUIRED_LIBRARIES ${RTLSDR_LIBRARIES})
@@ -79,12 +75,12 @@ if(RTLSDR)
 
     else()
 
-        find_path(RTLSDR_INCLUDE_DIR rtl-sdr.h HINTS ${POTHOSSDR_INCLUDE_DIR})
-        find_library(RTLSDR_LIBRARY rtlsdr.lib HINTS ${POTHOSSDR_LIBRARY_DIR})
-        find_file(RTLSDR_DLL rtlsdr.dll HINTS ${POTHOSSDR_BINARY_DIR})
+        find_path(RTLSDR_INCLUDE_DIR rtl-sdr.h HINTS ${WINDOWS_INCLUDE_DIR})
+        find_library(RTLSDR_LIBRARY rtlsdr.lib HINTS ${WINDOWS_LIBRARY_DIR})
+        find_file(RTLSDR_DLL rtlsdr.dll HINTS ${WINDOWS_BINARY_DIR})
 
         if(RTLSDR_INCLUDE_DIR AND RTLSDR_LIBRARY AND RTLSDR_DLL)
-            Message(STATUS "RTLSDR: found (PothosSDR) - " ${RTLSDR_INCLUDE_DIR}, ${RTLSDR_LIBRARY}, ${RTLSDR_DLL})
+            Message(STATUS "RTLSDR: found (Windows) - " ${RTLSDR_INCLUDE_DIR}, ${RTLSDR_LIBRARY}, ${RTLSDR_DLL})
             set(COPY_RTLSDR_DLL TRUE)
             set(COPY_PTHREAD_LIBUSB_DLL TRUE)
             add_definitions(-DHASRTLSDR)
@@ -99,7 +95,7 @@ if(RTLSDR)
             Message(STATUS "RTLSDR: tuner badwidth support included (assumed available).")
 
         else()
-            Message(STATUS "RTLSDR: not found (PothosSDR) - " ${RTLSDR_INCLUDE_DIR}, ${RTLSDR_LIBRARY}, ${RTLSDR_DLL})
+            Message(STATUS "RTLSDR: not found (Windows) - " ${RTLSDR_INCLUDE_DIR}, ${RTLSDR_LIBRARY}, ${RTLSDR_DLL})
         endif()
     endif()
 endif()

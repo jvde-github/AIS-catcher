@@ -1,7 +1,4 @@
-/* ============================================================================
-   panel.css — the settings window's body: sections, groups, titles, tabs.
-   Companion to panel.js; the window container itself is in map.css.
-   ========================================================================= */
+/* The body of the settings window (panel.js); the window container itself is in map.css. */
 
 .settings-main #overlayContainer .overlay-row {
     display: grid;
@@ -391,6 +388,14 @@
     margin: 0;
 }
 
+.settings-main section div.dualrange[hidden] {
+    display: none;
+}
+
+.settings-main section div#settings_day {
+    margin-top: var(--space-2);
+}
+
 .settings-main section div.dr-track {
     display: block;
     position: relative;
@@ -580,10 +585,8 @@
 
 /* range-input track/thumb styling is shared with the hub in components.css */
 
-/* Preview of the speed palette: the gradient the map draws tracks with. The
-   generic field rule would make a stretching column of it, hence the sizing.
-   The margins pad the 14px band out to the 28px box of the slider beside it,
-   so both columns' descriptions sit on the same line. */
+/* Preview of the speed palette, sized because the generic field rule would make a stretching column of it. The
+   margins pad its 14px to the slider's 28px box, so both columns' descriptions sit on the same line. */
 .settings-main .speed-legend {
     flex: 0 0 auto;
     width: 100%;
@@ -836,6 +839,12 @@
     font-weight: var(--fw-semibold);
     margin: 0;
     overflow-wrap: anywhere;
+    /* two lines at most, all of it in the tooltip */
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
 }
 
 .side-table-context .place-dialog-tabs-wrap {
@@ -1132,12 +1141,7 @@
 .tableside_window .flag.fi { border-radius: 2px; box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-text) 14%, transparent); }
 .tableside_window .place-panel-flag.fi { border-radius: 4px; }
 
-/* ==========================================================================
-   Side panels (In view, port, nearby, past events), after the mock and one size
-   down from the ship card's old scale: a title with a count chip and an ×,
-   a filter field, a quiet sticky head, 36px rows, mono numbers, an amber dot on
-   stale times, pill tabs that wrap, bordered page buttons.
-   ========================================================================== */
+/* --- side panels (In view, port, nearby, past events) --- */
 .tableside_window {
     --sp-line: color-mix(in srgb, var(--color-text) 8%, transparent);
     --sp-line-strong: color-mix(in srgb, var(--color-text) 14%, transparent);
@@ -1250,8 +1254,7 @@ body.table-open .map-button-box .map-button:has(> #markerCount) { display: none 
 .tableside_window .tablecard_inner table > thead > tr > th.num.ascending::before { content: "\25B2"; margin-right: 2px; font-size: var(--fs-2xs); }
 .tableside_window .tablecard_inner table > thead > tr > th.num.descending::before { content: "\25BC"; margin-right: 2px; font-size: var(--fs-2xs); }
 
-/* first row of every side panel: back, what this is, close - one small-caps line.
-   A place then reads as on its page: flag and name, a line of code and country under them. */
+/* first row of every side panel: back, what this is, close; a place has its name, code and country below */
 .tableside_window > .table-overview-header .side-table-label,
 .tableside_window .place-panel-actions > .side-table-label {
     display: inline; color: var(--color-text-muted); font-size: 10px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase;

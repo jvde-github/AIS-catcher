@@ -1,9 +1,7 @@
 import { hasValidCoords } from './geo.js';
 
-// The ticker dismisses the item first. Hosts supply operations, while this
-// shared policy owns seen state, vessel resolution and coordinate fallback.
-// resolveVessel(mmsi) -> { lat, lon, ... } | null, synchronously or asynchronously
-// openVessel(mmsi, vessel), navigate({ lat, lon }, zoom), noteSeen(mmsi)
+// A picked ticker item, already dismissed by the ticker. host: noteSeen(mmsi), openVessel(mmsi, vessel),
+// navigate({ lat, lon }, zoom), resolveVessel(mmsi) -> { lat, lon, ... } | null, or a promise of it
 export function createEventSelection(host) {
     let revision = 0;
     return async function select(event) {

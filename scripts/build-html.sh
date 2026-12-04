@@ -21,7 +21,7 @@ perform_sed() {
 
 # Wipe Vite-emitted chunks from prior builds (content-hashed names would
 # otherwise accumulate and bloat WebDB.cpp).
-rm -f "$DIST"/lib-*.js "$DIST"/lib.css "$DIST"/shared.css "$DIST"/style.css "$DIST"/script.js "$DIST"/control-shared.js "$DIST"/components.js "$DIST"/chrome.js "$DIST"/settings.js "$DIST"/tokens.css "$DIST"/icons.css "$DIST"/sprites.css "$DIST"/components.css "$DIST"/map.css
+rm -f "$DIST"/lib-*.js "$DIST"/lib.css "$DIST"/ui.css "$DIST"/shared.css "$DIST"/style.css "$DIST"/script.js "$DIST"/control-shared.js "$DIST"/components.js "$DIST"/chrome.js "$DIST"/settings.js "$DIST"/tokens.css "$DIST"/icons.css "$DIST"/sprites.css "$DIST"/components.css "$DIST"/map.css
 rm -rf "$DIST/tabs"
 
 # install only when the lockfile is newer than node_modules
@@ -67,9 +67,8 @@ node "$SRC/tools/optimize-flags.mjs" "$DIST/flags/4x3" | while read -r code; do
     echo ".fi-$code{background-image:url(flags/4x3/$code.png)}" >> "$DIST/flag-icons.css"
 done
 
-# Everything Vite does not bundle is minified in place; the sources stay readable.
-# Keep Unicode escaped so CSS spacers (such as flag-icons' NBSP) cannot show as
-# stray characters when a browser decodes a stylesheet with a legacy charset.
+# For what Vite does not bundle. Unicode stays escaped: in a legacy charset a CSS spacer (flag-icons' NBSP)
+# would show as stray characters.
 minify() {
     local f="$1"; shift
     "$NM/.bin/esbuild" "$f" --minify --log-level=warning --charset=ascii "$@" --outfile="$f.min" && mv "$f.min" "$f"
@@ -82,9 +81,12 @@ file_hash() {
 # lib.css again: Vite minified it, this keeps non-ASCII escaped like the others
 for f in lib.css flag-icons.css; do minify "$DIST/$f"; done
 
+# The first ui sheets as a file of their own: the viewer links it before lib.css, the hub before its own sheet
+"$NM/.bin/esbuild" frontend/packages/ui/css/base.css --bundle --minify --log-level=warning --charset=ascii --outfile="$DIST/ui.css"
+
 # Cache-bust viewer assets. Anchored on the opening quote: an unanchored
 # "icons.css" would also match "flag-icons.css"
-for f in script.js lib.css flag-icons.css; do
+for f in script.js ui.css lib.css flag-icons.css; do
     perform_sed "$DIST/index.html" "s|\"${f//./\\.}?hash=[^\"]*|\"${f}?hash=$(file_hash "$DIST/$f")|g" ''
 done
 
@@ -94,16 +96,16 @@ done
 rm -rf "$DIST/control"
 mkdir -p "$DIST/control/css"
 cp frontend/control/index.html frontend/control/aishub.png "$DIST/control/"
-# one stylesheet, its imports bundled: the control server prefixes every path
-# with "control" and the hub cannot reach the viewer's tokens.css
+# the hub's own sheets as one file; the shared ones are ui.css, which the control
+# server finds at the root when "control/ui.css" does not exist
 "$NM/.bin/esbuild" frontend/control/css/hub.css --bundle --minify --log-level=warning --charset=ascii --outfile="$DIST/control/css/hub.css"
 
 # Cache-bust hub assets (served with a 1-year cache header, like the viewer's)
 perform_sed "$DIST/control/index.html" "s|\"css/hub.css?hash=[^\"]*|\"css/hub.css?hash=$(file_hash "$DIST/control/css/hub.css")|g" ''
+perform_sed "$DIST/control/index.html" "s|\"ui.css?hash=[^\"]*|\"ui.css?hash=$(file_hash "$DIST/ui.css")|g" ''
 
-# The hub is one bundle, control-app.js; its sources under control/js are all in it.
+# control-app.js only starts the hub: the hub and the pages it loads on demand are lib-*.js chunks, found at the root
 HASH=$(file_hash "$DIST/control-app.js")
 perform_sed "$DIST/control/index.html" "s|control-app.js?hash=[^\"]*|control-app.js?hash=${HASH}|g" ''
-rm -f "$DIST/places-editor.js"
 echo "Built frontend/dist — baking into WebDB..."
 ./scripts/build-web-db.sh "$DIST"

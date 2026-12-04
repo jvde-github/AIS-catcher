@@ -100,9 +100,7 @@ bool DB::forEachTrackPoint(uint32_t mmsi, std::time_t since,
 	return true;
 }
 
-// how far an idle ship may wander before a new track point is warranted:
-// moored is fenders and GPS wander, anchored swings on the chain, otherwise
-// status is unknown (Class B carries none)
+// metres an idle ship may wander before it gets a new track point; Class B carries no status
 static int idleBand(int status)
 {
 	const int NAV_ANCHORED = 1, NAV_MOORED = 5;
@@ -130,9 +128,7 @@ static void copyField(char (&dst)[N], const std::string &s)
 	dst[n] = '\0';
 }
 
-// A binary payload carries the position of whatever it describes - a buoy, a
-// sensor station, a tidal window - never the sender's, so 6/25/26 are excluded
-// alongside 8; 17 reports the DGNSS reference station.
+// a binary payload (6, 8, 25, 26) locates what it describes, never the sender; 17 the DGNSS reference station
 static bool carriesOwnPosition(int type)
 {
 	return type != 6 && type != 8 && type != 17 && type != 25 && type != 26;
@@ -148,9 +144,8 @@ void DB::logTextChange(const Ship &ship, int field, const char *old_value,
 						value.c_str(), ship.last_signal);
 }
 
-// an IMO number has seven digits, the last the sum of the other six weighted
-// 7 down to 2, mod 10; the type 5 field also carries flag-state numbers (from
-// 10,000,000) and the odd corrupted value, neither of which is one
+// An IMO number has seven digits, the last the sum of the other six weighted 7 down to 2, mod 10.
+// The type 5 field also carries flag-state numbers (from 10,000,000) and corrupted values.
 static bool isIMO(int imo)
 {
 	if (imo < 1000000 || imo > 9999999)
@@ -190,9 +185,8 @@ void DB::updateFields(const JSON::Member &p, const AIS::Message *msg,
 		break;
 	case AIS::KEY_SHIPTYPE:
 	{
-		// the inland static report (DAC 200 FID 10) carries an ERI code, which
-		// counts only when it is one of the table's: 876 is no ship type, and 8000
-		// ("type unknown") fills an empty type but never replaces one
+		// the inland static report (DAC 200 FID 10) carries an ERI code: only the table's count (876 is none),
+		// and 8000 ("type unknown") fills an empty type but never replaces one
 		const int t = p.Get().getInt();
 		const bool inland = msg->type() == 6 || msg->type() == 8;
 		if (t && (!inland || Ship::eriClass(t) >= 0 || (t == 8000 && !ship.shiptype)))
@@ -230,9 +224,7 @@ void DB::updateFields(const JSON::Member &p, const AIS::Message *msg,
 	}
 	case AIS::KEY_DRAUGHT:
 	{
-		// an inland vessel reports draught twice and the two disagree; the DAC 200
-		// FID 10 value is the finer one, so the type 5 field is dropped once it is
-		// heard
+		// DAC 200 FID 10 gives an inland vessel's draught finer than type 5, which is ignored once it is heard
 		const float d = p.Get().getFloat();
 		const bool inland = msg->type() == 6 || msg->type() == 8;
 
@@ -453,9 +445,7 @@ bool DB::updateShip(const JSON::JSON &data, TAG &tag, Ship &ship)
 		ship.month != ETA_MONTH_UNDEFINED || ship.day != ETA_DAY_UNDEFINED ||
 		ship.hour != ETA_HOUR_UNDEFINED || ship.minute != ETA_MINUTE_UNDEFINED;
 
-	// a type 5 says what the ship has now: an IMO number or ETA it leaves out
-	// (the decoder drops "not available") is gone, so a wrong value heard once
-	// does not stay for as long as the ship keeps sending static reports
+	// an IMO number or ETA that a type 5 leaves out ("not available") is cleared, so a wrong one does not stay
 	if (type == 5)
 	{
 		if (ship.IMO != IMO_UNDEFINED)
@@ -492,9 +482,7 @@ bool DB::updateShip(const JSON::JSON &data, TAG &tag, Ship &ship)
 
 	ship.setType();
 
-	// Ship came back into dashboard scope after being gone long enough that
-	// frontends will have dropped their cached entry. Replay static on the
-	// next incremental poll by bumping last_static_signal.
+	// frontends drop a ship unheard for time_history: the next incremental poll must send its static data again
 	bool back_in_scope =
 		prev_signal > 0 && ship.last_signal - prev_signal > time_history;
 
@@ -504,6 +492,8 @@ bool DB::updateShip(const JSON::JSON &data, TAG &tag, Ship &ship)
 	if (positionUpdated)
 	{
 		ship.setApproximate(type == 27);
+		if (isValidCoord(ship.lat, ship.lon))
+			ship.last_position_signal = ship.last_signal;
 	}
 
 	if (msg_save)
@@ -553,9 +543,8 @@ static bool plausibleText(const std::string &text)
 	return text.size() >= 3 && letters >= 2;
 }
 
-// A safety message has no priority field: a distress device sending it
-// (AIS-SART 970, man-overboard 972, EPIRB 974) or the words used for something
-// serious say it matters; `s` is the text as words() gives it
+// A safety message has no priority field: the level comes from its words and from a distress device as sender
+// (AIS-SART 970, man-overboard 972, EPIRB 974). `s` is the text as words() gives it.
 static Tracking::Level safetyLevel(uint32_t from, const std::string &s)
 {
 	auto has = [&](const char *w) {
@@ -699,9 +688,7 @@ void DB::sampleFix(int ptr, std::time_t t, bool force)
 		sampler.note(ptr, now);
 }
 
-// Stopped, not merely slow: a ship at anchor swings with the tide at up to a
-// knot, so one that is already slow and says it is anchored or moored counts
-// as still. No speed at all is no evidence of anything.
+// a ship at anchor swings with the tide at up to a knot, so a slow one that says anchored or moored is still
 bool DB::stillTest(const Ship &ship)
 {
 	return ship.speed != SPEED_UNDEFINED &&
@@ -709,9 +696,8 @@ bool DB::stillTest(const Ship &ship)
 			(ship.speed < REST_MOVE_KN && (ship.status == 1 || ship.status == 5)));
 }
 
-// Caller holds mtx, on a validated position. Rest begins at the second still
-// report in a row, dated from the first; it is told once a minute has passed;
-// it ends at a report under way, or one that drifted from where the ship lay.
+// Caller holds mtx, on a validated position. Rest begins at the second still report in a row, dated from the
+// first, is told after REST_TOLD_S, and ends at a report under way or one that drifted.
 void DB::updateRest(int ptr, std::time_t now, bool still_before,
 					std::time_t previous)
 {
@@ -780,9 +766,7 @@ void DB::sweepRest(std::time_t now)
 		endRest(slot, ships[slot].last_signal, false);
 }
 
-// a test silences its sender for a while: what follows an exercise is the
-// exercise; the quiet after a test or a change holds a notice back, never a
-// distress call
+// a test quiets its sender for TEST_MUTE_S; the quiet after a test or a change never holds back a distress call
 void DB::noteSafety(Ship &ship, const JSON::JSON &data)
 {
 	std::string text;
@@ -816,11 +800,8 @@ void DB::noteSafety(Ship &ship, const JSON::JSON &data)
 	emit(e, ships.find(ship.mmsi));
 }
 
-// Whether this text from this sender was told within the wait: a beacon or a
-// coast station repeats its message every minute or so for hours. A repeat
-// still reaches the ticker, which counts it; the journal, and the API,
-// webhooks and MQTT it feeds, take it once per wait. The last SAFETY_TOLD
-// texts are remembered, by a hash of their words.
+// Whether this text from this sender was told within the wait: beacons and coast stations repeat theirs for
+// hours. The ticker counts a repeat; the journal, and the API, webhooks and MQTT it feeds, leave it out.
 bool DB::safetyRepeat(uint32_t mmsi, const std::string &words, Tracking::Level level, std::time_t now)
 {
 	uint32_t sum = 2166136261u;
@@ -928,10 +909,7 @@ void DB::noteStatus(Ship &ship, int status)
 	queue(e);
 }
 
-// a recycled slot may still own the evicted ship's track, so every create
-// is paired with a path wipe
-// a record from elsewhere replaces what the slot holds; distance and the
-// relationships follow from its fields. Caller holds mtx.
+// Caller holds mtx. Replaces what the slot holds; distance and the relationships follow from the new fields.
 void DB::install(int ptr, const Ship &s)
 {
 	Ship &ship = ships[ptr];
@@ -940,11 +918,8 @@ void DB::install(int ptr, const Ship &s)
 	destinations.match(ptr, ship);
 }
 
-// Every scan leans on the LRU being the recency order: readers stop at the first
-// record older than their cutoff, and Load refuses a backup that is not
-// chronological. A create puts its record at the front whatever its age, so
-// after a seed the order is rebuilt here - touching oldest first leaves the
-// newest at the front. Slot indices are stable and the caller holds mtx.
+// Caller holds mtx. Scans stop at the first record older than their cutoff, but a create puts its record in
+// front whatever its age: a seed or a load rebuilds the recency order here. Slot indices are stable.
 void DB::restoreOrder()
 {
 	std::vector<int> order;
@@ -985,9 +960,8 @@ int DB::claimShip(uint32_t mmsi)
 	return ptr;
 }
 
-// The table's filter, once per message and before the message reaches the
-// readers of the stream. A diagnostic is let through with its tag marked, so it
-// counts in the figures without touching any vessel, position, path or coverage.
+// The table's filter, once per message, before the readers of the stream. A diagnostic passes with its tag
+// cleared, so it counts in the figures without touching any vessel, position, path or coverage.
 DB::Admission DB::admit(const AIS::Message *msg, TAG &tag)
 {
 	std::lock_guard<std::recursive_mutex> configurationLock(configuration_mtx);
@@ -1005,7 +979,7 @@ DB::Admission DB::admit(const AIS::Message *msg, TAG &tag)
 		tag.shipclass = CLASS_UNKNOWN;
 		tag.speed = SPEED_UNDEFINED;
 		// Equal timestamps prevent History from counting a new vessel.
-		tag.previous_signal = msg->getRxTimeUnix();
+		tag.previous_signal = tag.station_previous_signal = msg->getRxTimeUnix();
 		return COUNT;
 	}
 	return STORE;
@@ -1022,17 +996,13 @@ void DB::Receive(const JSON::JSON *data, int len, TAG &tag)
 	const AIS::Message *msg = (AIS::Message *)data[0].binary;
 	int type = msg->type();
 
-	if (type < 1 || type > 28)
+	if (type < 1 || type > 28 || !msg->mmsi())
 		return;
-
 
 	std::unique_lock<std::mutex> lock(mtx);
 
-	// A copy of a transmission the record already took: it must not count, move
-	// the ship, or reorder the table - find() instead of claimShip(), because a
-	// touch without a fresh stamp breaks the newest-first walk. An unknown ship
-	// is not created here either (a reset record at the head does the same
-	// damage), but the message still travels with its cleared tag.
+	// A copy must not count, move the ship or reorder the table. find(), not claimShip(): a touched or new record
+	// without a fresh stamp breaks the newest-first walk. The message still travels on.
 	bool copy = quality_mask && (tag.quality & quality_mask);
 
 	int ptr;
@@ -1055,6 +1025,12 @@ void DB::Receive(const JSON::JSON *data, int len, TAG &tag)
 
 	// save some data for later on
 	tag.previous_signal = ship.last_signal;
+	// a copy leaves no trace and a full list may have dropped the station: neither makes the vessel new to it
+	tag.station_previous_signal = copy || ship.heard[Ship::HEARD - 1].last ? ship.last_signal : 0;
+	ship.forEachHeard([&](int station, std::time_t t) {
+		if (station == tag.station_id)
+			tag.station_previous_signal = t;
+	});
 
 	float lat_old = ship.lat;
 	float lon_old = ship.lon;
@@ -1301,7 +1277,6 @@ bool DB::Load(std::ifstream &file)
 	// Read all ships into a temporary buffer first, validating before modifying
 	// DB state
 	std::vector<Ship> temp_ships(ship_count);
-	std::time_t previous_signal = 0;
 
 	for (int i = 0; i < ship_count; i++)
 	{
@@ -1322,14 +1297,6 @@ bool DB::Load(std::ifstream &file)
 			Error() << "DB: Ship with empty MMSI at index " << i;
 			return false;
 		}
-
-		if (i > 0 && temp_ships[i].last_signal < previous_signal)
-		{
-			Error() << "DB: Ships not in chronological order at index " << i;
-			return false;
-		}
-
-		previous_signal = temp_ships[i].last_signal;
 	}
 
 	VisitTracker restored;
@@ -1358,6 +1325,7 @@ bool DB::Load(std::ifstream &file)
 		if (ships[ptr].idle_since)
 			rest.open(ptr, ships[ptr]).start_seen = false;
 	}
+	restoreOrder();
 
 	full_refresh_at = time(nullptr);
 	return true;
@@ -1442,9 +1410,7 @@ void DB::updatePlaceEvents(int ptr, std::time_t now)
 					  uint32_t observed) { crossing(ptr, visit, entering, observed); });
 }
 
-// Caller holds mtx. Every crossing goes on the stream, seen or inferred; a
-// guard zone is what the user asked to be told about, so the ticker shows a
-// seen crossing of one, while ports, sectors and waters are crossed all day.
+// Caller holds mtx. Every crossing goes on the stream, seen or inferred; a guard zone's is a notice.
 void DB::crossing(int ptr, const VisitTracker::Visit &visit, bool entering,
 				  uint32_t observed)
 {

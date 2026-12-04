@@ -40,7 +40,7 @@ namespace Util
 			y -= m <= 2;
 			const int era = (y >= 0 ? y : y - 399) / 400;
 			const unsigned yoe = (unsigned)(y - era * 400);
-			const unsigned doy = (153 * (m + (m > 2 ? -3u : 9u)) + 2) / 5 + d - 1;
+			const unsigned doy = (153 * (m > 2 ? m - 3 : m + 9) + 2) / 5 + d - 1;
 			const unsigned doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
 			return (int64_t)era * 146097 + (int64_t)doe - 719468;
 		}
@@ -66,10 +66,7 @@ namespace Util
 		static std::string toString(bool b, FLOAT32 v) { return b ? std::string("AUTO") : std::to_string(v); }
 		static std::string toString(FLOAT32 f)
 		{
-			std::string s = std::to_string(f);
-			if (s == "nan" || s == "-nan")
-				return "null";
-			return s;
+			return isFinite(f) ? std::to_string(f) : "null";
 		}
 
 		static std::string toString(PROTOCOL protocol);
@@ -78,14 +75,6 @@ namespace Util
 		static std::string toBase64(const std::string &s);
 		static bool fromBase64(const std::string &s, std::string &out);
 		static std::string authorizationHeader(const std::string &username, const std::string &password, bool basic);
-		static std::string IPV4toString(uint32_t ipv4)
-		{
-			return std::to_string((ipv4 >> 24) & 0xFF) + "." +
-				   std::to_string((ipv4 >> 16) & 0xFF) + "." +
-				   std::to_string((ipv4 >> 8) & 0xFF) + "." +
-				   std::to_string(ipv4 & 0xFF);
-		}
-
 		static void toUpper(std::string &s);
 		static void toLower(std::string &s);
 		static std::string toLowerCopy(std::string s);

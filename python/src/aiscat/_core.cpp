@@ -59,10 +59,7 @@ static bool parse_format(const char *s, OutFormat &out) {
 // Cache of interned PyUnicode keys, indexed by AIS::Keys enum.
 static PyObject **g_keys = nullptr;
 
-// Bitmask of meta/envelope fields to suppress (AIS-catcher infra, not AIS protocol).
-// Every key here lives in the first 64 enum slots; checked by static_assert below.
-// signalpower/ppm are kept when present — they're useful reception-quality info from
-// the SDR or upstream JSON; JSONAIS already omits them when undefined.
+// AIS-catcher's own fields, left out. signalpower/ppm are kept when present: they tell the reception quality.
 static_assert(AIS::KEY_VERSION < 64,
     "kSkipMask assumes all suppressed keys fit in the first 64 AIS::Keys");
 static constexpr uint64_t kSkipMask =
@@ -85,6 +82,14 @@ static PyObject **g_desc_strs = nullptr;
 
 static PyObject *convert_value(const JSON::Value &v, bool annotated);
 static PyObject *convert_object(const JSON::JSON &obj, bool annotated);
+
+// Keeps an all-scalar dict out of cyclic GC. Not from 3.14 on: CPython no longer re-tracks it when a container
+// is stored in it, so a cycle made through it would never be freed.
+static void untrack(PyObject *d) {
+#if PY_VERSION_HEX < 0x030E0000
+    if (PyObject_GC_IsTracked(d)) PyObject_GC_UnTrack(d);
+#endif
+}
 
 // In annotated mode each scalar becomes {"value": x, "unit": ..., "description": ..., "text": ...}.
 // Non-scalars (objects, arrays) recurse but are not wrapped themselves.
@@ -110,7 +115,7 @@ static PyObject *wrap_annotated(PyObject *val, int key_index) {
         }
     }
     Py_DECREF(val);
-    if (PyObject_GC_IsTracked(d)) PyObject_GC_UnTrack(d);
+    untrack(d);
     return d;
 }
 
@@ -149,10 +154,7 @@ static PyObject *convert_object(const JSON::JSON &obj, bool annotated) {
         Py_DECREF(key);
         Py_DECREF(val);
     }
-    // Exempting all-scalar dicts from cyclic GC is safe: CPython re-tracks a
-    // dict when a trackable value is stored in it, so user-made cycles remain
-    // collectable.
-    if (!has_container && PyObject_GC_IsTracked(d)) PyObject_GC_UnTrack(d);
+    if (!has_container) untrack(d);
     return d;
 }
 

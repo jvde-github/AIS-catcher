@@ -36,12 +36,11 @@ namespace Util
 		TemplateString(const std::string &t) { set(t); }
 
 		void set(const std::string &t);
+		const std::string &text() const { return tpl; }
 		std::string get(const TAG &tag, const AIS::Message &msg) const;
 
 		void write(const TAG &tag, const AIS::Message &msg, std::string &out) const;
 
-		const std::string &getTemplate() const { return tpl; }
-		bool isTemplate() const { return has_substitution; }
 
 	private:
 		struct Segment

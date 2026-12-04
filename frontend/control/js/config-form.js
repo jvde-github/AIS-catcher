@@ -1,9 +1,9 @@
 // `section`: the part of the file the form holds, none for the settings at the top of the file;
 // `list`: the section is a list of rows.
-import { el, fromHtml, highlightJson, isActive, moreMenu } from './dom.js';
+import { clone, el, fromHtml, highlightJson, isActive, moreMenu, switchEl } from './dom.js';
 import { icon } from './icons.js';
 import { hub } from './hub.js';
-import { App, ConfigStore, getNested, registerEditor, setNested } from './config-store.js';
+import { App, ConfigStore, flushDebounces, getNested, registerEditor, setNested } from './config-store.js';
 import { Renderer } from './config-widgets.js';
 import { zoneCss } from './zones.js';
 
@@ -19,6 +19,7 @@ export class ConfigForm {
         if (!this.container) return;
 
         this.editor = registerEditor(config.containerId, () => this.save());
+        this.container.addEventListener('input', e => { if (e.target.classList.contains('invalid')) this.editor.touched(); });
         // settles, never rejects: once the data is drawn or the failure shown
         this.ready = this.load();
     }
@@ -172,7 +173,7 @@ export class ConfigForm {
                 node.prepend(el('label', 'st-label', {}, field.advanced));
             // a way back to the default when changed; without a default the key is removed, as a cleared field does
             node._reset = el('button', 'st-reset', { type: 'button', hidden: '', onClick: () => {
-                this.updateValue(index, field, field.defaultValue === undefined ? undefined : JSON.parse(JSON.stringify(field.defaultValue)));
+                this.updateValue(index, field, field.defaultValue === undefined ? undefined : clone(field.defaultValue));
                 this.render();
             } }, 'Reset');
             (node.querySelector(':scope > .st-label') || node).appendChild(node._reset);
@@ -211,9 +212,7 @@ export class ConfigForm {
                 el('div', 'st-main__titlerow', {}, title, tag), routing),
             el('div', 'st-main__actions', {},
                 this.config.docs ? this.config.docs(item) : null,
-                activeField ? el('label', 'st-switch', {},
-                    el('input', '', { type: 'checkbox', checked: this.isActive(item), onChange: e => { this.updateValue(index, activeField, e.target.checked); this.render(); } }),
-                    el('span', 'st-switch__track'), 'Active') : null,
+                activeField ? switchEl(this.isActive(item), v => { this.updateValue(index, activeField, v); this.render(); }, {}, 'Active') : null,
                 this.menu(text, index)));
         const name = descField ? this.nameField(item, descField, index, fallback, title) : null;
         showKind();
@@ -221,8 +220,7 @@ export class ConfigForm {
         return { head, name, title, onZones: routing ? this.routingLine(routing, dir, item) : null };
     }
 
-    // The routing line: "Sends to" (an input) or "Receives from" (an output), the zones as pills, and
-    // a link counting the other side that matches, which opens Flow. Returns a painter for the zones.
+    // The zones, and a link to Flow counting the other side that matches. Returns a painter for the zones.
     routingLine(box, dir, item) {
         let seq = 0;
         return zones => {
@@ -318,7 +316,7 @@ export class ConfigForm {
         if (this.fields.some(f => f.dependsOn && f.dependsOn.field === field.name))
             this.fields.forEach(f => {
                 if (f.defaultValue === undefined || this.fieldValue(target, f) !== undefined || !this.applies(f, target)) return;
-                const v = JSON.parse(JSON.stringify(f.defaultValue));
+                const v = clone(f.defaultValue);
                 if (f.jsonpath) setNested(target, f.jsonpath, v); else target[f.name] = v;
             });
         this.markDirty();
@@ -343,7 +341,7 @@ export class ConfigForm {
     }
 
     duplicateItem(index) {
-        const copy = JSON.parse(JSON.stringify(this.data[index]));
+        const copy = clone(this.data[index]);
         if (copy.description) copy.description += ' (copy)';
         this.data.splice(index + 1, 0, copy);
         this.selected = index + 1;
@@ -378,7 +376,7 @@ export class ConfigForm {
 
     // what an item's own choices rule out is dropped on save, and a block that leaves empty
     pruneFor(item) {
-        const out = JSON.parse(JSON.stringify(item));
+        const out = clone(item);
         this.fields.forEach(f => {
             if (!f.jsonpath || !f.dependsOn || this.applies(f, item, true)) return;
             const path = f.jsonpath.split('.');
@@ -422,9 +420,13 @@ export class ConfigForm {
     }
 
     async save() {
-        const problem = this.config.check?.(this.data);
+        flushDebounces();
+        const red = [...this.container.querySelectorAll('.invalid')].find(i => !i.closest('.hidden'));
+        const problem = red ? 'A field marked red cannot be saved: correct or clear it' : this.config.check?.(this.data);
         if (problem) {
             App.notify('error', problem);
+            red?.closest('details')?.setAttribute('open', '');
+            red?.focus();
             return;
         }
         // once saved, new rows are no longer fresh
@@ -477,8 +479,7 @@ export function rowsLayout(form) {
             } },
             el('span', 'st-out__chev', { html: icon('chevronRight', '') }),
             nameEl,
-            // a zoned output says so in its header: a small tinted box with a dot per zone, the zone
-            // pill in miniature (a bare coloured dot would read as status, as it does elsewhere)
+            // a dot per zone in a tinted box: a bare coloured dot would read as status, as it does elsewhere
             ...(Array.isArray(item.zone) ? item.zone : []).map(z => {
                 const d = el('span', 'st-zone-dot', { title: `Zone ${z}`, 'aria-label': `zone ${z}` });
                 d.style.setProperty('--z', zoneCss(z));
@@ -487,11 +488,8 @@ export function rowsLayout(form) {
             form.freshItems.has(item) ? el('span', 'st-chip st-chip--new', {}, 'New') : null);
         const meta = el('span', 'st-out__meta');
         const activeField = form.fields.find(f => f.name === 'active');
-        const sw = activeField ? el('label', 'st-switch', { title: 'Active' },
-            el('input', '', { type: 'checkbox', checked: form.isActive(item),
-                onChange: e => { form.updateValue(index, activeField, e.target.checked); li.dataset.off = String(!e.target.checked); } }),
-            el('span', 'st-switch__track'),
-            el('span', 'st-sr', {}, 'Active')) : null;
+        const sw = activeField ? switchEl(form.isActive(item), v => { form.updateValue(index, activeField, v); li.dataset.off = String(!v); },
+            { title: 'Active' }, el('span', 'st-sr', {}, 'Active')) : null;
         const menu = form.menu(name || 'this output', index);
         li.appendChild(el('div', 'st-out__row', {}, expand, meta, sw, menu));
         if (open) {

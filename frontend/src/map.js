@@ -1,11 +1,6 @@
-// The OpenLayers map: the map and its view, the vector layers the viewer draws
-// on with their styles, and the registries of base maps and overlays with
-// their rows in the settings panel. What happens on a click or a hover is the
-// entry's: it attaches its handlers to the exported `map` once create() made it.
+// The map, its layers and the base map registries. The entry attaches its handlers to `map` after create().
 
-// Named imports (instead of `import * as ...`) so Vite tree-shakes everything
-// outside this list. Plugins relying on other OL classes via window.ol will
-// need to be updated; the contract is "what the viewer + bundled plugins use".
+// Named imports, so that Vite tree-shakes the rest: window.ol has only what the viewer and bundled plugins use.
 import OlMap from 'ol/Map';
 import OlView from 'ol/View';
 import OlFeature from 'ol/Feature';
@@ -36,7 +31,6 @@ import { getICAO } from '@aiscatcher/core/text.js';
 import { ships, planes, clock, cardMmsi, cardType, hoverMmsi, hoverType } from './core/store.js';
 import { settings, isAndroid } from './core/state.js';
 import { saveSettings, beforeWrite, afterWrite } from './settings-store.js';
-import { redraw } from './fleet.js';
 import { register } from './actions.js';
 
 // the OpenLayers classes the viewer uses, as a namespace for plugins (window.ol)
@@ -467,8 +461,11 @@ function toggleAttribution() {
 
 // ─── the map ─────────────────────────────────────────────────────────────────
 
+let redraw = () => {};
+
 // `stack`: the vector layers bottom to top, the features' among the viewer's
-export function create(stack) {
+export function create(stack, fleetRedraw) {
+    redraw = fleetRedraw;
     map = new OlMap({
 
         target: 'map',

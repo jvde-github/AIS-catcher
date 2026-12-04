@@ -57,6 +57,16 @@ namespace IO
 		}
 	};
 
+	// What an output's history is kept under: a hash of its kind and where it sends. Never told outside the
+	// program: whoever knows the usual hosts finds the address behind a hash by trying them.
+	inline uint32_t outputKey(const std::string &s)
+	{
+		uint32_t h = 2166136261u;
+		for (unsigned char c : s)
+			h = (h ^ c) * 16777619u;
+		return h;
+	}
+
 	struct OutputStats
 	{
 		OutputCount bytes_out;

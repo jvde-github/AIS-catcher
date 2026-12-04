@@ -1,11 +1,9 @@
-// Shared receiver/website event contract:
+// Event contract of the receiver and the website:
 // { seq, t, first?, format: 'ticker-v1', text, mmsi, lat?, lon?, level, count? }
-// text is already worded by the producer, including names and repeat counts.
-// Coordinates locate the event; mmsi identifies its primary click target.
-// Producers escape each literal backslash, *, :, [ and ] with a backslash
-// before wrapping fields in markers. JSON encoding is a separate final step.
-// ticker-v1: **bold**, ::muted:: and [[accent]]. Backslash escapes the next
-// character. No nesting or HTML; unknown/unclosed markers remain literal text.
+// The producer words text, with names and repeat counts; lat/lon place the event, mmsi is its click target.
+// ticker-v1: **bold**, ::muted:: and [[accent]]; no nesting or HTML, unknown or unclosed markers stay literal.
+// A backslash escapes the next character. Producers escape each literal \ * : [ ] before they add the
+// markers; JSON encoding comes last.
 const styles = { '**': ['**', 'tk-name'], '::': ['::', 'tk-label'], '[[': [']]', 'tk-to'] };
 const escapeHtml = (s) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 

@@ -4,9 +4,7 @@
 // Match panel.css's workspace query: at this width the table covers the map.
 export const tableCoversMap = workspace => (workspace?.clientWidth || window.innerWidth) <= 750;
 
-// When the table covers the map, opening either surface dismisses the other
-// through the host's normal close action. If a resize removes room for both,
-// keep the one the user opened last.
+// When the table covers the map, only the card or the table stays open: the one the user opened last.
 export function createPanelSwitch({ workspace, card, table }) {
     const panels = { card, table };
     let latest = 'table';

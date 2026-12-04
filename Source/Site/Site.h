@@ -47,9 +47,8 @@
 class Tracker;
 #endif
 
-// What lives as long as the process: the stations, the tracker, the servers
-// and the deliveries; and, for as long as an engine runs, its outputs. An engine
-// session attaches to it when it starts and leaves it when it stops.
+// What lives as long as the process: stations, tracker, servers and deliveries. The outputs live only as
+// long as the engine, which attaches at its start and detaches at its stop.
 class Site
 {
 public:
@@ -165,9 +164,14 @@ private:
 				site.poke();
 		}
 	} journal_ping{*this};
-	std::atomic<bool> events_wanted{false};
+	std::atomic<bool> events_wanted{false}, managed{false};
 	std::unique_ptr<Tracker> tracker_;
 	std::vector<std::unique_ptr<Services::Server>> servers;
+	// the servers set up that could not open their port
+	std::vector<ServerSpec> closed;
+	// under engine_mtx: the servers as the status pages tell them, for whoever asks without the site's lock
+	std::vector<ServiceFacts> service_states;
+	void publishServices();
 	// A server's own tracker, shared by the servers with the same filter, zones and groups.
 	struct Own
 	{
@@ -204,7 +208,8 @@ private:
 	std::unique_ptr<MqttState> mqtt_state;
 	void configureDeliveries(const SiteConfig &cfg);
 #endif
-	std::time_t last_tick = 0, last_backup = 0;
+	std::time_t last_tick = 0, last_backup = 0, last_health = 0;
+	void judgeHealth(std::time_t now);
 	std::string backup_file;
 	bool backing_up = false;
 	// the seconds to the next beat

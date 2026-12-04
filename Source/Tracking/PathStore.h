@@ -26,16 +26,10 @@
 
 #include "Geodesy.h"
 
-// Tiered block store for ship tracks. Points live in blocks and form a
-// doubly-linked, time-ordered list per ship, circular through a per-ship
-// anchor: a reference packs (block << BLOCK_SHIFT | slot) in a uint32_t, the
-// top bit marks a ship anchor, prev == NIL marks a dead slot. A point covers
-// [time, time + dur]: a stationary ship extends its newest point's dwell
-// instead of adding points. Blocks chain into three tiers (head = newest): RT
-// holds full resolution for roughly the last hour, HIST older history thinned
-// to one point per GRANULARITY, FREE recycled blocks. Under memory pressure
-// young RT blocks are force-compacted first, then the oldest HIST history is
-// overwritten.
+// Ship tracks in blocks of points: per ship a time-ordered list, circular through its anchor. A reference is
+// (block << BLOCK_SHIFT | slot), the top bit marks a ship anchor, prev == NIL a dead slot. A point covers
+// [time, time + dur]. Block tiers (head = newest): RT full resolution for about an hour, HIST one point per
+// GRANULARITY, FREE. Under memory pressure young RT blocks are compacted, then the oldest HIST is overwritten.
 
 class PathStore
 {

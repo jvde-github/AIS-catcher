@@ -19,6 +19,11 @@
 
 #include <string>
 #include <atomic>
+#include <chrono>
+#include <memory>
+#include <mutex>
+#include <system_error>
+#include <thread>
 #include <cstring>
 #include <cstdint>
 
@@ -31,6 +36,7 @@
 #include <mstcpip.h>
 #else
 #include <sys/socket.h>
+#include <netinet/in.h>
 #include <netdb.h>
 #include <arpa/inet.h>
 #include <fcntl.h>
@@ -39,9 +45,6 @@
 #include <cstring>
 #include <poll.h>
 #include <netinet/tcp.h>
-#ifdef __ANDROID__
-#include <netinet/in.h>
-#endif
 
 #define SOCKET int
 #define SOCKADDR struct sockaddr
@@ -91,8 +94,6 @@ namespace Net
 #endif
 	}
 
-	inline bool waitWritable(SOCKET s, int timeout_ms) { return waitReady(s, POLLOUT, timeout_ms); }
-
 	inline bool wouldBlock(int e)
 	{
 #ifdef _WIN32
@@ -133,7 +134,7 @@ namespace Net
 		std::string s = buf ? buf : "unknown error";
 		if (buf)
 			LocalFree(buf);
-		while (!s.empty() && (s.back() == '\n' || s.back() == '\r'))
+		while (!s.empty() && (s.back() == '\n' || s.back() == '\r' || s.back() == '.'))
 			s.pop_back();
 		return s;
 #else
@@ -161,15 +162,10 @@ namespace Net
 #if defined(__APPLE__)
 		if (setsockopt(sock, IPPROTO_TCP, TCP_KEEPALIVE, &idle, sizeof(idle)))
 			return false;
-#elif defined(__ANDROID__)
+#else
 		if (setsockopt(sock, IPPROTO_TCP, TCP_KEEPIDLE, &idle, sizeof(idle)) ||
 			setsockopt(sock, IPPROTO_TCP, TCP_KEEPINTVL, &interval, sizeof(interval)) ||
 			setsockopt(sock, IPPROTO_TCP, TCP_KEEPCNT, &count, sizeof(count)))
-			return false;
-#else
-		if (setsockopt(sock, SOL_TCP, TCP_KEEPIDLE, &idle, sizeof(idle)) ||
-			setsockopt(sock, SOL_TCP, TCP_KEEPINTVL, &interval, sizeof(interval)) ||
-			setsockopt(sock, SOL_TCP, TCP_KEEPCNT, &count, sizeof(count)))
 			return false;
 #endif
 #endif
@@ -207,13 +203,8 @@ namespace Net
 	}
 #endif
 
-	// Cross-thread wake for a poll()/WSAPoll() loop: a reliable, pollable handle
-	// the loop watches; another thread calls notify() to make the blocking poll
-	// return at once. POSIX uses a self-pipe, Windows a loopback TCP socket pair
-	// (WSAPoll accepts only SOCKETs) — both reliable, so no wake is ever dropped.
-	// Coalesced via `pending` so a burst of notify()s can't flood the fd, and
-	// degradable: if init() fails, fd() is -1 and the caller falls back to the
-	// poll timeout — never a hard failure.
+	// Wakes a poll()/WSAPoll() loop from another thread. POSIX uses a self-pipe, Windows a loopback TCP pair, as
+	// WSAPoll takes only SOCKETs. If init() fails, fd() is -1 and the caller falls back to its poll timeout.
 	class Wakeup
 	{
 		SOCKET rd = -1;
@@ -267,10 +258,8 @@ namespace Net
 		SOCKET fd() const { return rd; }
 		bool valid() const { return rd != -1; }
 
-		// Coalesced: only the first notify() since the last drain() writes a byte;
-		// the rest see `pending` already set and return. Errors are ignored — a
-		// full pipe or a closed peer at shutdown is harmless, the poll backstop
-		// still fires.
+		// Only the first notify() since the last drain() writes a byte, so a burst cannot flood the fd. Errors do
+		// not matter: on a full pipe or a peer closed at shutdown, the poll timeout still fires.
 		void notify()
 		{
 			// before init() there is nothing to wake, and a flag raised then would never be drained
@@ -286,12 +275,10 @@ namespace Net
 #endif
 		}
 
-		// Reset the flag, THEN empty the fd, and do it before the loop consumes its
-		// queue: a notify() racing the drain then leaves its byte for the next
-		// poll rather than being lost.
+		// Clears the flag last: before the read, a notify() in between could lose its byte and block all later ones.
+		// Call it before the loop takes its queue, so a command posted meanwhile is not missed.
 		void drain()
 		{
-			pending.store(false);
 			if (rd == -1)
 				return;
 			char buf[256];
@@ -300,12 +287,144 @@ namespace Net
 #else
 			while (::read(rd, buf, sizeof(buf)) > 0) {}
 #endif
+			pending.store(false);
 		}
 
 		void close()
 		{
 			if (rd != -1) { closeSocket(rd); rd = -1; }
 			if (wr != -1) { closeSocket(wr); wr = -1; }
+		}
+	};
+
+	// steady clock: a wall clock that steps would fire or hold every deadline at once
+	typedef std::chrono::steady_clock Clock;
+
+	inline double secondsSince(Clock::time_point t)
+	{
+		return std::chrono::duration<double>(Clock::now() - t).count();
+	}
+
+	class AddressInfo
+	{
+	public:
+		AddressInfo(const std::string &host, const std::string &service, const struct addrinfo *hints = nullptr) : address(nullptr), msg("")
+		{
+			int result = getaddrinfo(host.c_str(), service.c_str(), hints, &address);
+			if (result != 0)
+			{
+#ifdef _WIN32
+				msg = errorString(result);
+#else
+				msg = gai_strerror(result);
+#endif
+			}
+		}
+
+		AddressInfo(const AddressInfo &) = delete;
+		AddressInfo &operator=(const AddressInfo &) = delete;
+
+		~AddressInfo()
+		{
+			if (address != nullptr)
+			{
+				freeaddrinfo(address);
+			}
+		}
+
+		struct addrinfo *get() const
+		{
+			return address;
+		}
+
+		bool isSuccess() const
+		{
+			return address != nullptr;
+		}
+
+		const std::string &getErrorMessage() const
+		{
+			return msg;
+		}
+
+	private:
+		struct addrinfo *address;
+		std::string msg;
+	};
+
+	// what a lookup asks for: the addresses of a family this machine has one of
+	inline struct addrinfo lookupHints(int socktype, int protocol)
+	{
+		struct addrinfo h;
+
+		std::memset(&h, 0, sizeof(h));
+		h.ai_family = AF_UNSPEC;
+		h.ai_socktype = socktype;
+		h.ai_protocol = protocol;
+
+#ifndef _WIN32
+		h.ai_flags = AI_ADDRCONFIG;
+#endif
+		return h;
+	}
+
+	// a lookup on a thread of its own, detached: it shares only the job, so a lookup
+	// nobody collects still finishes and frees its result
+	class Resolver
+	{
+		struct Job
+		{
+			std::mutex mtx;
+			bool done = false;
+			std::unique_ptr<AddressInfo> result;
+		};
+		std::shared_ptr<Job> job;
+
+	public:
+		// a lookup still running is waited for: another thread would hang on the same
+		// nameserver, and they would pile up
+		bool start(const std::string &host, const std::string &service, const struct addrinfo &hints)
+		{
+			if (job)
+				return true;
+
+			std::shared_ptr<Job> j = std::make_shared<Job>();
+			job = j;
+
+			try
+			{
+				std::thread([j, host, service, hints]()
+							{
+					std::unique_ptr<AddressInfo> r(new AddressInfo(host, service, &hints));
+					std::lock_guard<std::mutex> lock(j->mtx);
+					j->result = std::move(r);
+					j->done = true; })
+					.detach();
+			}
+			catch (const std::system_error &)
+			{
+				job.reset();
+				return false;
+			}
+			return true;
+		}
+
+		// the lookup under way is forgotten: its thread ends by itself
+		void cancel() { job.reset(); }
+
+		std::unique_ptr<AddressInfo> take()
+		{
+			std::unique_ptr<AddressInfo> r;
+			if (!job)
+				return r;
+			{
+				std::lock_guard<std::mutex> lock(job->mtx);
+				if (!job->done)
+					return r;
+				r = std::move(job->result);
+			}
+			job.reset();
+			return r;
 		}
 	};
 }

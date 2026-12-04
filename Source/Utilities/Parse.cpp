@@ -15,6 +15,7 @@
 	along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
+#include <climits>
 #include <string>
 #include <stdexcept>
 #include <sstream>
@@ -44,7 +45,11 @@ namespace Util
 		}
 
 		if (str.length() > sz && (str[sz] == 'K' || str[sz] == 'k'))
+		{
+			if (number > LONG_MAX / 1000 || number < LONG_MIN / 1000)
+				throw std::runtime_error(setting.empty() ? "expected a number" : "expected a number for setting " + setting);
 			number *= 1000;
+		}
 
 		if (min != 0 || max != 0)
 			if (number < min || number > max)
@@ -136,7 +141,7 @@ namespace Util
 	{
 		size_t start = url.find("://");
 		start = start == std::string::npos ? 0 : start + 3;
-		size_t end = url.find('/', start);
+		size_t end = url.find_first_of("/?#", start);
 		size_t at = url.rfind('@', end == std::string::npos ? std::string::npos : end);
 		if (at == std::string::npos || at < start)
 			return url;
@@ -155,8 +160,20 @@ namespace Util
 		return url.substr(0, end);
 	}
 
+	bool Parse::Printable(const std::string &s)
+	{
+		for (char c : s)
+			if ((unsigned char)c < 0x20 || c == 0x7f)
+				return false;
+		return true;
+	}
+
+	// the host, port and path go into a request line and its headers: no control character, and no
+	// space outside the user name and password
 	void Parse::URL(const std::string &url, std::string &protocol, std::string &username, std::string &password, std::string &host, std::string &port, std::string &path, bool *has_password)
 	{
+		if (!Printable(url))
+			throw std::runtime_error("a URL may not hold control characters.");
 		std::string s = url;
 
 		protocol.clear();
@@ -171,10 +188,14 @@ namespace Util
 			s = s.substr(idx + 3);
 		}
 
-		idx = s.find('/');
+		idx = s.find('#');
+		if (idx != std::string::npos)
+			s.resize(idx);
+
+		idx = s.find_first_of("/?");
 		if (idx != std::string::npos)
 		{
-			path = s.substr(idx);
+			path = (s[idx] == '/' ? "" : "/") + s.substr(idx);
 			s.resize(idx);
 		}
 
@@ -202,265 +223,89 @@ namespace Util
 			}
 		}
 
-		idx = s.find(':');
-		if (idx != std::string::npos)
+		if (!s.empty() && s[0] == '[')
 		{
+			const size_t close = s.find(']');
+			const bool whole = close != std::string::npos && (close + 1 == s.size() || s[close + 1] == ':');
+			host = whole ? s.substr(1, close - 1) : s;
+			if (whole && close + 1 < s.size())
+				port = s.substr(close + 2);
+		}
+		else
+		{
+			idx = s.find(':');
 			host = s.substr(0, idx);
-			port = s.substr(idx + 1);
+			if (idx != std::string::npos)
+				port = s.substr(idx + 1);
 		}
-		else
-		{
-			host = s;
-		}
+		if ((host + port + path).find(' ') != std::string::npos)
+			throw std::runtime_error("a URL's address and path may not hold spaces.");
 	}
 
-	bool Parse::StreamFormat(std::string str, Format &format)
+	// An enum's names: the first of a value is the one written, any of them is read as it.
+	template <typename E>
+	struct Name
 	{
-		Convert::toUpper(str);
-		if (str == "CU8")
-			format = Format::CU8;
-		else if (str == "CF32")
-			format = Format::CF32;
-		else if (str == "CS16")
-			format = Format::CS16;
-		else if (str == "CS8")
-			format = Format::CS8;
-		else if (str == "TXT")
-			format = Format::TXT;
-		else if (str == "BASESTATION")
-			format = Format::BASESTATION;
-		else if (str == "BEAST")
-			format = Format::BEAST;
-		else if (str == "RAW1090")
-			format = Format::RAW1090;
-		else if (str == "F32_FS4")
-			format = Format::F32_FS4;
-		else if (str == "DC16H")
-			format = Format::DC16H;
-		else
-			return false;
+		const char *text;
+		E value;
+	};
 
-		return true;
-	}
+	static const Name<Format> FORMATS[] = {
+		{"CU8", Format::CU8}, {"CF32", Format::CF32}, {"CS16", Format::CS16}, {"CS8", Format::CS8}, {"TXT", Format::TXT},
+		{"BASESTATION", Format::BASESTATION}, {"BEAST", Format::BEAST}, {"RAW1090", Format::RAW1090}, {"N2K", Format::N2K},
+		{"F32_FS4", Format::F32_FS4}, {"DC16H", Format::DC16H}};
 
-	bool Parse::DeviceType(std::string str, Type &type)
+	static const Name<Type> TYPES[] = {
+		{"NONE", Type::NONE}, {"RTLSDR", Type::RTLSDR}, {"AIRSPY", Type::AIRSPY}, {"AIRSPYHF", Type::AIRSPYHF}, {"SDRPLAY", Type::SDRPLAY},
+		{"WAVFILE", Type::WAVFILE}, {"RAWFILE", Type::RAWFILE}, {"FILE", Type::RAWFILE}, {"RTLTCP", Type::RTLTCP}, {"HACKRF", Type::HACKRF},
+		{"HYDRASDR", Type::HYDRASDR}, {"SOAPYSDR", Type::SOAPYSDR}, {"ZMQ", Type::ZMQ}, {"SERIALPORT", Type::SERIALPORT}, {"UDP", Type::UDP},
+		{"UDPSERVER", Type::UDP}, {"SPYSERVER", Type::SPYSERVER}, {"NMEA2000", Type::N2K}, {"TCPSERVER", Type::TCPSERVER}};
+
+	static const Name<PROTOCOL> PROTOCOLS[] = {
+		{"NONE", PROTOCOL::NONE}, {"RTLTCP", PROTOCOL::RTLTCP}, {"GPSD", PROTOCOL::GPSD}, {"TXT", PROTOCOL::TXT}, {"MQTT", PROTOCOL::MQTT},
+		{"WS", PROTOCOL::WS}, {"WSMQTT", PROTOCOL::WSMQTT}, {"BASESTATION", PROTOCOL::BASESTATION}, {"BEAST", PROTOCOL::BEAST},
+		{"RAW1090", PROTOCOL::RAW1090}, {"TLS", PROTOCOL::TLS}, {"TCP", PROTOCOL::TCP}, {"ZMQ", PROTOCOL::ZMQ}, {"MQTTS", PROTOCOL::MQTTS},
+		{"WSSMQTT", PROTOCOL::WSSMQTT}, {"WSS", PROTOCOL::WSS}, {"N2K", PROTOCOL::N2K}, {"CAN", PROTOCOL::CAN}};
+
+	static const Name<MessageFormat> MESSAGE_FORMATS[] = {
+		{"NONE", MessageFormat::SILENT}, {"0", MessageFormat::SILENT}, {"NMEA", MessageFormat::NMEA}, {"1", MessageFormat::NMEA},
+		{"NMEA_TAG", MessageFormat::NMEA_TAG}, {"7", MessageFormat::NMEA_TAG}, {"COMMUNITY_HUB", MessageFormat::COMMUNITY_HUB},
+		{"BINARY_NMEA", MessageFormat::BINARY_NMEA}, {"NMEA_BINARY", MessageFormat::BINARY_NMEA}, {"FULL", MessageFormat::FULL},
+		{"2", MessageFormat::FULL}, {"N2K", MessageFormat::N2K}, {"JSON_NMEA", MessageFormat::JSON_NMEA}, {"3", MessageFormat::JSON_NMEA},
+		{"JSON_SPARSE", MessageFormat::JSON_SPARSE}, {"4", MessageFormat::JSON_SPARSE}, {"JSON_FULL", MessageFormat::JSON_FULL},
+		{"5", MessageFormat::JSON_FULL}, {"JSON_ANNOTATED", MessageFormat::JSON_ANNOTATED}, {"6", MessageFormat::JSON_ANNOTATED}};
+
+	template <typename E, std::size_t N>
+	static bool read(const Name<E> (&names)[N], std::string text, E &out)
 	{
-		Convert::toUpper(str);
-		if (str == "NONE")
-			type = Type::NONE;
-		else if (str == "RTLSDR")
-			type = Type::RTLSDR;
-		else if (str == "AIRSPY")
-			type = Type::AIRSPY;
-		else if (str == "AIRSPYHF")
-			type = Type::AIRSPYHF;
-		else if (str == "SDRPLAY")
-			type = Type::SDRPLAY;
-		else if (str == "WAVFILE")
-			type = Type::WAVFILE;
-		else if (str == "RAWFILE" || str == "FILE")
-			type = Type::RAWFILE;
-		else if (str == "RTLTCP")
-			type = Type::RTLTCP;
-		else if (str == "HACKRF")
-			type = Type::HACKRF;
-		else if (str == "HYDRASDR")
-			type = Type::HYDRASDR;
-		else if (str == "SOAPYSDR")
-			type = Type::SOAPYSDR;
-		else if (str == "ZMQ")
-			type = Type::ZMQ;
-		else if (str == "SERIALPORT")
-			type = Type::SERIALPORT;
-		else if (str == "UDP" || str == "UDPSERVER")
-			type = Type::UDP;
-		else if (str == "SPYSERVER")
-			type = Type::SPYSERVER;
-		else if (str == "NMEA2000")
-			type = Type::N2K;
-		else
-			return false;
-
-		return true;
+		Convert::toUpper(text);
+		for (const auto &n : names)
+			if (text == n.text)
+			{
+				out = n.value;
+				return true;
+			}
+		return false;
 	}
 
-	bool Parse::Protocol(std::string arg, PROTOCOL &protocol)
+	template <typename E, std::size_t N>
+	static std::string write(const Name<E> (&names)[N], E value, const char *unknown = "")
 	{
-		Util::Convert::toUpper(arg);
-		if (arg == "NONE")
-		{
-			protocol = PROTOCOL::NONE;
-		}
-		else if (arg == "RTLTCP")
-		{
-			protocol = PROTOCOL::RTLTCP;
-		}
-		else if (arg == "GPSD")
-		{
-			protocol = PROTOCOL::GPSD;
-		}
-		else if (arg == "TXT")
-		{
-			protocol = PROTOCOL::TXT;
-		}
-		else if (arg == "MQTT")
-		{
-			protocol = PROTOCOL::MQTT;
-		}
-		else if (arg == "WS")
-		{
-			protocol = PROTOCOL::WS;
-		}
-		else if (arg == "WSMQTT")
-		{
-			protocol = PROTOCOL::WSMQTT;
-		}
-		else if (arg == "BASESTATION")
-		{
-			protocol = PROTOCOL::BASESTATION;
-		}
-		else if (arg == "BEAST")
-		{
-			protocol = PROTOCOL::BEAST;
-		}
-		else if (arg == "RAW1090")
-		{
-			protocol = PROTOCOL::RAW1090;
-		}
-		else if (arg == "TLS")
-		{
-			protocol = PROTOCOL::TLS;
-		}
-		else if (arg == "TCP")
-		{
-			protocol = PROTOCOL::TCP;
-		}
-		else if (arg == "MQTTS")
-		{
-			protocol = PROTOCOL::MQTTS;
-		}
-		else if (arg == "WSSMQTT")
-		{
-			protocol = PROTOCOL::WSSMQTT;
-		}
-		else if (arg == "WSS")
-		{
-			protocol = PROTOCOL::WSS;
-		}
-		else
-			return false;
-
-		return true;
+		for (const auto &n : names)
+			if (n.value == value)
+				return n.text;
+		return unknown;
 	}
 
-	bool Parse::OutputFormat(std::string str, MessageFormat &out)
-	{
-		Convert::toUpper(str);
-		if (str == "NONE" || str == "0")
-		{
-			out = MessageFormat::SILENT;
-		}
-		else if (str == "NMEA" || str == "1")
-		{
-			out = MessageFormat::NMEA;
-		}
-		else if (str == "NMEA_TAG" || str == "7")
-		{
-			out = MessageFormat::NMEA_TAG;
-		}
-		else if (str == "COMMUNITY_HUB")
-		{
-			out = MessageFormat::COMMUNITY_HUB;
-		}
-		else if (str == "BINARY_NMEA" || str == "NMEA_BINARY")
-		{
-			out = MessageFormat::BINARY_NMEA;
-		}
-		else if (str == "FULL" || str == "2")
-		{
-			out = MessageFormat::FULL;
-		}
-		else if (str == "JSON_NMEA" || str == "3")
-		{
-			out = MessageFormat::JSON_NMEA;
-		}
-		else if (str == "JSON_SPARSE" || str == "4")
-		{
-			out = MessageFormat::JSON_SPARSE;
-		}
-		else if (str == "JSON_FULL" || str == "5")
-		{
-			out = MessageFormat::JSON_FULL;
-		}
-		else if (str == "JSON_ANNOTATED" || str == "6")
-		{
-			out = MessageFormat::JSON_ANNOTATED;
-		}
-		else
-			return false;
-
-		return true;
-	}
-
-	std::string Parse::DeviceTypeString(Type type)
-	{
-		switch (type)
-		{
-		case Type::NONE:
-			return "NONE";
-		case Type::RTLSDR:
-			return "RTLSDR";
-		case Type::AIRSPY:
-			return "AIRSPY";
-		case Type::AIRSPYHF:
-			return "AIRSPYHF";
-		case Type::SDRPLAY:
-			return "SDRPLAY";
-		case Type::WAVFILE:
-			return "WAVFILE";
-		case Type::RAWFILE:
-			return "RAWFILE";
-		case Type::RTLTCP:
-			return "RTLTCP";
-		case Type::HACKRF:
-			return "HACKRF";
-		case Type::HYDRASDR:
-			return "HYDRASDR";
-		case Type::SOAPYSDR:
-			return "SOAPYSDR";
-		case Type::ZMQ:
-			return "ZMQ";
-		case Type::SERIALPORT:
-			return "SERIALPORT";
-		case Type::UDP:
-			return "UDP";
-		case Type::SPYSERVER:
-			return "SPYSERVER";
-		case Type::N2K:
-			return "NMEA2000";
-		default:
-			return "";
-		}
-	}
-
-#ifdef _WIN32
-	std::time_t Parse::DateTime(const std::string &datetime)
-	{
-		std::tm tm = {};
-		std::istringstream ss(datetime);
-		ss >> std::get_time(&tm, "%Y/%m/%d %H:%M:%S");
-		if (ss.fail())
-			return 0;
-		return _mkgmtime(&tm);
-	}
-#else
-	std::time_t Parse::DateTime(const std::string &datetime)
-	{
-		std::tm tm = {};
-		strptime(datetime.c_str(), "%Y/%m/%d %H:%M:%S", &tm);
-		return timegm(&tm);
-	}
-#endif
+	bool Parse::StreamFormat(std::string str, Format &format) { return read(FORMATS, str, format); }
+	bool Parse::DeviceType(std::string str, Type &type) { return read(TYPES, str, type); }
+	bool Parse::Protocol(std::string arg, PROTOCOL &protocol) { return read(PROTOCOLS, arg, protocol); }
+	bool Parse::OutputFormat(std::string str, MessageFormat &out) { return read(MESSAGE_FORMATS, str, out); }
+	std::string Parse::DeviceTypeString(Type type) { return write(TYPES, type); }
+	// declared in Convert.h; here beside the names they share with the readers
+	std::string Convert::toString(Format format) { return write(FORMATS, format, "UNKNOWN"); }
+	std::string Convert::toString(PROTOCOL protocol) { return write(PROTOCOLS, protocol); }
+	std::string Convert::toString(MessageFormat out) { return write(MESSAGE_FORMATS, out); }
 
 	bool Parse::Switch(const std::string &arg)
 	{

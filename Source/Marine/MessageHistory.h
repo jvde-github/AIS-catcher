@@ -23,9 +23,7 @@
 
 namespace AIS
 {
-	// Circular buffer of key-timestamp pairs. Entries older than the caller's
-	// interval are aged out lazily during lookup. The buffer doubles on demand
-	// up to max_capacity, after which the oldest entry is overwritten.
+	// Ring of keys and times: lookups drop entries too old; doubles up to max_capacity, then overwrites the oldest
 	template <typename KeyType>
 	struct MessageHistory
 	{

@@ -36,12 +36,8 @@
 namespace IO
 {
 
-	// Holds a generational handle to a connection, not a pin. The connection lives
-	// in the server's fixed slot array so the pointer is always valid; the stored
-	// generation tells us whether the slot is still OUR incarnation or has since
-	// been closed/reused by a different client. All the sends below run on the
-	// server's Run() thread (upgrade, ping, cleanup, and the posted fan-out), so
-	// they honour the single-owner discipline.
+	// A generational handle, not a pin: the server's slots are fixed, so the pointer stays valid and the
+	// generation tells whether the slot is still ours. All sends run on the server's Run() thread.
 	class SSEConnection
 	{
 	protected:
@@ -86,7 +82,7 @@ namespace IO
 			headers += "X-Accel-Buffering: no\r\n";
 			headers += "Connection: keep-alive\r\n\r\n";
 
-			c->Send(headers.c_str(), headers.length());
+			c->Send(headers.c_str(), (int)headers.length());
 		}
 
 		bool isConnected()
@@ -137,7 +133,8 @@ namespace IO
 		std::string host;
 		std::string origin;
 		std::string forwarded_host;
-		// the client a proxy on this machine forwards for: X-Forwarded-For's first address, or X-Real-IP
+		// the client a proxy on this machine forwards for: the last address of X-Forwarded-For, the one the
+		// proxy added (the client can make up those before it), or X-Real-IP without one
 		std::string forwarded_for;
 		std::string authorization;
 		std::string setup_code;
@@ -182,8 +179,7 @@ namespace IO
 		const int VIEWER_LOG = 6;
 	}
 
-	// how a response goes out: its status, whether the body may be gzipped (Response) or
-	// is (ResponseRaw), whether it may be cached and read by any origin, and one more header line
+	// gzip: the body may be gzipped (Response) or already is (ResponseRaw); cors: any origin may read it
 	struct Reply
 	{
 		int status = 200;
@@ -212,9 +208,8 @@ namespace IO
 		void Response(IO::TCPServerConnection &c, const std::string &type, const char *data, int len, const Reply &reply = Reply());
 		void ResponseRaw(IO::TCPServerConnection &c, const std::string &type, const char *data, int len, const Reply &reply = Reply());
 
-		// Serve another server's routes under a path prefix, so one listener can
-		// front both. A server can be mounted once: its subscribers are held by
-		// whichever server fronts it. Mounting while this server answers is safe.
+		// Serves another server's routes under a path prefix, safe while this server answers. A server can be mounted
+		// once: its subscribers are held by whichever server fronts it.
 		bool mount(const std::string &prefix, HTTPServer *target)
 		{
 			if (!target || target == this || target->isMounted() || prefix.empty() || prefix[0] != '/')
@@ -238,8 +233,6 @@ namespace IO
 		// The sse list is touched only by the Run() thread: every path in reaches it
 		// through processClients() or drainCommands(), so it needs no lock.
 		bool hasSSEClients() const { return !sse.empty(); }
-		// how many streams at once, of the server that fronts the connections; set before it starts
-		void setMaxSSE(int n) { max_sse = n; }
 
 		void closeAllSSE()
 		{
@@ -321,23 +314,14 @@ namespace IO
 			common_headers.clear();
 		}
 
-		// back to the defaults documented below, for a reconfigure
-		void resetFrameAncestors()
-		{
-			setFrameAncestors("*");
-			setFrameSrc("'self'");
-		}
-
 	protected:
 		// whether a request this server fronts for its mount comes from whom the mount's owner is
 		virtual bool ownerOfMount(const HTTPRequest &) { return false; }
 
 	private:
-		// Default `*` permits any embedding — AIS-catcher is typically
-		// self-hosted on a LAN and is commonly iframed by a control app on a
-		// different port. Tighten with the `frame_ancestors` setting if the
-		// instance is exposed beyond a trusted network.
 		std::mutex headers_mtx;
+		// any page may embed it by default, as a control app on another port of the LAN does;
+		// tighten it with "frame_ancestors" when exposed beyond a trusted network
 		std::string frame_ancestors = "*";
 		std::string frame_src = "'self'";
 		// what script-src allows; a page with inline script (or onclick=) must
@@ -383,12 +367,9 @@ namespace IO
 			topics.store(m);
 		}
 
-		// Single parse pass over msg[0, header_end): request line + headers,
-		// including framing validation. Returns 0 on success or the HTTP
-		// status the request must be rejected with, with `error` set.
+		// Parses and checks msg[0, header_end), request line and headers: 0, or the status to reject with and `error`.
 		int parseHeaders(const std::string &msg, std::size_t header_end, HTTPRequest &r, std::string &error);
-		// the next complete request in the connection's buffer and what it takes of the buffer:
-		// false while it has not fully arrived, or when it was rejected and the connection closes
+		// the next complete request and its length; false until it has arrived, or when it was rejected and closed
 		bool nextRequest(IO::TCPServerConnection &c, HTTPRequest &request, std::size_t &length);
 		// one request answered: by a mount its path falls under, the subclass, or 405
 		void answer(IO::TCPServerConnection &c, HTTPRequest &request);

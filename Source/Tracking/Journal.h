@@ -31,19 +31,10 @@
 #include "PlaceCatalogue.h"
 #include "Stream.h"
 
-// Every event the tracker makes, in the order made, each with a number that
-// never repeats within the journal's epoch. It reads the ship table's event
-// stream and keeps what the ticker shows, but unlike the ticker's ring folds
-// nothing together: a reader that follows the numbers sees each event once.
-// The installation's own events are appended to it. Bounded: the oldest fall
-// off, and a reader whose place has fallen off is told so instead of silently
-// missing what went.
-//
-// Its followers, wired with >>, are told that it moved on: the newest number,
-// once for what came together, never the events themselves. They read those by
-// their cursor, so a ping that comes while they are busy folds into the next
-// and none can lose an event. The ping goes out under the ship table's lock: a
-// follower only wakes a thread of its own, taking no lock but its own last.
+// The ticker's events and the installation's own, nothing folded together, each with a number that never
+// repeats within the epoch. Bounded: a reader whose place has fallen off is told so.
+// Followers, wired with >>, get only the newest number, under the ship table's lock: one only wakes its own
+// thread, taking no lock but its own, last. It reads by its cursor, so a folded ping loses no event.
 class Journal : public StreamIn<Tracking::Event>
 {
 public:

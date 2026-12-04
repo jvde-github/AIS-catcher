@@ -37,11 +37,8 @@ namespace Stations
 		stations = counted;
 	}
 
-	// The default station the configuration does not list, as a server section
-	// (-N, "server", "services") describes it: named after the one receiver standing on it
-	// when that has a name of its own, else as the section says, else not at all; placed
-	// where the first such receiver with a position of its own is, else where the section
-	// puts it. It rides a vessel only when it is the only station (alone).
+	// The default station when the configuration does not list it: the name of its only receiver, else the server
+	// section's; the position of its first receiver with one, else the section's. On a vessel only when alone.
 	static StationRegistry::Station defaultStation(const StationDefaults &defaults, const Receivers &receivers, bool alone)
 	{
 		StationRegistry::Station s;
