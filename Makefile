@@ -13,7 +13,6 @@ CFLAGS_SDRPLAY = -DHASSDRPLAY
 CFLAGS_HACKRF = -DHASHACKRF $(shell pkg-config --cflags libhackrf) -I /usr/include/libhackrf/
 CFLAGS_SOXR = -DHASSOXR $(shell pkg-config --cflags soxr)
 CFLAGS_SAMPLERATE = -DHASSAMPLERATE $(shell pkg-config --cflags samplerate)
-CFLAGS_CURL = -DHASCURL $(shell pkg-config --cflags libcurl)
 CFLAGS_SSL = -DHASOPENSSL $(shell pkg-config --cflags openssl)
 CFLAGS_SOAPYSDR = -DHASSOAPYSDR
 CFLAGS_PSQL  = -DHASPSQL ${shell pkg-config --cflags libpq}
@@ -26,7 +25,6 @@ LFLAGS_HACKRF = $(shell pkg-config --libs libhackrf)
 LFLAGS_SOXR = $(shell pkg-config --libs soxr)
 LFLAGS_SAMPLERATE = $(shell pkg-config --libs samplerate)
 LFLAGS_SOAPYSDR = -lSoapySDR
-LFLAGS_CURL =$(shell pkg-config --libs libcurl)
 LFLAGS_SSL =$(shell pkg-config --libs openssl)
 LFLAGS_PSQL =$(shell pkg-config --libs libpq)
 
@@ -62,11 +60,6 @@ endif
 ifneq ($(shell pkg-config --exists libairspyhf && echo 'T'),)
     CFLAGS_ALL += $(CFLAGS_AIRSPYHF)
     LFLAGS_ALL += $(LFLAGS_AIRSPYHF)
-endif
-
-ifneq ($(shell pkg-config --exists libcurl && echo 'T'),)
-    CFLAGS_ALL += $(CFLAGS_CURL)
-    LFLAGS_ALL += $(LFLAGS_CURL)
 endif
 
 ifneq ($(shell pkg-config --exists libpq && echo 'T'),)
