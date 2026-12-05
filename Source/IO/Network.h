@@ -28,7 +28,6 @@
 #include "Stream.h"
 #include "Common.h"
 #include "TCPServer.h"
-#include "Library/ZIP.h"
 #include "HTTPServer.h"
 #include "HTTPClient.h"
 #include "Protocol.h"
@@ -48,8 +47,6 @@ namespace IO
 		std::string post_body;
 		std::thread run_thread;
 		std::atomic<bool> terminate{false}, running{false};
-
-		ZIP zip;
 
 		std::string url, url_json;
 		bool gzip = false, show_response = true;

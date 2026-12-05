@@ -1,4 +1,4 @@
-SRC = Application/Config.cpp Control/ControlCore.cpp Control/ControlServer.cpp Application/DeviceManager.cpp Application/Engine.cpp Application/Stations.cpp Web/PluginStore.cpp Application/CommandLine.cpp Application/Usage.cpp Main.cpp Control/ManagedMain.cpp Web/MapTiles.cpp Services/Prometheus.cpp Services/GeoJSON.cpp Services/Kml.cpp Application/Receiver.cpp Web/WebDB.cpp DBMS/PostgreSQL.cpp DBMS/DatabaseOutput.cpp DBMS/CSV.cpp DBMS/SQLite.cpp Device/AIRSPY.cpp Device/AIRSPYHF.cpp Device/FileRAW.cpp Device/FileWAV.cpp Device/HACKRF.cpp Device/HYDRASDR.cpp Device/RTLSDR.cpp Device/RTLTCP.cpp Device/SDRPLAY.cpp Device/Serial.cpp Device/SoapySDR.cpp Device/SpyServer.cpp Device/UDP.cpp Device/TCPServerInput.cpp DSP/Decoder/V2/V2Engine.cpp DSP/Demod.cpp DSP/DSP.cpp DSP/Model.cpp IO/HTTPClient.cpp IO/HTTPServer.cpp IO/Screen.cpp IO/Network.cpp IO/Protocol.cpp JSON/JSON.cpp Marine/JSONAIS.cpp Library/Keys.cpp JSON/Parser.cpp Aviation/ADSB.cpp Aviation/Basestation.cpp Aviation/Beast.cpp Marine/AIS.cpp Marine/Message.cpp Marine/N2K.cpp Marine/NMEA.cpp Utilities/Logger.cpp IO/TCPServer.cpp Tracking/DB.cpp Tracking/PlaceCatalogue.cpp Tracking/PlaceGeometry.cpp Site/Site.cpp Config/SiteConfig.cpp Tracking/Journal.cpp Tracking/Tracker.cpp Tracking/Gnss.cpp Tracking/Health.cpp Tracking/ViewFilter.cpp Services/Http.cpp Services/Server.cpp Services/ApiV1.cpp Services/Mcp.cpp Services/Routes.cpp Services/System.cpp Delivery/Webhooks.cpp Delivery/MqttState.cpp Services/Ui.cpp Services/UiFormat.cpp Services/Streams.cpp Tracking/Ships.cpp Utilities/Parse.cpp Library/Convert.cpp Utilities/Helper.cpp IO/TemplateString.cpp Utilities/StreamHelpers.cpp
+SRC = Application/Config.cpp Control/ControlCore.cpp Control/ControlServer.cpp Application/DeviceManager.cpp Application/Engine.cpp Application/Stations.cpp Web/PluginStore.cpp Application/CommandLine.cpp Application/Usage.cpp Main.cpp Control/ManagedMain.cpp Web/MapTiles.cpp Services/Prometheus.cpp Services/GeoJSON.cpp Services/Kml.cpp Application/Receiver.cpp Web/WebDB.cpp DBMS/PostgreSQL.cpp DBMS/DatabaseOutput.cpp DBMS/CSV.cpp DBMS/SQLite.cpp Device/AIRSPY.cpp Device/AIRSPYHF.cpp Device/FileRAW.cpp Device/FileWAV.cpp Device/HACKRF.cpp Device/HYDRASDR.cpp Device/RTLSDR.cpp Device/RTLTCP.cpp Device/SDRPLAY.cpp Device/Serial.cpp Device/SoapySDR.cpp Device/SpyServer.cpp Device/UDP.cpp Device/TCPServerInput.cpp DSP/Decoder/V2/V2Engine.cpp DSP/Demod.cpp DSP/DSP.cpp DSP/Model.cpp IO/HTTPClient.cpp IO/HTTPServer.cpp IO/Screen.cpp IO/Network.cpp IO/Protocol.cpp JSON/JSON.cpp Marine/JSONAIS.cpp Library/Keys.cpp JSON/Parser.cpp Aviation/ADSB.cpp Aviation/Basestation.cpp Aviation/Beast.cpp Marine/AIS.cpp Marine/Message.cpp Marine/N2K.cpp Marine/NMEA.cpp Utilities/Logger.cpp IO/TCPServer.cpp Tracking/DB.cpp Tracking/PlaceCatalogue.cpp Tracking/PlaceGeometry.cpp Site/Site.cpp Config/SiteConfig.cpp Tracking/Journal.cpp Tracking/Tracker.cpp Tracking/Gnss.cpp Tracking/Health.cpp Tracking/ViewFilter.cpp Services/Http.cpp Services/Server.cpp Services/ApiV1.cpp Services/Mcp.cpp Services/Routes.cpp Services/System.cpp Delivery/Webhooks.cpp Delivery/MqttState.cpp Services/Ui.cpp Services/UiFormat.cpp Services/Streams.cpp Tracking/Ships.cpp Utilities/Parse.cpp Library/Convert.cpp Library/ZIP.cpp Utilities/Helper.cpp IO/TemplateString.cpp Utilities/StreamHelpers.cpp
 OBJ = $(addprefix obj/,$(SRC:.cpp=.o))
 INCLUDE = -I. -ISource -ISource/Site/ -ISource/Config/ -ISource/Services/ -ISource/Delivery/ -ISource/JSON/ -ISource/DBMS/ -ISource/Tracking/ -ISource/Library/ -ISource/Marine/ -ISource/Aviation/ -ISource/DSP/ -ISource/Application/ -ISource/Web/ -ISource/Control/ -ISource/IO/ -ISource/Utilities/ 
 CC = clang
@@ -16,7 +16,6 @@ CFLAGS_SAMPLERATE = -DHASSAMPLERATE $(shell pkg-config --cflags samplerate)
 CFLAGS_CURL = -DHASCURL $(shell pkg-config --cflags libcurl)
 CFLAGS_SSL = -DHASOPENSSL $(shell pkg-config --cflags openssl)
 CFLAGS_SOAPYSDR = -DHASSOAPYSDR
-CFLAGS_ZLIB = -DHASZLIB ${shell pkg-config --cflags zlib}
 CFLAGS_PSQL  = -DHASPSQL ${shell pkg-config --cflags libpq}
 
 LFLAGS_RTL = $(shell pkg-config --libs librtlsdr)
@@ -29,7 +28,6 @@ LFLAGS_SAMPLERATE = $(shell pkg-config --libs samplerate)
 LFLAGS_SOAPYSDR = -lSoapySDR
 LFLAGS_CURL =$(shell pkg-config --libs libcurl)
 LFLAGS_SSL =$(shell pkg-config --libs openssl)
-LFLAGS_ZLIB =$(shell pkg-config --libs zlib)
 LFLAGS_PSQL =$(shell pkg-config --libs libpq)
 
 
@@ -69,11 +67,6 @@ endif
 ifneq ($(shell pkg-config --exists libcurl && echo 'T'),)
     CFLAGS_ALL += $(CFLAGS_CURL)
     LFLAGS_ALL += $(LFLAGS_CURL)
-endif
-
-ifneq ($(shell pkg-config --exists zlib && echo 'T'),)
-    CFLAGS_ALL += $(CFLAGS_ZLIB)
-    LFLAGS_ALL += $(LFLAGS_ZLIB)
 endif
 
 ifneq ($(shell pkg-config --exists libpq && echo 'T'),)

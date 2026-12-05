@@ -133,7 +133,7 @@ TMP_DIR=""
 DEB_TMP_DIR=""
 
 # User-facing CMake feature toggles (defaults mirror CMakeLists.txt option() lines).
-# Infrastructure libs (SOXR, SAMPLERATE, ZLIB, OPENSSL) and link-style toggles
+# Infrastructure libs (SOXR, SAMPLERATE, OPENSSL) and link-style toggles
 # (RTLSDR_STATIC, HYDRASDR_STATIC, RBIT) are intentionally not exposed
 # interactively — they stay at their CMake defaults.
 FEATURE_RTLSDR=ON
@@ -462,12 +462,12 @@ get_system_info() {
 ################################################################################
 
 # Install build dependencies for source compilation.
-# OpenSSL/zlib stay required (always-on infrastructure features). Per-feature
+# OpenSSL stays required (an always-on infrastructure feature). Per-feature
 # optional packages are only installed when the matching FEATURE_* is ON.
 install_source_build_dependencies() {
     local required_deps optional_deps=""
     if [[ "$PKG_MANAGER" == "apt" ]]; then
-        required_deps="git cmake build-essential pkg-config libssl-dev zlib1g-dev libusb-1.0-0-dev"
+        required_deps="git cmake build-essential pkg-config libssl-dev libusb-1.0-0-dev"
         [[ "$FEATURE_PSQL"     == "ON" ]] && optional_deps+=" libpq-dev"
         [[ "$FEATURE_SQLITE"   == "ON" ]] && optional_deps+=" libsqlite3-dev"
         [[ "$FEATURE_AIRSPY"   == "ON" ]] && optional_deps+=" libairspy-dev"
@@ -475,7 +475,7 @@ install_source_build_dependencies() {
         [[ "$FEATURE_HACKRF"   == "ON" ]] && optional_deps+=" libhackrf-dev"
         [[ "$FEATURE_SOAPYSDR" == "ON" ]] && optional_deps+=" libsoapysdr-dev"
     else
-        required_deps="git cmake gcc-c++ make pkgconf-pkg-config openssl-devel zlib-devel libusb1-devel"
+        required_deps="git cmake gcc-c++ make pkgconf-pkg-config openssl-devel libusb1-devel"
         [[ "$FEATURE_PSQL"     == "ON" ]] && optional_deps+=" libpq-devel"
         [[ "$FEATURE_SQLITE"   == "ON" ]] && optional_deps+=" sqlite-devel"
         [[ "$FEATURE_AIRSPY"   == "ON" ]] && optional_deps+=" airspyone_host-devel"

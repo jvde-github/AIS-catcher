@@ -302,8 +302,6 @@ namespace IO
 			break;
 		case AIS::KEY_SETTING_GZIP:
 			gzip = Util::Parse::Switch(arg);
-			if (gzip && !zip.installed())
-				throw std::runtime_error("HTTP: ZLIB not installed");
 			break;
 		case AIS::KEY_SETTING_RESPONSE:
 			show_response = Util::Parse::Switch(arg);
@@ -329,7 +327,7 @@ namespace IO
 				builder.setMap(JSON_DICT_MINIMAL);
 				protocol_string = "airframes";
 				protocol = UploadProtocol::AIRFRAMES;
-				gzip = zip.installed();
+				gzip = true;
 				INTERVAL = 30;
 			}
 			else if (a == "LIST")

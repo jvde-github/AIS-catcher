@@ -13,7 +13,7 @@ readonly TRIPLET="arm-linux-gnueabihf"
 dpkg --add-architecture armhf
 apt-get update -qq
 apt-get install -y -qq crossbuild-essential-armhf cmake make pkgconf \
-    libssl-dev:armhf zlib1g-dev:armhf libsqlite3-dev:armhf libpq-dev:armhf \
+    libssl-dev:armhf libsqlite3-dev:armhf libpq-dev:armhf \
     librtlsdr-dev:armhf libusb-1.0-0-dev:armhf >/dev/null
 
 # the target flags ride on the compiler, so every compile of the build has them

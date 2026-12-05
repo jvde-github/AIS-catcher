@@ -545,15 +545,11 @@ namespace IO
 	void HTTPServer::Response(IO::TCPServerConnection &c, const std::string &type, const char *data, int len, const Reply &reply)
 	{
 		Reply raw = reply;
-#ifdef HASZLIB
-		if (reply.gzip && len >= (int)GZIP_MIN_LENGTH && zip.zip(data, len))
-		{
-			ResponseRaw(c, type, (const char *)zip.getOutputPtr(), zip.getOutputLength(), raw);
-			return;
-		}
-#endif
-		raw.gzip = false;
-		ResponseRaw(c, type, data, len, raw);
+		raw.gzip = reply.gzip && len >= (int)GZIP_MIN_LENGTH && zip.gzip(data, len, packed);
+		if (raw.gzip)
+			ResponseRaw(c, type, packed.c_str(), (int)packed.size(), raw);
+		else
+			ResponseRaw(c, type, data, len, raw);
 	}
 
 	// Headers identical for every response, rebuilt only when the frame_*

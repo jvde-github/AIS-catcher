@@ -73,6 +73,7 @@
     <ClCompile Include="..\Source\Tracking\Ships.cpp" />
     <ClCompile Include="..\Source\Utilities\Parse.cpp" />
     <ClCompile Include="..\Source\Library\Convert.cpp" />
+    <ClCompile Include="..\Source\Library\ZIP.cpp" />
     <ClCompile Include="..\Source\Utilities\Helper.cpp" />
     <ClCompile Include="..\Source\IO\TemplateString.cpp" />
     <ClCompile Include="..\Source\Utilities\StreamHelpers.cpp" />

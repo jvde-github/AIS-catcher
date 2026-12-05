@@ -141,28 +141,18 @@ namespace IO
 		}
 	}
 
-	void HTTPClient::createMessageBody(const std::string &msg, bool gzip, bool multipart, const std::string &copyname)
+	void HTTPClient::createMessageBody(const std::string &msg, bool multipart, const std::string &copyname)
 	{
-
-		// multipart
-		if (multipart)
+		if (!multipart)
 		{
-			message = "--" + boundary + "\r\n";
-			message += "Content-Disposition: form-data; name=\"" + copyname + "\"\r\n";
-			message += "Content-Type: application/json\r\n\r\n";
-			message += msg;
-			message += "\r\n--" + boundary + "--\r\n";
+			message = msg;
 			return;
 		}
-		// plain & zipped
-		if (gzip)
-		{
-			zip.zip(msg);
-			return;
-		}
-
-		// plain
-		message = msg;
+		message = "--" + boundary + "\r\n";
+		message += "Content-Disposition: form-data; name=\"" + copyname + "\"\r\n";
+		message += "Content-Type: application/json\r\n\r\n";
+		message += msg;
+		message += "\r\n--" + boundary + "--\r\n";
 	}
 
 	void HTTPClient::createHeader(bool gzip, bool multipart)
@@ -183,15 +173,16 @@ namespace IO
 			header += "Content-Type: multipart/form-data; boundary=" + boundary + "\r\n";
 		}
 
-		header += "Content-Length: " + std::to_string(getMessageLength(gzip)) + "\r\n\r\n";
+		header += "Content-Length: " + std::to_string(message.length()) + "\r\n\r\n";
 	}
 
 	int HTTPClient::Post(const std::string &msg, bool gzip, bool multipart, const std::string &copyname)
 	{
-		if (multipart) gzip = false;
-		createMessageBody(msg, gzip, multipart, copyname);
+		gzip = gzip && !multipart && zip.gzip(msg.data(), msg.size(), message);
+		if (!gzip)
+			createMessageBody(msg, multipart, copyname);
 		createHeader(gzip, multipart);
-		return exchange(true, gzip);
+		return exchange(true);
 	}
 
 	// one GET, its reply's body in getResponse() and its type in content_type
@@ -202,10 +193,10 @@ namespace IO
 		header += Util::Convert::authorizationHeader(username, password, basic);
 		header += extra_headers;
 		header += "\r\n";
-		return exchange(false, false);
+		return exchange(false);
 	}
 
-	int HTTPClient::exchange(bool body, bool gzip)
+	int HTTPClient::exchange(bool body)
 	{
 		// Set up protocol chain: TCP -> TLS (if secure)
 		tcp.setOptionKey(AIS::KEY_SETTING_HOST, host);
@@ -242,7 +233,7 @@ namespace IO
 		}
 
 		// Send body
-		if (body && !connection->sendAll(getMessagePtr(gzip), (int)getMessageLength(gzip)))
+		if (body && !connection->sendAll(message.c_str(), (int)message.length()))
 		{
 			Error() << "HTTP Client [" << host << "]: write failed";
 			connection->disconnect();

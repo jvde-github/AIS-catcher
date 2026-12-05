@@ -46,7 +46,6 @@ FILES = [
     "Library/Signals.h",
     "Library/Stream.h",
     "Library/SWAR.h",
-    "Library/ZIP.h",
     "Library/Convert.h",
     "Library/Convert.cpp",
     "Utilities/Helper.h",

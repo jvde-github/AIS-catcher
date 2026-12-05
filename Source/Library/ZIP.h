@@ -17,63 +17,18 @@
 
 #pragma once
 
-#include <vector>
+#include <cstddef>
+#include <cstdint>
 #include <string>
-
-#ifdef HASZLIB
-#include <zlib.h>
-#endif
+#include <vector>
 
 class ZIP
 {
-	std::vector<unsigned char> output;
+	// work space, kept from call to call
+	std::vector<int32_t> head;
+	std::vector<uint32_t> tokens;
 
 public:
-	static bool installed()
-	{
-#ifdef HASZLIB
-		return true;
-#else
-		return false;
-#endif
-	}
-
-	size_t getOutputLength() const { return output.size(); }
-	const char *getOutputPtr() const { return (const char *)output.data(); }
-
-	bool zip(const std::string &input)
-	{
-		return zip(input.c_str(), (int)input.length());
-	}
-
-	bool zip(const char *data, int len)
-	{
-		output.clear();
-#ifdef HASZLIB
-		if (len < 0)
-			return false;
-
-		z_stream strm = {};
-		if (deflateInit2(&strm, Z_BEST_SPEED, Z_DEFLATED, 15 | 16, 8, Z_DEFAULT_STRATEGY) != Z_OK)
-			return false;
-
-		strm.next_in = (unsigned char *)data;
-		strm.avail_in = len;
-
-		output.resize(deflateBound(&strm, len));
-		strm.next_out = output.data();
-		strm.avail_out = (uInt)output.size();
-
-		bool ok = deflate(&strm, Z_FINISH) == Z_STREAM_END;
-		if (ok)
-			output.resize(strm.total_out);
-		else
-			output.clear();
-
-		deflateEnd(&strm);
-		return ok;
-#else
-		return false;
-#endif
-	}
+	// data as gzip in out, which keeps its room from call to call; false, and out empty, for more than 2 GB
+	bool gzip(const char *data, size_t len, std::string &out);
 };

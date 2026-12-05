@@ -42,7 +42,6 @@ readonly BUILD_DEPS=(
     airspyhf-devel
     hackrf-devel
     openssl-devel
-    zlib-devel
     sqlite-devel
     libusb1-devel
     libpq-devel

@@ -41,7 +41,6 @@ readonly BUILD_DEPS=(
     libairspyhf-dev
     libhackrf-dev
     libssl-dev
-    zlib1g-dev
     libsqlite3-dev
     libusb-1.0-0-dev
     libpq-dev

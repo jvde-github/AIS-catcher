@@ -31,7 +31,7 @@
 #include "Keys.h"
 #include "TCPServer.h"
 #include "Parse.h"
-#include "Library/ZIP.h"
+#include "ZIP.h"
 
 namespace IO
 {
@@ -388,6 +388,7 @@ namespace IO
 		std::string commonHeaders();
 
 		ZIP zip;
+		std::string packed;
 
 	protected:
 		void processClients() override;

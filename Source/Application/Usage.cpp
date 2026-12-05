@@ -154,15 +154,12 @@ void printBuildConfiguration()
 #ifdef HASSYSLOG
 	other_support << "SYSLOG ";
 #endif
-	other_support << "NMEA2000 ";
+	other_support << "NMEA2000 GZIP ";
 #ifdef HASOPENSSL
 	other_support << "SSL ";
 #endif
 #ifdef HASPSQL
 	other_support << "PostgreSQL ";
-#endif
-#ifdef HASZLIB
-	other_support << "ZLIB ";
 #endif
 #ifdef HASSAMPLERATE
 	other_support << "LIBSAMPLERATE ";

@@ -51,7 +51,6 @@ else()
     set(_full ON)
 endif()
 option(SOXR "Include SOXR support" ${_full})
-option(ZLIB "Include ZLIB support" ON)
 option(SAMPLERATE "Include SAMPLERATE support" ${_full})
 option(PSQL "Include PSQL support" ${_full})
 option(SQLITE "Include SQLITE support" ${_full})
@@ -191,9 +190,8 @@ if(STATIC)
     # Route the dependency modules that expose a static path through their static branch.
     set(RTLSDR_STATIC ON)
     set(HYDRASDR_STATIC ON)
-    # Honored by find_package(OpenSSL)/find_package(ZLIB) where used.
+    # Honored by find_package(OpenSSL) where used.
     set(OPENSSL_USE_STATIC_LIBS TRUE)
-    set(ZLIB_USE_STATIC_LIBS TRUE)
     # Make pkg_check_modules resolve the full static dependency chain.
     set(PKG_CONFIG_USE_STATIC_LIBS ON)
     # Force a fully static executable.
@@ -205,7 +203,7 @@ if(STATIC)
     message(STATUS "STATIC: enabled - linking every enabled dependency from static archives (.a)")
 endif()
 
-foreach(_dep LibUSB OpenSSL ZLIB PSQL SQLite SOXR SAMPLERATE SoapySDR RTLSDR SDRPLAY AIRSPY AIRSPYHF HACKRF HYDRASDR)
+foreach(_dep LibUSB OpenSSL PSQL SQLite SOXR SAMPLERATE SoapySDR RTLSDR SDRPLAY AIRSPY AIRSPYHF HACKRF HYDRASDR)
     include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/dependencies/${_dep}.cmake)
 endforeach()
 
@@ -214,7 +212,6 @@ if(STATIC)
     # tag -> the resolved library path/list to check (only checked when the feature is enabled)
     set(_static_checks
         OPENSSL "${OPENSSL_LIBRARIES}"
-        ZLIB    "${ZLIB_LIBRARIES}"
         RTLSDR  "${RTLSDR_LIBRARIES}"
         AIRSPY  "${AIRSPY_LIBRARIES}"
         AIRSPYHF "${AIRSPYHF_LIBRARIES}"
@@ -234,7 +231,7 @@ if(STATIC)
                 if(NOT _lib MATCHES "\\.a$")
                     message(FATAL_ERROR
                         "STATIC build: ${_tag} resolved to a non-static library:\n  ${_lib}\n"
-                        "Install its static (.a) package (e.g. openssl-libs-static / zlib-static / a static librtlsdr) "
+                        "Install its static (.a) package (e.g. openssl-libs-static / a static librtlsdr) "
                         "or disable this feature (-D${_tag}=OFF).")
                 endif()
             endif()
@@ -295,6 +292,7 @@ set(CPP
     Source/Tracking/Ships.cpp
     Source/Utilities/Parse.cpp
     Source/Library/Convert.cpp
+    Source/Library/ZIP.cpp
     Source/Utilities/Helper.cpp
     Source/IO/TemplateString.cpp
     Source/Utilities/StreamHelpers.cpp
@@ -371,15 +369,15 @@ if(PORTS)
 endif()
 
 include_directories(
-    ${APP_INCLUDES} ${AIRSPYHF_INCLUDE_DIRS} ${OPENSSL_INCLUDE_DIRS} ${AIRSPY_INCLUDE_DIRS} ${HACKRF_INCLUDE_DIRS} ${HYDRASDR_INCLUDE_DIRS} ${RTLSDR_INCLUDE_DIRS} ${SDRPLAY_INCLUDE_DIRS} ${SOAPYSDR_INCLUDE_DIRS} ${PQ_INCLUDE_DIRS} ${SQLITE_INCLUDE_DIRS} ${PQXX_INCLUDE_DIRS} ${SOXR_INCLUDE_DIRS} ${SAMPLERATE_INCLUDE_DIRS} ${ZLIB_INCLUDE_DIRS})
+    ${APP_INCLUDES} ${AIRSPYHF_INCLUDE_DIRS} ${OPENSSL_INCLUDE_DIRS} ${AIRSPY_INCLUDE_DIRS} ${HACKRF_INCLUDE_DIRS} ${HYDRASDR_INCLUDE_DIRS} ${RTLSDR_INCLUDE_DIRS} ${SDRPLAY_INCLUDE_DIRS} ${SOAPYSDR_INCLUDE_DIRS} ${PQ_INCLUDE_DIRS} ${SQLITE_INCLUDE_DIRS} ${PQXX_INCLUDE_DIRS} ${SOXR_INCLUDE_DIRS} ${SAMPLERATE_INCLUDE_DIRS})
 
 target_link_libraries(AIS-catcher
-    ${DL_LIBRARY} ${AIRSPY_LIBRARIES} ${OPENSSL_LIBRARIES} ${AIRSPYHF_LIBRARIES} ${RTLSDR_LIBRARIES} ${HACKRF_LIBRARIES} ${HYDRASDR_LIBRARIES} ${PQ_LIBRARIES} ${SQLITE_LIBRARIES} ${PQXX_LIBRARIES} ${SDRPLAY_LIBRARIES} ${SOXR_LIBRARIES} ${SOAPYSDR_LIBRARIES} ${SAMPLERATE_LIBRARIES} ${ZLIB_LIBRARIES}
+    ${DL_LIBRARY} ${AIRSPY_LIBRARIES} ${OPENSSL_LIBRARIES} ${AIRSPYHF_LIBRARIES} ${RTLSDR_LIBRARIES} ${HACKRF_LIBRARIES} ${HYDRASDR_LIBRARIES} ${PQ_LIBRARIES} ${SQLITE_LIBRARIES} ${PQXX_LIBRARIES} ${SDRPLAY_LIBRARIES} ${SOXR_LIBRARIES} ${SOAPYSDR_LIBRARIES} ${SAMPLERATE_LIBRARIES}
     ${ADDITIONAL_LIBRARIES} Threads::Threads)
 
 
 # Copying DLLs to final location if needed
-foreach(_dll SDRPLAY RTLSDR AIRSPY AIRSPYHF HACKRF HYDRASDR SOXR PQ SQLITE ZLIB SAMPLERATE SOAPYSDR)
+foreach(_dll SDRPLAY RTLSDR AIRSPY AIRSPYHF HACKRF HYDRASDR SOXR PQ SQLITE SAMPLERATE SOAPYSDR)
     if(COPY_${_dll}_DLL)
         add_custom_command(TARGET AIS-catcher POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy ${${_dll}_DLL} ${CMAKE_CURRENT_BINARY_DIR})
     endif()

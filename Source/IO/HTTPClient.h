@@ -25,10 +25,10 @@
 #include <openssl/err.h>
 #endif
 
-#include "Library/ZIP.h"
 #include "Protocol.h"
 #include "Parse.h"
 #include "OutputStats.h"
+#include "ZIP.h"
 
 namespace IO
 {
@@ -74,12 +74,10 @@ namespace IO
 
 		int timeout = 10;
 
-		void createMessageBody(const std::string &msg, bool gzip, bool multipart, const std::string &copyname);
-		const void *getMessagePtr(bool gzip) const { return gzip ? zip.getOutputPtr() : message.c_str(); }
-		size_t getMessageLength(bool gzip) const { return gzip ? zip.getOutputLength() : message.length(); }
+		void createMessageBody(const std::string &msg, bool multipart, const std::string &copyname);
 		void createHeader(bool gzip, bool multipart);
 		int parseResponse();
-		int exchange(bool body, bool gzip);
+		int exchange(bool body);
 
 	public:
 		std::string protocol, host, port, path, username, password;
