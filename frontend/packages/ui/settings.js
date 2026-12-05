@@ -1,8 +1,8 @@
 /* A plain settings object kept in localStorage, merged over the host's defaults on load. Which keys exist and
    when to save stay with the host.
    create({ key, defaults, target, version, migrate }): namespace `key` per station, as one origin can serve
-   many; with `version`, an entry saved by an older one is discarded; migrate(values) runs after a load, to
-   rename keys. set(k, v) writes and saves; all() is the live object. */
+   many; with `version`, an entry saved by an older one is discarded; migrate(values, found) runs after a load, to
+   rename keys, `found` when a saved entry was read. set(k, v) writes and saves; all() is the live object. */
 
 export function create(opts) {
     if (!opts || !opts.key) throw new Error("settings.create needs a key");
@@ -14,7 +14,7 @@ export function create(opts) {
     let listeners = [];
     let defaults = opts.defaults || {};
     let version = opts.version || 0;
-    let upgraded = false;
+    let upgraded = false, found = false;
 
     for (let d in defaults) if (Object.prototype.hasOwnProperty.call(defaults, d)) values[d] = JSON.parse(JSON.stringify(defaults[d]));
 
@@ -28,7 +28,8 @@ export function create(opts) {
                 if (parsed && typeof parsed === "object") {
                     /* an entry without a version is from before versions existed: 1 */
                     upgraded = version > 0 && (parsed.settings_version || 1) < version;
-                    if (!upgraded)
+                    found = !upgraded;
+                    if (found)
                         for (let k in parsed) if (Object.prototype.hasOwnProperty.call(parsed, k)) values[k] = parsed[k];
                 }
             }
@@ -36,7 +37,7 @@ export function create(opts) {
             console.warn("settings: ignoring unreadable entry for " + key, e);
         }
         if (version) values.settings_version = version;
-        if (opts.migrate) opts.migrate(values);
+        if (opts.migrate) opts.migrate(values, found);
         return values;
     }
 

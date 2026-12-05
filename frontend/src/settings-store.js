@@ -153,7 +153,7 @@ export function restoreDefaultSettings() {
     settings.track_class_colors = defaultTrackColors();
 }
 
-function updateForLegacySettings() {
+function updateForLegacySettings(values, found) {
     settings.basemap_opacity = { ...DEFAULT_SETTINGS.basemap_opacity, ...(settings.basemap_opacity || {}) };
     if (!markersLib.PLANE_PALETTES[settings.plane_palette]) settings.plane_palette = DEFAULT_SETTINGS.plane_palette;
 
@@ -173,7 +173,7 @@ function updateForLegacySettings() {
         if (settings.binary_messages === "highlight") settings.binary_messages = "badge";
     }
 
-    if (!settings.theme) settings.theme = settings.dark_mode ? "dark" : "light";
+    if (!settings.theme) settings.theme = settings.dark_mode ? "dark" : found ? "light" : "system";
 
     if (!("showPlanesAtFirst" in settings)) {
         settings.showPlanesAtFirst = true;
