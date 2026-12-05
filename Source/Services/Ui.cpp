@@ -609,6 +609,7 @@ namespace Services
 			each("serial", &DeviceFacts::serial);
 			each("model", &DeviceFacts::model);
 			each("sample_rate", &DeviceFacts::sample_rate);
+			each("bandwidth", &DeviceFacts::bandwidth);
 			each("device_label", &DeviceFacts::label);
 			w.key("device_station").beginArray();
 			for (const auto &d : f.devices)

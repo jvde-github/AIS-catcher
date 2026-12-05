@@ -208,8 +208,7 @@ namespace Device
 	void RTLSDR::setBandwidth(int a)
 	{
 #ifndef HASRTLSDR_TUNERBW
-		if (a != DEFAULT_BANDWIDTH)
-			Warning() << "RTLSDR: setting of bandwidth not supported in this version of librtlsdr, ignoring.";
+		Warning() << "RTLSDR: setting of bandwidth not supported in this version of librtlsdr, ignoring.";
 #else
 		if (rtlsdr_set_tuner_bandwidth(dev, a) != 0)
 			Warning() << "RTLSDR: tuner bandwidth of " << a / 1000 << "K not accepted, the tuner keeps its own.";

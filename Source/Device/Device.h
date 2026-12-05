@@ -102,6 +102,8 @@ namespace Device
 
 		virtual uint32_t getSampleRate() { return sample_rate; }
 		virtual std::string getRateDescription() { return std::to_string(getSampleRate() / 1000) + "K"; }
+		// empty where the tuner keeps its own filter
+		virtual std::string getBandwidthDescription() { return tuner_bandwidth > 0 ? std::to_string(tuner_bandwidth / 1000) + "K" : ""; }
 		virtual uint32_t getFrequency() { return frequency; }
 
 		virtual bool isCallback() { return true; }
@@ -161,7 +163,7 @@ namespace Device
 			{
 				if (!str.empty())
 					str += " ";
-				str += "bw " + std::to_string(tuner_bandwidth / 1000) + "K";
+				str += "bw " + getBandwidthDescription();
 			}
 			if (freq_offset)
 			{

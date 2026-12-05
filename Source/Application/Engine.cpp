@@ -266,6 +266,7 @@ EngineFacts Engine::facts()
 		d.vendor = device->getVendor().empty() ? "-" : device->getVendor();
 		d.serial = device->getSerial().empty() ? "-" : device->getSerial();
 		d.sample_rate = device->getRateDescription();
+		d.bandwidth = device->getBandwidthDescription();
 		d.label = receiverLabel(receivers, k);
 		d.station = r->getStation();
 		d.upstream = r->fromUpstream() && device->getFormat() == Format::TXT;

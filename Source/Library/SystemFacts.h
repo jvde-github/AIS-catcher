@@ -34,7 +34,7 @@ struct TrackerSpec;
 struct DeviceFacts
 {
 	// model: the device's decoders, one a line; label: what a status page calls it
-	std::string product, vendor, serial, model, sample_rate, label;
+	std::string product, vendor, serial, model, sample_rate, bandwidth, label;
 	int station = 0;
 	bool upstream = false;
 };
