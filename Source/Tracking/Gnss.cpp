@@ -364,8 +364,10 @@ std::vector<GnssHistory::Event> GnssHistory::events(int32_t first, const std::ve
 	std::vector<const Mark *> at(n, nullptr);
 	for (int i = 0; i < n; i++)
 	{
+		if (first + i < 0)
+			continue;
 		const Mark &m = marks[(first + i) % DAY_SLOTS];
-		if (first + i >= 0 && m.t == first + i)
+		if (m.t == first + i)
 		{
 			at[i] = &m;
 			flagged[i] = m.jam;
@@ -403,9 +405,14 @@ std::vector<GnssHistory::Event> GnssHistory::events(int32_t first, const std::ve
 		e.used_min = 255;
 		for (int i = e.from; i <= e.to; i++)
 		{
-			e.l1 = std::max(e.l1, (int)at[i]->drop1);
-			if (at[i]->has5)
-				l5s.push_back(at[i]->drop5);
+			// a silent slot between two jammed ones is part of the run and has no mark
+			if (const Mark *m = at[i])
+			{
+				e.l1 = std::max(e.l1, (int)m->drop1);
+				if (m->has5)
+					l5s.push_back(m->drop5);
+				count.push_back(m->sats);
+			}
 			if (held[i])
 			{
 				e.used_min = std::min(e.used_min, (int)slots[i].used);
@@ -413,7 +420,6 @@ std::vector<GnssHistory::Event> GnssHistory::events(int32_t first, const std::ve
 					e.fix = e.fix ? std::min(e.fix, (int)slots[i].fix) : slots[i].fix;
 			}
 			e.off = std::max(e.off, off(i));
-			count.push_back(at[i]->sats);
 		}
 		e.has_l5 = !l5s.empty();
 		e.l5 = (int)std::lround(median(l5s));

@@ -447,13 +447,16 @@ namespace Plane
 		double lat_even = 90.0 / 60 * (MOD(j, 60) + even.lat / CPR_SCALE);
 		double lat_odd = 90.0 / 59 * (MOD(j, 59) + odd.lat / CPR_SCALE);
 
+		// the quadrant nearest the receiver first: the zones belong to the latitude itself
+		lat_even -= 90.0 * std::floor((lat_even - ref_lat + 45.0) / 90.0);
+		lat_odd -= 90.0 * std::floor((lat_odd - ref_lat + 45.0) / 90.0);
+
 		int nl = NL(lat_even);
 
 		if (nl != NL(lat_odd))
 			return false;
 
 		lt = use_even ? lat_even : lat_odd;
-		lt -= 90.0 * std::floor((lt - ref_lat + 45.0) / 90.0);
 
 		int ni = MAX(nl - (use_even ? 0 : 1), 1);
 

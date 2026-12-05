@@ -150,7 +150,11 @@ namespace JSON
 			put_uint_raw(uv);
 		}
 
-		// Optional sign + integer + '.' + 6 decimals; needs >= 28 reserved and NaN ruled out.
+		// What put_float_raw takes: a number below 1e18, which keeps its (long long) cast defined and its
+		// `whole++` from overflowing. NaN is left to isFinite: -ffast-math drops a test by comparison.
+		static bool writable(double v) { return isFinite(v) && v > -1e18 && v < 1e18; }
+
+		// Optional sign + integer + '.' + 6 decimals; needs >= 28 reserved and a writable() value.
 		// Rounds half to even, to match printf %f and std::to_string exactly.
 		inline void put_float_raw(double v)
 		{
@@ -405,9 +409,7 @@ namespace JSON
 
 		void append_float(double v)
 		{
-			// NaN compares false, so this catches it, ±Inf and |v| >= 1e18. That bound keeps put_float_raw's
-			// (long long) cast well-defined and its `whole++` from overflowing.
-			if (!(v > -1e18 && v < 1e18))
+			if (!writable(v))
 			{
 				reserve_more(4);
 				put_bytes("null", 4);
@@ -494,9 +496,7 @@ namespace JSON
 		Writer &val(unsigned long v) { return val((unsigned long long)v); }
 		Writer &val(double v)
 		{
-			// Single range-check catches NaN, ±Inf, and |v| >= 1e18 in one
-			// branch — see append_float() for rationale.
-			if (!(v > -1e18 && v < 1e18))
+			if (!writable(v))
 			{
 				reserve_more(5);
 				put_sep_raw();
@@ -589,9 +589,7 @@ namespace JSON
 			reserve_more(k.n + 32); // sep + key + sign + 20 + '.' + 6
 			put_sep_raw();
 			put_kvkey_raw(k.p, k.n);
-			// Single range-check catches NaN, ±Inf, and |v| >= 1e18 in one
-			// branch — see append_float() for rationale.
-			if (!(v > -1e18 && v < 1e18))
+			if (!writable(v))
 				put_bytes("null", 4);
 			else
 				put_float_raw(v);

@@ -98,7 +98,10 @@ namespace Managed
 			site.configure(cfg);
 			Services::Server *viewer = site.server(core.getViewerPort());
 			if (!viewer)
+			{
+				server.unmount("/viewer");
 				Error() << "Control: viewer not started on port " << core.getViewerPort() << "; the control panel stays available";
+			}
 			// one exposed port is enough for a station reached through a VPN or proxy
 			else if (!viewer->isMounted())
 				server.mount("/viewer", viewer);

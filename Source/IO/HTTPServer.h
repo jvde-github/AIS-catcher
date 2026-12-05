@@ -228,6 +228,15 @@ namespace IO
 			return true;
 		}
 
+		// the mounted server is gone: its prefix is not found until another takes it
+		void unmount(const std::string &prefix)
+		{
+			std::lock_guard<std::mutex> lock(mounts_mtx);
+			for (auto &m : mounts)
+				if (m.first == prefix)
+					m.second = nullptr;
+		}
+
 		bool isMounted() const { return mounted_on != nullptr; }
 
 		// The sse list is touched only by the Run() thread: every path in reaches it

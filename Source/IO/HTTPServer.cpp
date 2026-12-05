@@ -251,8 +251,7 @@ namespace IO
 	{
 		const std::string path = r.path();
 
-		// the mount is looked up under the lock and answered outside it: a mounted
-		// server is never removed, only replaced
+		// the mount is looked up under the lock and answered outside it
 		std::string prefix;
 		HTTPServer *target = nullptr;
 		{

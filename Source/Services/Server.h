@@ -105,6 +105,7 @@ namespace Services
 		};
 		// per address on a limited server, per key name for a key with a quota
 		std::map<std::string, Allowance> allowances;
+		std::time_t pruned = 0;
 		// the calls an hour a request is held to, 0 for no limit
 		int quota(const ApiKey *key) const;
 		// false when the hour is spent; else `hour` is the count the answer is charged to

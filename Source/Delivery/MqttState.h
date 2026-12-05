@@ -69,7 +69,7 @@ private:
 	std::unique_ptr<Link> link;
 
 	bool announced = false;
-	std::time_t last_state = 0;
+	std::time_t last_state = 0, last_refresh = 0;
 	uint64_t cursor = 0;
 	std::map<std::string, std::string> sent;
 

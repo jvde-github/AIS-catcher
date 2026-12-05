@@ -46,7 +46,7 @@ void printUsage()
 {
 	Info() << "use: AIS-catcher [options]";
 	Info() << "";
-	Info() << "\t[-a xxx - set tuner bandwidth in Hz (default: off)]";
+	Info() << "\t[-a xxx - set tuner bandwidth in Hz (default: 250K for RTL-SDR, otherwise off; 0 is off)]";
 	Info() << "\t[-b benchmark demodulation models for time - for development purposes (default: off)]";
 	Info() << "\t[-c [AB/CD] - [optional: AB] select AIS channels and optionally the NMEA channel designations]";
 	Info() << "\t[-C [filename] - read configuration settings from file]";

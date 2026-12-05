@@ -172,7 +172,7 @@ namespace AIS
 		int radio = readRadioChannel(N2kMsg, idx, channel);
 
 		uint32_t days = N2kMsg.Get2ByteUInt(idx);
-		time_t e = 24 * 3600 * (long int)days;
+		time_t e = (time_t)86400 * days;
 		std::tm parts;
 		struct tm *timeInfo = utc(e, parts) ? &parts : nullptr;
 		if (timeInfo)
@@ -231,7 +231,7 @@ namespace AIS
 		int hour = nSeconds < 0 ? 24 : (int)nSeconds / 3600;
 		int minute = nSeconds < 0 ? 60 : ((int)nSeconds % 3600) / 60;
 
-		time_t e = 24 * 3600 * (long int)nDays;
+		time_t e = (time_t)86400 * nDays;
 		std::tm parts;
 		struct tm *timeInfo = nDays != 0xffff && utc(e, parts) ? &parts : nullptr;
 		if (timeInfo)
@@ -897,17 +897,8 @@ namespace AIS
 
 		N2KMsg N2kMsg;
 
-		std::time_t now = std::time(nullptr);
-		std::tm parts;
-		std::tm *utc_tm = utc(now, parts) ? &parts : nullptr;
-
-		if (utc_tm)
-		{
-			utc_tm->tm_year = year - 1900;
-			utc_tm->tm_mon = month - 1;
-			utc_tm->tm_mday = day;
-			days = std::mktime(utc_tm) / 86400;
-		}
+		if (year >= 1970 && month >= 1 && month <= 12 && day >= 1)
+			days = Util::Convert::daysFromEpoch(year, month, day);
 
 		N2kMsg.SetPGN(129793);
 		N2kMsg.Priority = 7;
@@ -1017,12 +1008,12 @@ namespace AIS
 			std::tm parts;
 			std::tm *utc_tm = utc(now, parts) ? &parts : nullptr;
 
-			if (utc_tm)
+			// an arrival carries no year: a date already past this year is next year's
+			if (utc_tm && month <= 12)
 			{
-				utc_tm->tm_year += (utc_tm->tm_mon + 1 < month || (utc_tm->tm_mon + 1 == month && day < utc_tm->tm_mday)) ? 1 : 0;
-				utc_tm->tm_mon = month - 1;
-				utc_tm->tm_mday = day;
-				nDays = std::mktime(utc_tm) / 86400;
+				const int now_month = utc_tm->tm_mon + 1;
+				const bool past = month < now_month || (month == now_month && day < utc_tm->tm_mday);
+				nDays = Util::Convert::daysFromEpoch(utc_tm->tm_year + 1900 + (past ? 1 : 0), month, day);
 			}
 		}
 

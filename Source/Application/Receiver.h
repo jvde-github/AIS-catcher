@@ -35,7 +35,8 @@ class Receiver : public Setting
 
 	bool timing_ = false;
 
-	int sample_rate = 0, bandwidth = 0, ppm = 0, own_mmsi = -1;
+	// bandwidth: -1 leaves the device its default, 0 switches the tuner's filter setting off
+	int sample_rate = 0, bandwidth = -1, ppm = 0, own_mmsi = -1;
 	int receiver_index = -1;
 	// shown instead of the device's own name on the status pages
 	std::string description;

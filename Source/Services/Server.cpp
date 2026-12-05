@@ -231,8 +231,9 @@ namespace Services
 			return true;
 		const std::string who = key ? "key " + (key->name.empty() ? key->sha256 : key->name) : request.peer;
 		const std::time_t now = std::time(nullptr);
-		if (allowances.size() > 10000)
+		if (allowances.size() > 10000 && now - pruned >= 60)
 		{
+			pruned = now;
 			for (auto it = allowances.begin(); it != allowances.end();)
 			{
 				if (now - it->second.window >= 3600)

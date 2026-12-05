@@ -102,10 +102,11 @@ public:
 		std::lock_guard<std::mutex> lock(fifo_mutex);
 		int to_wrap = (int)((_data.size() - head) / BLOCK_SIZE);
 
-		if (requested < 0)
+		// never past the end of the buffer, and nothing once halted
+		if (requested < 0 || requested > to_wrap)
 			requested = to_wrap;
 		if (blocks_filled < requested)
-			requested = blocks_filled;
+			requested = blocks_filled < 0 ? 0 : blocks_filled;
 
 		return _data.data() + head;
 	}

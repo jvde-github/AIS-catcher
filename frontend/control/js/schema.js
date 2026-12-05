@@ -181,8 +181,8 @@ export const receiverSchema = {
     }),
     ...device('rtlsdr', 'RTLSDR', {
         tuner: { name: 'tuner', label: 'Tuner Gain', type: 'auto-float', min: 0, max: 50, step: 0.1, defaultValue: 'auto', tooltip: 'Gain in dB, or auto for AGC' },
-        bandwidth: { label: 'Bandwidth (Hz)', type: 'integer-select', defaultValue: 0, min: 0, max: 1000000, placeholder: 'in Hz, e.g. 0 (Off), 192000 or 192K',
-            presets: opts([0, 'Off'], [192000, '192K']), tooltip: 'Off uses the device default' },
+        bandwidth: { label: 'Bandwidth (Hz)', type: 'integer-select', defaultValue: 250000, min: 0, max: 1000000, placeholder: 'in Hz, e.g. 0 (Off), 250000 or 250K',
+            presets: opts([0, 'Off'], [192000, '192K'], [250000, '250K (default)']), tooltip: 'Tuner filter width; Off leaves it to the dongle' },
         sample_rate: { label: 'Sample Rate (Hz)', type: 'integer-select', defaultValue: 1536000, min: 96000, max: 3200000, placeholder: 'in Hz, e.g. 1536000 or 1536K',
             presets: opts([288000, '288K'], [1536000, '1536K (default)']), tooltip: '1536K recommended; 288K saves CPU' },
         freqoffset: { label: 'Frequency Correction (ppm)', type: 'number', min: -150, max: 150, step: 0.1, defaultValue: 0, tooltip: 'Frequency correction; the dongle uses whole ppm' },

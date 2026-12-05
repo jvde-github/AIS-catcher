@@ -66,7 +66,10 @@ namespace Device
 		void applySettings();
 
 	public:
-		RTLSDR() : Device(Format::CU8, 1536000, Type::RTLSDR, "RTLSDR") {}
+		// narrowed around the AIS channels; 0 leaves the tuner its own filter
+		static const int DEFAULT_BANDWIDTH = 250000;
+
+		RTLSDR() : Device(Format::CU8, 1536000, Type::RTLSDR, "RTLSDR") { tuner_bandwidth = DEFAULT_BANDWIDTH; }
 		~RTLSDR()
 		{
 			try { Close(); } catch (...) {}

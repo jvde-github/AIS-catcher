@@ -253,7 +253,7 @@ bool DeviceManager::openDevice(int sample_rate, int bandwidth, int ppm, int freq
 		device->setSampleRate(sample_rate);
 	if (ppm)
 		device->SetKey(AIS::KEY_SETTING_FREQOFFSET, std::to_string(ppm));
-	if (bandwidth)
+	if (bandwidth >= 0)
 		device->SetKey(AIS::KEY_SETTING_BANDWIDTH, std::to_string(bandwidth));
 
 	tag.hardware = device->getProduct();

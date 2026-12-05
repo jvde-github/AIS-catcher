@@ -130,6 +130,8 @@ namespace Device
 				{
 					int nblocks = -1;
 					r.data = fifo.Front(nblocks);
+					if (nblocks <= 0)
+						continue;
 					r.size = nblocks * fifo.BlockSize();
 
 					Send(&r, 1, tag);

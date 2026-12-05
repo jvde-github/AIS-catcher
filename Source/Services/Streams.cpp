@@ -55,7 +55,7 @@ namespace Services
 					std::string nmea = s;
 					// the payload is the field before the last comma
 					const std::string::size_type end = nmea.rfind(',');
-					if (end == std::string::npos)
+					if (end == std::string::npos || end == 0)
 						continue;
 					const std::string::size_type start = nmea.rfind(',', end - 1);
 					if (start == std::string::npos)

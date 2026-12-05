@@ -292,7 +292,7 @@ namespace AIS
 			v = degrees + minutes / 60.0;
 
 			double limit = (quadrant == 'N' || quadrant == 'S') ? 90.0 : 180.0;
-			if (!std::isfinite(v) || v < 0.0 || v > limit)
+			if (!isFinite(v) || v < 0.0 || v > limit)
 			{
 				error |= true;
 				return 0;
@@ -719,10 +719,10 @@ namespace AIS
 				}
 			}
 
-			// an out of range figure, as 1e999, adds up to NaN that -ffast-math lets past the writer
-			if (!(tag.level >= -1000 && tag.level <= 1000))
+			// an out of range figure, as 1e999, adds up to NaN
+			if (!isFinite(tag.level) || tag.level < -1000 || tag.level > 1000)
 				tag.level = LEVEL_UNDEFINED;
-			if (!(tag.ppm >= -1000 && tag.ppm <= 1000))
+			if (!isFinite(tag.ppm) || tag.ppm < -1000 || tag.ppm > 1000)
 				tag.ppm = PPM_UNDEFINED;
 
 			bool known_dev = (dev == DEV_AIS_CATCHER || dev == DEV_DAISY_CATCHER);
@@ -1298,7 +1298,7 @@ namespace AIS
 
 	void NMEA::sendMetric(Metric &m, int key, double value, TAG &tag)
 	{
-		if (!(value > -1e9 && value < 1e9))
+		if (!isFinite(value) || value <= -1e9 || value >= 1e9)
 			return;
 		m.key = key;
 		m.value = value;

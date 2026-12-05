@@ -161,13 +161,16 @@ void MqttState::poll(std::time_t now)
 		if (spec.discovery)
 			announce();
 		publishState(now, true);
-		last_state = now;
+		last_state = last_refresh = now;
 		return;
 	}
 	if (now - last_state >= STATE_S)
 	{
-		publishState(now, now - last_state >= REFRESH_S);
+		const bool refresh = now - last_refresh >= REFRESH_S;
+		publishState(now, refresh);
 		last_state = now;
+		if (refresh)
+			last_refresh = now;
 	}
 	publishEvents();
 }

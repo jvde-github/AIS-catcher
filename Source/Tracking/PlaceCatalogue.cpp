@@ -579,7 +579,10 @@ PlaceCatalogue::PlaceCatalogue(const std::string &dir) : directory(dir)
 				auto doc = parser.parse(kept);
 				JSON::Value properties = *doc.root[KEY_PLACE_PROPERTIES];
 				properties.getObject().Set(KEY_PLACE_PART_OF, port->second, doc.pool);
-				place.compiled = validate(doc.root, doc.pool, false, true).compiled;
+				auto compiled = validate(doc.root, doc.pool, false, true).compiled;
+				account(place, false);
+				place.compiled = std::move(compiled);
+				account(place, true);
 			}
 			catch (const std::exception &e)
 			{
