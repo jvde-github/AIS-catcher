@@ -14,13 +14,12 @@ import * as tracks from '../../tracks.js';
 import { closeSearch } from '../search/search-panel.js';
 import { register } from '../../actions.js';
 
-// everything back to the defaults but the platform, the theme and the vessel filter
+// everything back to the defaults but the tab, the theme and the vessel filter
 function applyDefaultSettings() {
-    const { tab, android, theme, ship_filter } = settings;
+    const { tab, theme, ship_filter } = settings;
     restoreDefaultSettings();
 
     settings.tab = tab;
-    settings.android = android;
     settings.theme = theme;
     if (ship_filter) settings.ship_filter = ship_filter;
     settings.welcome = false;

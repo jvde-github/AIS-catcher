@@ -32,34 +32,26 @@ namespace Device
 
 	void AIRSPY::Open(uint64_t h)
 	{
-		if (airspy_open_sn(&dev, h) != AIRSPY_SUCCESS)
-			throw std::runtime_error("AIRSPY: cannot open device.");
-
-		if (real_mode)
-			airspy_set_sample_type(dev, AIRSPY_SAMPLE_FLOAT32_REAL);
-
-		setDefaultRate();
-		Device::Open(h);
+		afterOpen(airspy_open_sn(&dev, h));
 		serial = h;
 	}
 
 #ifdef HASAIRSPY_ANDROID
 	void AIRSPY::OpenWithFileDescriptor(int fd)
 	{
-		if (airspy_open_file_descriptor(&dev, fd) != AIRSPY_SUCCESS)
+		afterOpen(airspy_open_file_descriptor(&dev, fd));
+	}
+#endif
+
+	void AIRSPY::afterOpen(int rc)
+	{
+		if (rc != AIRSPY_SUCCESS)
 			throw std::runtime_error("AIRSPY: cannot open device.");
 
 		if (real_mode)
 			airspy_set_sample_type(dev, AIRSPY_SAMPLE_FLOAT32_REAL);
 
-		setDefaultRate();
-		Device::Open(0);
-	}
-#endif
-
-	void AIRSPY::setDefaultRate()
-	{
-		uint32_t nRates;
+		uint32_t nRates = 0;
 		airspy_get_samplerates(dev, &nRates, 0);
 		if (nRates == 0)
 			throw std::runtime_error("AIRSPY: cannot get allowed sample rates.");

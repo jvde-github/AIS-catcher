@@ -32,38 +32,25 @@ namespace Device
 
 	void HYDRASDR::Open(uint64_t h)
 	{
-		if (hydrasdr_open_sn(&dev, h) != HYDRASDR_SUCCESS)
-			throw std::runtime_error("HYDRASDR: cannot open device.");
-
-		if (real_mode)
-			hydrasdr_set_sample_type(dev, HYDRASDR_SAMPLE_FLOAT32_REAL);
-		else
-			hydrasdr_set_sample_type(dev, HYDRASDR_SAMPLE_FLOAT32_IQ);
-
-		setDefaultRate();
-		Device::Open(h);
+		afterOpen(hydrasdr_open_sn(&dev, h));
 		serial = h;
 	}
 
 #ifdef HASHYDRASDR_ANDROID
 	void HYDRASDR::OpenWithFileDescriptor(int fd)
 	{
-		if (hydrasdr_open_fd(&dev, fd) != HYDRASDR_SUCCESS)
-			throw std::runtime_error("HYDRASDR: cannot open device.");
-
-		if (real_mode)
-			hydrasdr_set_sample_type(dev, HYDRASDR_SAMPLE_FLOAT32_REAL);
-		else
-			hydrasdr_set_sample_type(dev, HYDRASDR_SAMPLE_FLOAT32_IQ);
-
-		setDefaultRate();
-		Device::Open(0);
+		afterOpen(hydrasdr_open_fd(&dev, fd));
 	}
 #endif
 
-	void HYDRASDR::setDefaultRate()
+	void HYDRASDR::afterOpen(int rc)
 	{
-		uint32_t nRates;
+		if (rc != HYDRASDR_SUCCESS)
+			throw std::runtime_error("HYDRASDR: cannot open device.");
+
+		hydrasdr_set_sample_type(dev, real_mode ? HYDRASDR_SAMPLE_FLOAT32_REAL : HYDRASDR_SAMPLE_FLOAT32_IQ);
+
+		uint32_t nRates = 0;
 		hydrasdr_get_samplerates(dev, &nRates, 0);
 		if (nRates == 0)
 			throw std::runtime_error("HYDRASDR: cannot get allowed sample rates.");
@@ -90,6 +77,7 @@ namespace Device
 	{
 		Device::Close();
 		hydrasdr_close(dev);
+		dev = nullptr;
 	}
 
 	void HYDRASDR::Play()

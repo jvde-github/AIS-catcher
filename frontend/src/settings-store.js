@@ -39,7 +39,6 @@ const TRACK_COLORS_BEFORE_TINT = {
 
 const DEFAULT_SETTINGS = {
         fading: false,
-        android: false,
         kiosk: false,
         welcome: true,
         coordinate_format: "decimal",
@@ -199,7 +198,6 @@ function updateForLegacySettings(values, found) {
 export function loadSettings() {
     settingsStore.load(urlParams.has("reset"));
     if (settingsStore.upgraded()) showNotification("Settings were reset for this version of the viewer");
-    settings.android = false;
 }
 
 function convertStringSettingsToActual() {
@@ -262,7 +260,7 @@ export function saveSettings() {
 // the map moved: its view is kept once it rests
 export const saveMapView = debounce(write, 250);
 
-const PER_BROWSER = ['tab', 'focusStation', 'welcome', 'kiosk', 'android', 'targetcard_pinned', 'targetcard_pinned_x', 'targetcard_pinned_y'];
+const PER_BROWSER = ['tab', 'focusStation', 'welcome', 'kiosk', 'targetcard_pinned', 'targetcard_pinned_x', 'targetcard_pinned_y'];
 
 async function keepInPanel(kept) {
     try {

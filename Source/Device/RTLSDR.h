@@ -64,6 +64,7 @@ namespace Device
 		void setFrequencyCorrection(int);
 
 		void applySettings();
+		void afterOpen(int rc);
 
 	public:
 		// narrowed around the AIS channels where the library can; 0 leaves the tuner its own filter

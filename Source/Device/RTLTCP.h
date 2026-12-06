@@ -80,7 +80,6 @@ namespace Device
 		const IO::OutputStats *getConnectionStats() const override { return &stats; }
 
 		void Open(uint64_t h) override;
-		void OpenWithFileDescriptor(int) override { Open(0); }
 		// Control
 
 		void Play() override;

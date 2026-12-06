@@ -32,27 +32,23 @@ namespace Device
 
 	void AIRSPYHF::Open(uint64_t h)
 	{
-		if (airspyhf_open_sn(&dev, h) != AIRSPYHF_SUCCESS)
-			throw std::runtime_error("AIRSPYHF: cannot open device");
-
-		setDefaultRate();
-		Device::Open(h);
+		afterOpen(airspyhf_open_sn(&dev, h));
 		serial = h;
 	}
 
 #ifdef HASAIRSPYHF_ANDROID
 	void AIRSPYHF::OpenWithFileDescriptor(int fd)
 	{
-		if (airspyhf_open_file_descriptor(&dev, fd) != AIRSPYHF_SUCCESS)
-			throw std::runtime_error("AIRSPYHF: cannot open device");
-		setDefaultRate();
-		Device::Open(0);
+		afterOpen(airspyhf_open_file_descriptor(&dev, fd));
 	}
 #endif
 
-	void AIRSPYHF::setDefaultRate()
+	void AIRSPYHF::afterOpen(int rc)
 	{
-		uint32_t nRates;
+		if (rc != AIRSPYHF_SUCCESS)
+			throw std::runtime_error("AIRSPYHF: cannot open device");
+
+		uint32_t nRates = 0;
 		airspyhf_get_samplerates(dev, &nRates, 0);
 		if (nRates == 0)
 			throw std::runtime_error("AIRSPYHF: cannot get allowed sample rates.");

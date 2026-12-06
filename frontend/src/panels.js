@@ -182,30 +182,6 @@ export function applyToolbarMode() {
     ui.toolbar.apply();
 }
 
-const dynamicStyle = document.createElement("style");
-document.head.appendChild(dynamicStyle);
-const androidStyle = document.createElement("style");
-document.head.appendChild(androidStyle);
-
-function applyPlatform() {
-    dynamicStyle.innerHTML = isAndroid() ? "" : `
-        @media only screen and (min-width: 750px) {
-            #menubar {
-                position: fixed;
-                top: 70px;
-                left: 10px;
-                right: 0;
-                width: 500px;
-                border: solid;
-                border-color: var(--color-menu-border);
-                border-radius: 5px;
-                box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
-            }
-        }
-    `;
-    androidStyle.textContent = (isAndroid() ? ".noandroid" : ".android") + " { display: none !important; }";
-}
-
 // ─── the page's title ────────────────────────────────────────────────────────
 
 const pageTitle = { station: decodeHTMLEntities(config.station), count: null };
@@ -259,7 +235,6 @@ effects({
     menu_labels: () => applyMenuLabels(),
     ticker: relayout,
     ticker_bottom: relayout,
-    android: applyPlatform,
 });
 
 register({

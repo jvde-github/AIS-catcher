@@ -2,11 +2,15 @@
 
 export let settings = {};
 
-// URL parameters can leave these settings as the string "true".
+// the Android app opens the viewer with ?android=true
+const android = new URLSearchParams(window.location.search).get("android") === "true";
+document.documentElement.classList.toggle("is-android", android);
+
 export function isAndroid() {
-    return settings.android === true || settings.android === "true";
+    return android;
 }
 
+// URL parameters can leave this setting as the string "true".
 export function isKiosk() {
     return settings.kiosk === true || settings.kiosk === "true";
 }

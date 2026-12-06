@@ -160,7 +160,6 @@ export function showContextMenu(event, mmsi, type, context, anchorEl) {
         (el.classList.contains("ctx-realtime") && !config.features.realtime) ||
         (el.classList.contains("ctx-replay") && !config.features.replay) ||
         (el.classList.contains("noandroid") && isAndroid()) ||
-        (el.classList.contains("android") && !isAndroid()) ||
         (el.classList.contains("nokiosk") && isKiosk()) ||
         (el.classList.contains("kiosk") && !isKiosk()) ||
         (el.classList.contains("ctx-noalltracks") && settings.show_all_tracks) ||

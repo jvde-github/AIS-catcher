@@ -234,8 +234,6 @@ namespace Device
 		SpyServer() : Device(Format::UNKNOWN, 288000, Type::SPYSERVER, "SpyServer") { client.setStats(&stats); }
 		const IO::OutputStats *getConnectionStats() const override { return &stats; }
 
-		void OpenWithFileDescriptor(int) override { Open(0); }
-
 		// Control
 		void Open(uint64_t) override;
 		void Close() override;

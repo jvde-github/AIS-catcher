@@ -70,7 +70,7 @@ namespace Device
 		void applySettings();
 		void applyBandwidth();
 
-		void setDefaultRate();
+		void afterOpen(int rc);
 
 	public:
 		HYDRASDR() : Device(Format::CF32, 0, Type::HYDRASDR, "HYDRASDR") {}

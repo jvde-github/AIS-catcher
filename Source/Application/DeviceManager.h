@@ -60,6 +60,8 @@ class DeviceManager
 	Device::Device *device = nullptr;
 	// its entry of the list, taken when the device was opened: no other receiver opens that one
 	int claim = -1;
+	// Android hands over a USB device it opened itself: the list is not searched, the input type names the driver
+	int fd = -1;
 
 public:
 	// the entry is free again, for a receiver that opens the device anew
@@ -96,6 +98,7 @@ public:
 	void setInputType(Type t) { type = t; }
 	const std::string &serial() const { return serial_; }
 	void setSerial(const std::string &s) { serial_ = s; }
+	void setFileDescriptor(int f) { fd = f; }
 
 	// null before openDevice()
 	Device::Device *getDevice() const { return device; }

@@ -27,7 +27,6 @@
 #else
 #include <netinet/tcp.h>
 #ifdef __ANDROID__
-#include <android/log.h>
 #include <dirent.h>
 #endif
 #endif
@@ -582,9 +581,7 @@ namespace Protocol
 			for (X509 *c : cas)
 				X509_STORE_add_cert(store, c);
 #endif
-#ifndef __ANDROID__
 			SSL_CTX_set_default_verify_paths(ctx);
-#endif
 		}
 		else
 			SSL_CTX_set_verify(ctx, SSL_VERIFY_NONE, nullptr);

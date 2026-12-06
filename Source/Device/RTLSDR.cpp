@@ -54,28 +54,20 @@ namespace Device
 
 	void RTLSDR::Open(uint64_t h)
 	{
-		int rc = rtlsdr_open(&dev, (uint32_t)h);
-		if (rc != 0)
-			throw std::runtime_error("RTLSDR: cannot open device (error " + std::to_string(rc) + ": " + libusbErrorName(rc) + ").");
-
-		Device::Open(h);
-
-		char v[256] = {0}, p[256] = {0}, s[256] = {0};
-		rtlsdr_get_usb_strings(dev, v, p, s);
-
-		product = std::string(p);
-		serial = std::string(s);
-		vendor = std::string(v);
+		afterOpen(rtlsdr_open(&dev, (uint32_t)h));
 	}
 
 #ifdef HASRTL_ANDROID
 	void RTLSDR::OpenWithFileDescriptor(int f)
 	{
-		int rc = rtlsdr_open_android(&dev, f);
+		afterOpen(rtlsdr_open_android(&dev, f));
+	}
+#endif
+
+	void RTLSDR::afterOpen(int rc)
+	{
 		if (rc != 0)
 			throw std::runtime_error("RTLSDR: cannot open device (error " + std::to_string(rc) + ": " + libusbErrorName(rc) + ").");
-
-		Device::Open(f);
 
 		char v[256] = {0}, p[256] = {0}, s[256] = {0};
 		rtlsdr_get_usb_strings(dev, v, p, s);
@@ -84,7 +76,6 @@ namespace Device
 		serial = std::string(s);
 		vendor = std::string(v);
 	}
-#endif
 
 	void RTLSDR::Close()
 	{
@@ -92,8 +83,9 @@ namespace Device
 
 		if (dev)
 		{
+			// a librtlsdr without bias tee throws, and ~DeviceManager closes: a throw there ends the program
 			if (bias_tee)
-				setBiasTee(0);
+				try { setBiasTee(0); } catch (...) {}
 
 			rtlsdr_close(dev);
 			dev = nullptr;

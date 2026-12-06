@@ -22,7 +22,7 @@
 #include "Logger.h"
 
 #ifndef _WIN32
-#include <sys/select.h>
+#include <poll.h>
 #include <sys/stat.h>
 #include <sys/ioctl.h>
 #include <fcntl.h>
@@ -97,16 +97,10 @@ namespace Device
 		}
 #else
 
-		while (isStreaming())
+		while (isStreaming() && !lost)
 		{
-			fd_set read_fds;
-
-			FD_ZERO(&read_fds);
-			FD_SET(serial_fd, &read_fds);
-
-			struct timeval timeout = {1, 0};
-
-			int rslt = select(serial_fd + 1, &read_fds, NULL, NULL, &timeout);
+			struct pollfd p = {serial_fd, POLLIN, 0};
+			int rslt = poll(&p, 1, 1000);
 			if (rslt > 0)
 			{
 				int nread = read(serial_fd, buffer, sizeof(buffer));

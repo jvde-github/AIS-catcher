@@ -40,9 +40,6 @@
 #else
 #include <arpa/inet.h>
 #include <netinet/tcp.h>
-#ifdef __ANDROID__
-#include <android/log.h>
-#endif
 #endif
 
 namespace IO

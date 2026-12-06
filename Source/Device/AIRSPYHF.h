@@ -44,7 +44,7 @@ namespace Device
 
 		void applySettings();
 
-		void setDefaultRate();
+		void afterOpen(int rc);
 
 	public:
 		AIRSPYHF() : Device(Format::CF32, 0, Type::AIRSPYHF, "AIRSPYHF") {}

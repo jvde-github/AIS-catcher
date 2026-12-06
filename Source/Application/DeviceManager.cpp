@@ -147,7 +147,9 @@ Device::Device *DeviceManager::getDeviceByType(Type type)
 bool DeviceManager::openDevice(int sample_rate, int bandwidth, int ppm, int frequency, TAG &tag)
 {
 	uint64_t handle = 0;
+	const bool usb = fd >= 0 && isRadio(type);
 
+	if (!usb)
 	{
 		std::lock_guard<std::mutex> lock(list_mtx);
 
@@ -245,7 +247,10 @@ bool DeviceManager::openDevice(int sample_rate, int bandwidth, int ppm, int freq
 	if (device == 0)
 		return false;
 
-	device->Open(handle);
+	if (usb)
+		device->OpenWithFileDescriptor(fd);
+	else
+		device->Open(handle);
 
 	if (frequency)
 		device->setFrequency(frequency);

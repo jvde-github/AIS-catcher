@@ -16,9 +16,6 @@
 */
 
 #include <cstring>
-#ifndef _WIN32
-#include <sys/select.h>
-#endif
 
 #include "UDP.h"
 #include "Logger.h"
@@ -141,14 +138,7 @@ namespace Device
 				}
 			} while (nread > 0 && isStreaming());
 
-			struct timeval tv;
-			fd_set fds;
-
-			FD_ZERO(&fds);
-			FD_SET(sock, &fds);
-
-			tv = {1, 0};
-			select(sock + 1, &fds, nullptr, nullptr, &tv);
+			Net::waitReady(sock, POLLIN, 1000);
 		}
 		Debug() << "UDP: ending thread.";
 	}
