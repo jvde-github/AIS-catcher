@@ -173,6 +173,8 @@ namespace Device
 	{
 		std::vector<uint64_t> serials;
 		int device_count = airspy_list_devices(0, 0);
+		if (device_count <= 0)
+			return;
 
 		serials.resize(device_count);
 

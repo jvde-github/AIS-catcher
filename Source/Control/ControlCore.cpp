@@ -413,12 +413,13 @@ bool ControlCore::allowedPaths(const JSON::JSON &saved, std::string &error)
 			error = quoted + " is not a .js or .pjs file.";
 			return false;
 		}
-		// the site's own are read from the configuration's folder, the others from the working folder
-		const bool site_path = v.first == AIS::KEY_SETTING_FILE || v.first == AIS::KEY_SETTING_PLACES ||
-							   v.first == AIS::KEY_SETTING_CERT || v.first == AIS::KEY_SETTING_KEY;
-		// the tracking file as its reader finds it, which may be the working folder's
-		const std::string named = v.first == AIS::KEY_SETTING_FILE ? SiteReader::backupFile(v.second, folder)
-								  : site_path ? Util::Helper::resolvePath(v.second, folder) : v.second;
+		// the tracking file and an output's file as their reader finds them, which may be the working folder's;
+		// the site's other files are read from the configuration's folder, the rest from the working folder
+		std::string named = v.second;
+		if (v.first == AIS::KEY_SETTING_FILE || v.first == AIS::KEY_SETTING_FILE_OUTPUT)
+			named = SiteReader::backupFile(v.second, folder);
+		else if (v.first == AIS::KEY_SETTING_PLACES || v.first == AIS::KEY_SETTING_CERT || v.first == AIS::KEY_SETTING_KEY)
+			named = Util::Helper::resolvePath(v.second, folder);
 		// a model's dump is a prefix: its files are <dump>_A.wav and <dump>_B.wav
 		const std::string path = v.first == AIS::KEY_SETTING_DUMP ? named + "_A.wav" : named;
 		if (!inFolder(path, folder))
@@ -540,7 +541,7 @@ void ControlCore::applyAuthFields(const JSON::Value &control)
 			setup_code = c.Get().to_string();
 		else if (c.Key() == AIS::KEY_SETTING_TLS)
 		{
-			panel_tls = true;
+			panel_tls = !c.Get().isNull() && c.Get().getBool(true); // "tls": false or null is off
 			if (c.Get().isObject())
 				for (const auto &t : c.Get().getObject().getMembers())
 				{
@@ -672,23 +673,32 @@ bool ControlCore::checkSetupCode(std::string code)
 	return diff == 0;
 }
 
-void ControlCore::setPassword(const std::string &password)
+bool ControlCore::setPassword(const std::string &password)
 {
 	std::string salt = Util::Helper::randomHex(32);
 	std::string hash = hashPassword(password, salt, PASSWORD_ITERATIONS);
+	std::string code;
+	int iterations = PASSWORD_ITERATIONS;
 
-	{
+	// in force, with the former ones kept here
+	const auto exchange = [&] {
 		std::lock_guard<std::mutex> lock(mtx);
-		password_salt = salt;
-		password_hash = hash;
-		password_iterations = PASSWORD_ITERATIONS;
-		setup_code.clear();
-	}
+		password_salt.swap(salt);
+		password_hash.swap(hash);
+		std::swap(password_iterations, iterations);
+		setup_code.swap(code);
+	};
 
-	mutateConfig("persist password", [&](JSON::Document &doc) {
-		putAuth(doc);
+	exchange();
+	if (mutateConfig("persist password", [&](JSON::Document &doc) {
+			putAuth(doc);
+			return true;
+		}))
 		return true;
-	});
+
+	// not on file is not in force either: a restart would bring the former one back
+	exchange();
+	return false;
 }
 
 bool ControlCore::mutateConfig(const char *what, const std::function<bool(JSON::Document &)> &fn,

@@ -300,9 +300,15 @@ namespace Managed
 		std::string file = "config.json", bind = "127.0.0.1";
 		int port = 0;
 
+		// one argument is the address when it reads as one, the file otherwise: -E 8118, -E config.json
+		auto isAddress = [&](const std::string &s) {
+			const std::size_t colon = s.rfind(':');
+			return colon != 0 && allDigits(s.substr(colon == std::string::npos ? 0 : colon + 1));
+		};
+
 		std::string addr;
 		if (args.size() == 3)
-			addr = args[2];
+			(isAddress(args[2]) ? addr : file) = args[2];
 		else if (args.size() == 4)
 		{
 			file = args[2];
@@ -311,16 +317,14 @@ namespace Managed
 
 		if (!addr.empty())
 		{
-			const std::size_t colon = addr.rfind(':');
-			const std::string host = colon == std::string::npos ? "" : addr.substr(0, colon);
-			const std::string portstr = colon == std::string::npos ? addr : addr.substr(colon + 1);
-			if (!allDigits(portstr) || (colon != std::string::npos && host.empty()))
+			if (!isAddress(addr))
 				throw std::runtime_error(
 					"Control: listen address must be [ip:]port, e.g. 127.0.0.1:8118: " +
 					usage);
-			port = Util::Parse::Integer(portstr, 1, 65535);
-			if (!host.empty())
-				bind = host;
+			const std::size_t colon = addr.rfind(':');
+			port = Util::Parse::Integer(addr.substr(colon == std::string::npos ? 0 : colon + 1), 1, 65535);
+			if (colon != std::string::npos)
+				bind = addr.substr(0, colon);
 		}
 
 		return serve(file, port, bind, tls_cert, tls_key);

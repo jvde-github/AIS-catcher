@@ -33,16 +33,16 @@ namespace AIS
 
 	bool lookupSettingKey(const std::string &option, Keys &key)
 	{
-		static std::unordered_map<std::string, Keys> map;
-		if (map.empty())
-		{
+		static const std::unordered_map<std::string, Keys> map = [] {
+			std::unordered_map<std::string, Keys> m;
 			for (int i = KEY_SETTING_ABOUT; i <= KEY_SETTING_ZONE; i++)
 			{
 				std::string s(KeyMap[i][JSON_DICT_SETTING].p, KeyMap[i][JSON_DICT_SETTING].n);
 				Util::Convert::toUpper(s);
-				map[s] = (Keys)i;
+				m[s] = (Keys)i;
 			}
-		}
+			return m;
+		}();
 
 		auto it = map.find(option);
 		if (it == map.end())

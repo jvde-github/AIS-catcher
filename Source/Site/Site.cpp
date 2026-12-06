@@ -744,8 +744,7 @@ void Site::refreshPlaces()
 {
 #ifdef HASAPI
 	std::lock_guard<std::mutex> lock(site_mtx);
-	if (tracker_)
-		tracker_->refreshPlaces();
+	eachTracker([](Tracker &t) { t.refreshPlaces(); });
 #endif
 }
 

@@ -588,6 +588,15 @@ build_ais_catcher_from_source() {
     install -m 755 AIS-catcher/build/AIS-catcher /usr/bin/AIS-catcher || error_exit "Failed to install AIS-catcher executable"
 }
 
+# A folder of ours inside the configuration's, which the service's user can write to:
+# a link left under its name goes first, so nothing is written or chmodded through it.
+make_config_subdir() {
+    if [[ -L "$1" ]]; then
+        rm -f "$1" || return 1
+    fi
+    mkdir -p "$1"
+}
+
 # Install additional files (plugins, DBMS) from source
 install_source_additional_files() {
     # Ensure the config directory exists before copying files into it.
@@ -595,11 +604,11 @@ install_source_additional_files() {
     mkdir -p "$CONFIG_DIR" || error_exit "Failed to create config directory"
 
     log "INFO" "Installing plugins"
-    mkdir -p "$PLUGIN_DIR" || error_exit "Failed to create plugin directory"
+    make_config_subdir "$PLUGIN_DIR" || error_exit "Failed to create plugin directory"
     cp --remove-destination "${TMP_DIR}/AIS-catcher/plugins/"* "$PLUGIN_DIR" || error_exit "Failed to copy plugins"
 
     log "INFO" "Installing DBMS"
-    mkdir -p "$DBMS_DIR" || error_exit "Failed to create DBMS directory"
+    make_config_subdir "$DBMS_DIR" || error_exit "Failed to create DBMS directory"
     cp --remove-destination "${TMP_DIR}/AIS-catcher/Source/DBMS/create_pg.sql" "${TMP_DIR}/AIS-catcher/Source/DBMS/create_sqlite.sql" "$DBMS_DIR" || error_exit "Failed to copy DBMS"
 }
 
@@ -820,7 +829,7 @@ setup_configuration() {
     log "INFO" "Setting up configuration files"
     mkdir -p "$CONFIG_DIR" || error_exit "Failed to create config directory"
     if [[ "$MANAGED" == true ]]; then
-        mkdir -p "$CONFIG_DIR/places" || error_exit "Failed to create places directory"
+        make_config_subdir "$CONFIG_DIR/places" || error_exit "Failed to create places directory"
         chmod 750 "$CONFIG_DIR/places"
     fi
 

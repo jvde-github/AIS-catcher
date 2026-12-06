@@ -110,7 +110,7 @@ public:
 	bool hasPassword();
 	bool verifyPassword(const std::string &password);
 	bool checkSetupCode(std::string code);
-	void setPassword(const std::string &password);
+	bool setPassword(const std::string &password); // false, and nothing changed, when it cannot be saved
 	bool wizardPending();
 
 

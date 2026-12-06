@@ -128,6 +128,7 @@ private:
 	std::string getCurrentTime();
 
 	std::mutex mutex_;
+	std::recursive_mutex listeners_mutex_; // the listeners, also while they are called
 	std::atomic<LogLevel> min_level_{LogLevel::INFO};
 	std::atomic<uint32_t> seq_{1};
 	const std::time_t epoch_ = std::time(nullptr);

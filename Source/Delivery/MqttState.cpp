@@ -341,7 +341,7 @@ void MqttState::publishState(std::time_t now, bool always)
 		});
 		if (!payload.empty())
 			retain(t + "/vessel/" + std::to_string(mmsi), payload, always);
-		if (!name.empty())
+		if (spec.discovery && !name.empty())
 			announceVessel(mmsi, name);
 	}
 }

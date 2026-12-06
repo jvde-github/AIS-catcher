@@ -164,7 +164,7 @@ namespace Device
 		chParams->tunerParams.bwType = sdrplay_api_BW_0_200;
 		chParams->tunerParams.rfFreq.rfHz = frequency;
 
-		sdrplay_api_CallbackFnsT cbFns;
+		sdrplay_api_CallbackFnsT cbFns = {};
 		cbFns.StreamACbFn = callback_static;
 		cbFns.EventCbFn = callback_event_static;
 

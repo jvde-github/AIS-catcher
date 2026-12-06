@@ -1,12 +1,24 @@
 #!/bin/bash
+set -euo pipefail
 
 # Check if directory argument is provided, otherwise use current directory
 BASE_DIR="${1:-.}"
-OUTPUT_FILE="Source/Web/WebDB.cpp"
+TARGET="Source/Web/WebDB.cpp"
 
-# Remove existing output file if it exists
-if [ -f "$OUTPUT_FILE" ]; then
-    rm "$OUTPUT_FILE"
+# written beside the target and moved into place at the end: a failed bake leaves the last WebDB.cpp
+OUTPUT_FILE="$TARGET.new"
+TEMP_FILE=$(mktemp)
+trap 'rm -f "$TEMP_FILE" "$OUTPUT_FILE"' EXIT
+
+# Resolve BASE_DIR to absolute path
+BASE_DIR=$(cd "$BASE_DIR" && pwd)
+echo "Using base directory: $BASE_DIR"
+
+# every file but the top lib/ build directory's, in the order std::string::compare has: find() searches by it
+FILES=$(find "$BASE_DIR" -type f -not -path "$BASE_DIR/lib/*" | LC_ALL=C sort)
+if [ -z "$FILES" ]; then
+    echo "No files found in $BASE_DIR" >&2
+    exit 1
 fi
 
 # Write header includes
@@ -65,9 +77,6 @@ get_mime_type() {
     esac
 }
 
-# Create a temporary file for the compressed content
-TEMP_FILE=$(mktemp)
-
 # Process each file
 process_file() {
     local file="$1"
@@ -88,6 +97,8 @@ process_file() {
 
     # Compress the file content: zopfli writes smaller gzip than gzip -9, the same format
     if command -v zopfli >/dev/null; then zopfli -c "$file"; else gzip -9 -n < "$file"; fi > "$TEMP_FILE"
+    # zopfli reports success for a file it cannot read
+    [ -s "$TEMP_FILE" ] || { echo "Cannot compress $file" >&2; exit 1; }
 
     # Generate the C array data
     {
@@ -108,16 +119,7 @@ export OUTPUT_FILE
 export BASE_DIR
 export TEMP_FILE
 
-# Resolve BASE_DIR to absolute path
-BASE_DIR=$(cd "$BASE_DIR" && pwd)
-echo "Using base directory: $BASE_DIR"
-
-# Find all files recursively (excluding the lib/ build directory) and process them.
-# Sort for reproducible byte-identical output across runs (find traversal order is filesystem-dependent).
-find "$BASE_DIR" -type f -not -path "*/lib/*" | LC_ALL=C sort | while read -r f; do process_file "$f"; done
-
-# Remove temporary file
-rm -f "$TEMP_FILE"
+while read -r f; do process_file "$f"; done <<< "$FILES"
 
 # Write the table of files
 cat >> "$OUTPUT_FILE" << 'EOF'
@@ -126,8 +128,8 @@ cat >> "$OUTPUT_FILE" << 'EOF'
 static const FileData files[] = {
 EOF
 
-# Add each file to the table (LC_ALL=C: the order std::string::compare has)
-find "$BASE_DIR" -type f -not -path "*/lib/*" | LC_ALL=C sort | while read -r file; do
+# Add each file to the table
+while read -r file; do
     relative_path="${file#$BASE_DIR/}"
     # Skip files outside BASE_DIR
     if [ "$relative_path" = "$file" ]; then
@@ -136,7 +138,7 @@ find "$BASE_DIR" -type f -not -path "*/lib/*" | LC_ALL=C sort | while read -r fi
     identifier=$(make_identifier "$relative_path")
     mime_type=$(get_mime_type "$file")
     echo "    {\"${relative_path}\", data_${identifier}, size_${identifier}, \"${mime_type}\"}," >> "$OUTPUT_FILE"
-done
+done <<< "$FILES"
 
 # Close the table and namespace
 cat >> "$OUTPUT_FILE" << 'EOF'
@@ -151,9 +153,10 @@ const FileData *find(const std::string &name) {
 } // namespace WebDB
 EOF
 
-echo "Header file generated successfully at $OUTPUT_FILE"
+mv "$OUTPUT_FILE" "$TARGET"
+echo "Header file generated successfully at $TARGET"
 
 # Print some statistics
 echo "Statistics:"
-echo "Total files processed: $(find "$BASE_DIR" -type f -not -path "*/lib/*" | wc -l)"
-echo "Output file size: $(stat -f %z "$OUTPUT_FILE" 2>/dev/null || stat -c %s "$OUTPUT_FILE") bytes"
+echo "Total files processed: $(wc -l <<< "$FILES")"
+echo "Output file size: $(stat -f %z "$TARGET" 2>/dev/null || stat -c %s "$TARGET") bytes"

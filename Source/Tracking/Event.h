@@ -219,6 +219,7 @@ namespace Tracking
 			heading = o.heading;
 			kind = o.kind;
 			level = o.level;
+			repeat = o.repeat;
 			std::memcpy(&stay, &o.stay, sizeof(stay));
 			std::memcpy(from_s, o.from_s, sizeof(from_s));
 			std::memcpy(to_s, o.to_s, sizeof(to_s));

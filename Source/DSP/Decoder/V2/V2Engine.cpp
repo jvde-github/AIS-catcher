@@ -433,6 +433,13 @@ namespace V2
 
 	void Engine::processBlock(TAG &tag)
 	{
+		// a sample that is no number would stay in the phase trackers for good: its block counts as silence
+		float power = 0.0f;
+		for (int i = 0; i < BLOCK_SIZE; i++)
+			power += norm2(raw[BLOCK_SIZE + i]);
+		if (!isFinite(power))
+			std::fill(raw + BLOCK_SIZE, raw + 2 * BLOCK_SIZE, CFLOAT32(0.0f, 0.0f));
+
 		slot_ema *= 0.9999f; // slot predictor forgets in ~25 s of silence
 
 		bool busy = false;

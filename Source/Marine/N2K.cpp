@@ -174,7 +174,7 @@ namespace AIS
 		uint32_t days = N2kMsg.Get2ByteUInt(idx);
 		time_t e = (time_t)86400 * days;
 		std::tm parts;
-		struct tm *timeInfo = utc(e, parts) ? &parts : nullptr;
+		struct tm *timeInfo = days != 0xffff && utc(e, parts) ? &parts : nullptr;
 		if (timeInfo)
 		{
 			year = timeInfo->tm_year + 1900;
@@ -850,7 +850,7 @@ namespace AIS
 	void MessageToN2K::sendType4(const Message &ais, const JSON::JSON *data)
 	{
 		double lat = LAT_UNDEFINED, lon = LON_UNDEFINED;
-		int raim = 0, accuracy = 0, hour = 0, minute = 0, second = 0, year = 0, month = 0, day = 0, epfd = 0, days = 0, radio = 0;
+		int raim = 0, accuracy = 0, hour = 0, minute = 0, second = 0, year = 0, month = 0, day = 0, epfd = 0, days = 0xffff, radio = 0;
 
 		for (const JSON::Member &p : data[0].getMembers())
 		{

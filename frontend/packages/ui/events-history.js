@@ -66,6 +66,8 @@ export function createEventHistory(host) {
         // the `before` each page was fetched with; cursors[0] is always "newest"
         let cursors = [0];
         let timer = 0;
+        // counts the lists started: an answer that was asked for an earlier one is dropped
+        let run = 0;
 
         const LIVE_MS = 5000;
         const reduced = () => {
@@ -173,11 +175,13 @@ export function createEventHistory(host) {
         async function load(target) {
             if (busy || target < 0 || cursors[target] === undefined) return;
             busy = true;
+            const mine = run;
             renderPager(pagerEl, { page: target, perPage, total, loading: true });
             statusEl.textContent = 'Loading…';
             try {
                 // a few over the estimate, trimmed to fit rather than leaving a gap
                 const data = await host.fetchJSON(host.historyUrl(cursors[target], level, capacity() + 3));
+                if (mine !== run) return;
                 clock = data.time || 0;
                 const events = data.events || [];
                 total = data.retained || events.length;
@@ -195,6 +199,7 @@ export function createEventHistory(host) {
                 statusEl.textContent = events.length ? '' : 'No events retained';
                 renderPager(pagerEl, { page, perPage, total, shown: listEl.children.length });
             } catch {
+                if (mine !== run) return;
                 statusEl.textContent = 'Could not load events';
                 renderPager(pagerEl, { page, perPage, total });
             }
@@ -207,8 +212,11 @@ export function createEventHistory(host) {
             // a fetch slower than the tick must not let two polls prepend the same rows
             if (busy || polling || page !== 0 || !shell.isOpen()) return;
             polling = true;
+            const mine = run;
             try {
                 const data = await host.fetchJSON(host.historyUrl(0, level, capacity() + 3));
+                // the list was started again or paged meanwhile: these rows are not its newest
+                if (mine !== run || busy || page !== 0) return;
                 clock = data.time || clock;
                 total = data.retained || total;
 
@@ -250,6 +258,9 @@ export function createEventHistory(host) {
             cursors = [0];
             total = 0;
             listEl.innerHTML = '';
+            // a load under way is for the list before this one
+            run++;
+            busy = false;
             load(0);
         }
 

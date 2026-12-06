@@ -221,17 +221,20 @@ public:
 	}
 
 	// f(figures, whether nothing was heard in it) of the last whole slot: the
-	// one before the slot under way, when that is the one kept before it
+	// newest kept until a message opens the next, the one before it after that
 	template <typename F>
 	void withLastSlot(F f)
 	{
 		std::lock_guard<std::mutex> l{this->mtx};
 
 		long int tm = (long int)std::time(nullptr) / (long int)INTERVAL - 1;
-		if (start == end || tm > history[(end + N - 1) % N].time)
-			f(history[0].stat, true);
+		const int before = (end + N - 1) % N;
+		if (history[end].time == tm)
+			f(history[end].stat, false);
+		else if (start != end && history[before].time >= tm)
+			f(history[before].stat, false);
 		else
-			f(history[(end + N - 1) % N].stat, false);
+			f(history[0].stat, true);
 	}
 
 	// Each slot from the oldest kept to the current one, oldest first, as

@@ -199,8 +199,9 @@ public:
 			Reading(DB &d) : db(d)
 			{
 				std::lock_guard<std::mutex> lock(db.snapshot_mtx);
-				if (db.snapshot_readers++ == 0)
+				if (db.snapshot_readers == 0)
 					db.takeSnapshot(db.snapshot);
+				db.snapshot_readers++;
 			}
 			~Reading()
 			{

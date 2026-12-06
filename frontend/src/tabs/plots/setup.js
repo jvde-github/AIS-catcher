@@ -1,6 +1,7 @@
 // The empty state of an optional part, as a GPS. Kept small: nothing is wrong when it shows.
 
 import { config } from '../../core/config.js';
+import { copyToClipboard } from '@aiscatcher/ui/components.js';
 
 const ICON = {
     satellite: '<path d="m7 9 4-4 3 3-4 4z"/><path d="m13 15 4-4 3 3-4 4z"/><path d="m10.5 11.5 2 2"/><path d="M4 15a5 5 0 0 0 5 5"/>',
@@ -45,7 +46,7 @@ export function setup(host, opts) {
         const method = e.target.closest("[data-method]");
         if (method) show(+method.dataset.method);
         if (e.target.closest(".sc-copy"))
-            navigator.clipboard.writeText(code.textContent).then(() => (hint.textContent = "Command copied."), () => (hint.textContent = "Select the command and copy it by hand."));
+            copyToClipboard(code.textContent).then(() => (hint.textContent = "Command copied."), () => (hint.textContent = "Select the command and copy it by hand."));
     });
     show(0);
 }

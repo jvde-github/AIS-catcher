@@ -514,10 +514,11 @@ void ControlServer::Request(IO::TCPServerConnection &c,
 		}
 		else if (r.body.length() < 6)
 			sendError(c, "password needs at least 6 characters");
+		else if (!core.setPassword(r.body))
+			sendError(c, "the password could not be saved: see the log", 500);
 		else
 		{
 			loginSucceeded(r.peer);
-			core.setPassword(r.body);
 			sendOK(c, "Set-Cookie: aiscontrol=" + createSession() + cookieAttributes());
 		}
 	}
@@ -573,9 +574,10 @@ void ControlServer::Request(IO::TCPServerConnection &c,
 		}
 		if (fresh.length() < 6)
 			sendError(c, "password needs at least 6 characters");
+		else if (!core.setPassword(fresh))
+			sendError(c, "the password could not be saved: see the log", 500);
 		else
 		{
-			core.setPassword(fresh);
 			destroyAllSessions();
 			closeAllSSE();
 			sendOK(c, "Set-Cookie: aiscontrol=" + createSession() + cookieAttributes());

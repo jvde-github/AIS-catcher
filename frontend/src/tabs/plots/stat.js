@@ -17,11 +17,13 @@ import { fetchHealth } from '../../features/status/health-data.js';
 let last = null;
 async function fetchStatistics() {
     if (last && last.of === focus && Date.now() - last.at < 10000) return last.stat;
+    // another station may be chosen before the answer is in: it is then not shown
+    const of = focus;
     try {
-        const response = await fetch("api/stat.json?stations=" + focus);
+        const response = await fetch("api/stat.json?stations=" + of);
         if (!response.ok) return;
-        last = { of: focus, at: Date.now(), stat: await response.json() };
-        return last.stat;
+        last = { of, at: Date.now(), stat: await response.json() };
+        if (of === focus) return last.stat;
     } catch (error) {
         return;
     }

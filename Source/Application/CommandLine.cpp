@@ -113,6 +113,11 @@ namespace
 
 }
 
+static bool isOption(const std::string &s)
+{
+	return s.length() >= 2 && s[0] == '-' && std::isalpha((unsigned char)s[1]);
+}
+
 // the key/value pairs after an option's positional arguments; -G's go to the log itself
 static void parseSettings(const std::vector<std::string> &args, int ptr, Object *into, JSON::Pool &pool, Setting *apply = nullptr)
 {
@@ -123,7 +128,8 @@ static void parseSettings(const std::vector<std::string> &args, int ptr, Object 
 
 	ptr++;
 
-	while (ptr < argc - 1 && args[ptr][0] != '-')
+	// up to the next option, as the caller counted them
+	while (ptr < argc - 1 && !isOption(args[ptr]))
 	{
 		std::string option = args[ptr++];
 		std::string arg = args[ptr++];
@@ -158,11 +164,6 @@ static void parseSettings(const std::vector<std::string> &args, int ptr, Object 
 			throw std::runtime_error(msg);
 		}
 	}
-}
-
-static bool isOption(const std::string &s)
-{
-	return s.length() >= 2 && s[0] == '-' && std::isalpha((unsigned char)s[1]);
 }
 
 #ifdef HASWEBVIEWER
@@ -225,7 +226,6 @@ namespace
 		bool verbose = false;
 		// the -N servers, joined to the document once all are read
 		std::vector<Object *> viewers;
-		bool ported = false;
 		Config::Origins origins;
 		// the last -C file's folder
 		std::string base;
@@ -553,6 +553,80 @@ namespace
 			viewers.clear();
 		}
 
+		// the settings whose reader adds a second value to the first
+		static bool listed(int key)
+		{
+			switch (key)
+			{
+			case AIS::KEY_SETTING_PLUGIN:
+			case AIS::KEY_SETTING_PLUGIN_DIR:
+			case AIS::KEY_SETTING_STYLE:
+			case AIS::KEY_SETTING_MBTILES:
+			case AIS::KEY_SETTING_MBOVERLAY:
+			case AIS::KEY_SETTING_FSTILES:
+			case AIS::KEY_SETTING_FSOVERLAY:
+			case AIS::KEY_SETTING_EVENTS:
+			case AIS::KEY_SETTING_WATCH:
+			case AIS::KEY_SETTING_ID:
+			case AIS::KEY_SETTING_SELECT_ID:
+			case AIS::KEY_SETTING_ALLOW_MMSI:
+			case AIS::KEY_SETTING_SELECT_MMSI:
+			case AIS::KEY_SETTING_BLOCK_MMSI:
+				return true;
+			default:
+				return false;
+			}
+		}
+
+		// A key the command line wrote twice becomes one, as reading the two in turn leaves it: the later value,
+		// a list of both where the reader keeps both, two blocks as one unless one is switched off, and
+		// -o's format among -o's settings as their "msgformat"
+		static void once(Object &o, JSON::Pool &pool)
+		{
+			std::vector<JSON::Member> &m = o.getMembers();
+			for (std::size_t i = 0; i < m.size(); i++)
+			{
+				for (std::size_t j = i + 1; j < m.size();)
+				{
+					if (m[j].Key() != m[i].Key())
+					{
+						j++;
+						continue;
+					}
+					JSON::Value &a = m[i].Get(), &b = m[j].Get();
+					if (m[i].Key() == AIS::KEY_SETTING_SCREEN && a.isObject() != b.isObject())
+					{
+						JSON::Value &format = a.isObject() ? b : a;
+						Object *settings = pool.addObject();
+						settings->Add(AIS::KEY_SETTING_MSGFORMAT, format);
+						format = JSON::Value(settings);
+					}
+					if (a.isObject() && b.isObject())
+					{
+						if (!isActive(a.getObject()))
+							a = b;
+						else if (isActive(b.getObject()))
+							for (const JSON::Member &x : b.getObject().getMembers())
+								a.getObject().Add(x.Key(), x.Get());
+					}
+					else if (listed(m[i].Key()) && !a.isObject() && !b.isObject())
+						a.setString(pool.addString(JSON::text(a) + "," + JSON::text(b)));
+					else if (a.isArray() && b.isArray())
+						a.getArray().insert(a.getArray().end(), b.getArray().begin(), b.getArray().end());
+					else
+						a = b;
+					m.erase(m.begin() + j);
+				}
+				JSON::Value &v = m[i].Get();
+				if (v.isObject())
+					once(v.getObject(), pool);
+				else if (v.isArray())
+					for (JSON::Value &item : v.getArray())
+						if (item.isObject())
+							once(item.getObject(), pool);
+			}
+		}
+
 		// the document, with which of its servers are -N's; without, the copy -J writes
 		std::string document(Config::Origins *from) const
 		{
@@ -565,7 +639,9 @@ namespace
 			else
 			{
 				JSON::Parser parser(JSON_DICT_SETTING);
+				parser.setRepeatedKeys(true);
 				JSON::Document copy = parser.parse(text);
+				once(copy.root, copy.pool);
 				std::vector<std::string> notes;
 				Config::normalise(copy, currentDirectory(), notes);
 				text.clear();
@@ -653,17 +729,13 @@ namespace
 					// -N port starts a server unless the last -N has none yet; -N key value adds to the last one
 					const int port = isNumber(arg1) ? 1 : 0;
 					Assert((count - port) % 2 == 0, param, "usage: -N [port] [key value]..., with a value that has spaces in quotes, e.g. -N 8100 station \"my station\".");
-					if (viewers.empty() || (port && ported))
-					{
+					if (viewers.empty() || (port && last(*viewers.back(), AIS::KEY_SETTING_PORT)))
 						viewers.push_back(pool.addObject());
-						ported = false;
-					}
 					Object &server = *viewers.back();
 					if (port)
 					{
 						// first: a PORT among its settings counts over it
 						server.getMembers().insert(server.getMembers().begin(), JSON::Member(AIS::KEY_SETTING_PORT, pool.addString(arg1)));
-						ported = true;
 					}
 					for (int k = 1 + port; k + 1 <= count; k += 2)
 					{

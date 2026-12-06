@@ -265,15 +265,17 @@ bool Logger::removeConsoleListener()
 
 int Logger::addLogListener(LogCallback callback)
 {
-	std::lock_guard<std::mutex> lock(mutex_);
+	std::lock_guard<std::recursive_mutex> lock(listeners_mutex_);
 
 	log_listeners_.push_back({++id, callback});
 	return id;
 }
 
+// waits for a notification under way, which may still call the listener: after it the caller can free what
+// the listener uses
 void Logger::removeLogListener(int id)
 {
-	std::lock_guard<std::mutex> lock(mutex_);
+	std::lock_guard<std::recursive_mutex> lock(listeners_mutex_);
 
 	log_listeners_.erase(std::remove_if(log_listeners_.begin(), log_listeners_.end(),
 										[id](const LogListener &l)
@@ -287,11 +289,9 @@ void Logger::notifyListeners(const LogMessage &msg)
 	thread_local bool in_notify = false;
 	if (in_notify) return;
 
-	std::vector<LogListener> snapshot;
-	{
-		std::lock_guard<std::mutex> lock(mutex_);
-		snapshot = log_listeners_;
-	}
+	// a copy: a listener may remove one
+	std::lock_guard<std::recursive_mutex> lock(listeners_mutex_);
+	const std::vector<LogListener> snapshot = log_listeners_;
 
 	struct Guard
 	{
