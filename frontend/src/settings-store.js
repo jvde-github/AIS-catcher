@@ -143,9 +143,11 @@ const DEFAULT_SETTINGS = {
 const SETTINGS_VERSION = 2;
 
 // what the control panel keeps for the map inside it goes over the browser's own at every load
-function panelSettings() {
-    const saved = config.ui_settings || {};
+function panelSettings(found) {
+    const saved = { ...config.ui_settings };
     if ((saved.settings_version || 1) < SETTINGS_VERSION) return {};
+    // a browser in use keeps its own view
+    if (found) ['lat', 'lon', 'zoom'].forEach((k) => delete saved[k]);
     const kind = (v) => (Array.isArray(v) ? 'array' : typeof v);
     return Object.fromEntries(Object.entries(saved).filter(([k, v]) => (DEFAULT_SETTINGS[k] ?? null) === null || kind(v) === kind(DEFAULT_SETTINGS[k])));
 }
@@ -156,7 +158,7 @@ const settingsStore = settingsStorage.create({
     target: settings,
     version: SETTINGS_VERSION,
     migrate: (values, found) => {
-        Object.assign(settings, panelSettings());
+        Object.assign(settings, panelSettings(found));
         updateForLegacySettings(values, found);
     },
 });
@@ -260,7 +262,7 @@ export function saveSettings() {
 // the map moved: its view is kept once it rests
 export const saveMapView = debounce(write, 250);
 
-const PER_BROWSER = ['lat', 'lon', 'zoom', 'tab', 'focusStation', 'welcome', 'kiosk', 'android', 'targetcard_pinned', 'targetcard_pinned_x', 'targetcard_pinned_y'];
+const PER_BROWSER = ['tab', 'focusStation', 'welcome', 'kiosk', 'android', 'targetcard_pinned', 'targetcard_pinned_x', 'targetcard_pinned_y'];
 
 async function keepInPanel(kept) {
     try {

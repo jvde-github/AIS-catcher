@@ -79,6 +79,7 @@ function clearAlerts() {
 const logConsole = createLogConsole({ onAlert: level => { alerts[level]++; paintAlerts(); } });
 
 const iframe = document.getElementById('webviewer-frame');
+if (location.search) iframe.src += '&' + location.search.slice(1);
 let frameWatch = [];
 iframe.addEventListener('load', () => {
     frameWatch.forEach(w => w.disconnect());
