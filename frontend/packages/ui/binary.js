@@ -31,17 +31,16 @@ export const BINARY_CATEGORIES = ['data', 'lock', 'signal', 'inland', 'text', 'a
 // safety is the one kind that means danger, so it takes the red
 export const CAT_COLORS = { data: '#0891b2', text: '#7c3aed', inland: '#0f766e', aton: '#d97706', zones: '#0857b1', lock: '#4338ca', signal: '#ea580c', safety: '#dc2626', station: '#008000', ack: '#64748b' };
 // places other than ports take the "data" hue, the larger the place the darker its dot
-const PLACE_SHADES = { section: '#0b6a86', anchorage: '#0b6a86', guardzone: '#0b6a86', sector: '#0b6a86', water: '#0b6a86',
+const PLACE_SHADES = { section: '#0b6a86', anchorage: '#0b6a86', area: '#0b6a86', guardzone: '#0b6a86', sector: '#0b6a86', water: '#0b6a86',
     terminal: '#0891b2', marina: '#0891b2', mooring: '#3fb2d3', berth: '#3fb2d3' };
 export const placeColor = (type) => PLACE_SHADES[type] || CAT_COLORS.data;
 
 const host = {
-    color: (cat) => CAT_COLORS[cat] || CAT_COLORS.data,
     shipLabel: (mmsi) => `MMSI ${mmsi}`,
     shipLink: null,
 };
 
-// { color(cat) -> css colour, shipLabel(mmsi) -> text, shipLink(mmsi) -> html }
+// { shipLabel(mmsi) -> text, shipLink(mmsi) -> html }
 export function init(h) { Object.assign(host, h); }
 
 const shipLabel = (mmsi) => host.shipLabel(mmsi);
@@ -70,7 +69,7 @@ const meteoRow = (label, value) => {
 const rowsOf = (m, table) => table.map(([label, format]) => { const v = format(m); return v ? meteoRow(typeof label === 'function' ? label(m) : label, v) : ''; }).join('');
 
 const PRESSURE_TEND = ['steady', 'decreasing', 'increasing'];
-const METEO_KEYS = ['wspeed', 'airtemp', 'pressure', 'waterlevel', 'watertemp', 'waveheight', 'swellheight', 'visibility', 'cspeed', 'water_flow', 'humidity', 'air_gap'];
+const METEO_KEYS = ['wspeed', 'airtemp', 'pressure', 'waterlevel', 'watertemp', 'waveheight', 'swellheight', 'visibility', 'cspeed', 'water_flow', 'humidity', 'dewpoint', 'air_gap', 'salinity'];
 const HYDRO_KEYS = ['watercurrent', 'currentspeed', 'currentdir', 'watertemp', 'waterlevel'];
 const METEO_ROWS = [
     ['Wind', (m) => m.wspeed != null && `${m.wspeed.toFixed(1)} kn${dirSuffix(m.wdir)}`],
@@ -237,12 +236,12 @@ const KINDS = [
       // types 12 and 14
       test: (m, item) => item.type == 12 || item.type == 14,
       label: (m, item) => (item.type == 12 ? 'Safety Message (addressed)' : 'Safety Message') + (isUrgent(item) ? '' : ' (routine)'),
-      rows: (m) => `<div style="font-size: 11px; font-weight: bold; white-space: pre-wrap;">${text(m.text || '')}</div>` },
+      rows: (m) => `<div class="msg-text">${text(m.text || '')}</div>` },
     { cat: 'text', name: 'Text',
       // free text (DAC 1 FI 0/29/30)
       test: (m) => m.text != null,
       label: (m, item) => (item.type == 6 || fiOf(m) == 30 ? 'Text Message (addressed)' : 'Text Message'),
-      rows: (m) => `<div style="font-size: 11px; font-weight: bold; white-space: pre-wrap;">${text(m.text || '')}</div>` +
+      rows: (m) => `<div class="msg-text">${text(m.text || '')}</div>` +
           (m.ack_required ? meteoRow('Ack', 'requested') : '') },
     { cat: 'inland', name: 'Persons on board',
       test: (m) => m.dac == 200 && fiOf(m) == 55,
@@ -315,8 +314,11 @@ export function decorate(msg) {
 
 // ─── rendering ───────────────────────────────────────────────────────────────
 
-// the bar's width is the host's: 3px in a list, the band width in a hover card
-export const cardOpen = (cat) => `<div class="meteo-tooltip" style="border-left-color: ${host.color(cat)}">`;
+// red is for distress alone: any other safety message takes the amber
+const ROUTINE_COLOR = '#ca8a04';
+const toneOf = (cat, item) => (cat !== 'safety' ? '' : isUrgent(item) ? ' msg-urgent' : ' msg-routine');
+
+export const cardOpen = (tone = '') => `<div class="meteo-tooltip${tone}">`;
 
 const dirIcon = (m, ctx) => {
     if (!ctx || !ctx.mmsi) return '';
@@ -326,11 +328,11 @@ const dirIcon = (m, ctx) => {
 };
 
 // The head of a card: the kind's glyph, the title and, as `end`, what it is on the map or a pin to its place.
-const meteoHeader = (label, icon = '', cat = null, end = '', square = false) =>
-    `<div class="msg-head">${cat ? glyphImg(cat, square) : ''}<span class="msg-title">${icon}${label}</span>${end}</div>`;
+const meteoHeader = (label, icon = '', cat = null, end = '', square = false, tone = '') =>
+    `<div class="msg-head">${cat ? glyphImg(cat, square, tone) : ''}<span class="msg-title msg-kind">${icon}${label}</span>${end}</div>`;
 
-const glyphImg = (cat, square) => {
-    try { return `<img class="msg-glyph" src="${glyphURL(cat, square)}" alt="">`; } catch { return ''; }
+const glyphImg = (cat, square, tone = '') => {
+    try { return `<img class="msg-glyph" src="${glyphURL(cat, square, tone === ' msg-routine')}" alt="">`; } catch { return ''; }
 };
 
 const PIN_SVG = '<svg viewBox="0 0 24 24"><path d="M12 2C8.1 2 5 5.1 5 9c0 5.2 7 13 7 13s7-7.8 7-13c0-3.9-3.1-7-7-7zm0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z"/></svg>';
@@ -342,30 +344,30 @@ const messagePlace = (m, ctx) => {
     return sender && ctx && ctx.locate ? ctx.locate(sender) : null;
 };
 
+// only a host with a map to show it on passes `locate`
 const pinHTML = (m, ctx) => {
-    const at = ctx && ctx.link ? messagePlace(m, ctx) : null;
-    return at ? `<a href="#" class="msg-pin" data-lat="${at[0]}" data-lon="${at[1]}" title="Show on the map">${PIN_SVG}</a>` : '';
+    const at = ctx && ctx.locate ? messagePlace(m, ctx) : null;
+    return at ? `<a href="#" class="msg-pin" data-lat="${at[0]}" data-lon="${at[1]}">${PIN_SVG}Show on map</a>` : '';
 };
 
 // who sent it and, for an addressed message, to whom; a vessel's own
-// broadcast in its own card says nothing. Links when the host wants them.
+// broadcast in its own card says nothing. Links when the host wants them, and then the pin to its place ends the line.
 const routeLine = (m, ctx) => {
     const name = (mmsi) => (ctx && ctx.link ? shipLink(mmsi) : text(shipLabel(mmsi)));
     const sender = m.sender || (m.message && m.message.mmsi);
-    if (!sender) return '';
-    let line;
-    if (m.anchor) line = `${name(sender)} &rarr; ${name(m.anchor)}`;
+    const pin = pinHTML(m, ctx);
+    let line = '';
+    if (sender && m.anchor) line = `${name(sender)} &rarr; ${name(m.anchor)}`;
     // a card that names its senders under its title does not name one again
-    else if (ctx && ctx.source) return '';
-    else if (!ctx || ctx.mmsi !== sender) line = `from ${name(sender)}`;
-    else return '';
-    return `<div class="msg-foot">${line}</div>`;
+    else if (sender && !(ctx && ctx.source) && (!ctx || ctx.mmsi !== sender)) line = `From ${name(sender)}`;
+    return line || pin ? `<div class="msg-foot msg-route"><span>${line}</span>${pin}</div>` : '';
 };
 
-// the foot of a card: how often the message was seen, and when last
-const footLine = (m, time) => (m.count > 1
-    ? `<div class="msg-foot" title="First seen ${formatDateTime(m.first)}">${m.count} reports &middot; ${time}</div>`
-    : `<div class="msg-foot">${time}</div>`);
+// the foot of a card: when it came, unless its head says so, and how often since when
+const footLine = (m, time) => {
+    const line = [time, m.count > 1 ? `${m.count} receptions &middot; since ${formatDateTime(m.first)}` : ''].filter(Boolean).join(' &middot; ');
+    return line ? `<div class="msg-foot">${line}</div>` : '';
+};
 
 // The caption of a message no kind claims; the application id can be in the payload or in the store's row.
 const unknownLabel = (m, item) => {
@@ -393,14 +395,20 @@ function card(kind, messages, ctx) {
     const label = kind ? kind.label(m, item) : unknownLabel(m, item);
     const cat = kind ? kind.cat : 'data';
     const tag = ctx && ctx.tag && ctx.tag !== label ? `<span class="msg-tag">${text(ctx.tag)}</span>` : '';
-    // in a hover over its vessel: the kind's mark, what it is and one line of it, and how many more stand behind
-    if (ctx && ctx.brief)
-        return `<div class="meteo-tooltip msg-brief">${glyphImg(cat, true)}<div class="msg-lines"><div class="msg-title">${dirIcon(item, ctx)}${label}</div>` +
-            `<div class="msg-sub">${summaryOf(kind, m)}</div></div>${ctx.more > 0 ? `<span class="msg-tag">+${ctx.more}</span>` : ''}</div>`;
-    return cardOpen(cat) +
-        meteoHeader(label + (ctx?.acknowledged?.has(item) ? ' <span class="msg-acknowledged" role="img" aria-label="Reception acknowledged" title="Reception acknowledged by AIS equipment; does not indicate that a person read it">&#10003;</span>' : ''), dirIcon(item, ctx), cat, pinHTML(item, ctx) + tag, !!(ctx && ctx.mmsi)) +
+    const tone = toneOf(cat, item), what = `<span class="msg-kind">${dirIcon(item, ctx)}${label}</span>`;
+    // in a hover over its vessel: the kind's mark, what it is and one line of it, and how many more stand behind;
+    // a message of words leads with its words
+    if (ctx && ctx.brief) {
+        const line = summaryOf(kind, m), words = cat === 'safety' || cat === 'text';
+        return `<div class="meteo-tooltip msg-brief${tone}">${glyphImg(cat, true, tone)}<div class="msg-lines"><div class="msg-title${words ? ' msg-said' : ''}">${words ? line : what}</div>` +
+            `<div class="msg-sub">${words ? what : line}</div></div>${ctx.more > 0 ? `<span class="msg-tag">+${ctx.more}</span>` : ''}</div>`;
+    }
+    // the time ends the head, unless a tag says there what the object is on the map
+    return cardOpen(tone) +
+        meteoHeader(label + (ctx?.acknowledged?.has(item) ? ' <span class="msg-acknowledged" role="img" aria-label="Reception acknowledged" title="Reception acknowledged by AIS equipment; does not indicate that a person read it">&#10003;</span>' : ''), dirIcon(item, ctx), cat,
+            tag || `<time class="msg-tag">${item.formattedTime}</time>`, !!(ctx && ctx.mmsi), tone) +
         (ctx && ctx.source ? `<div class="msg-source">${ctx.source}</div>` : '') +
-        (kind ? kind.rows(m) : '') + footLine(item, item.formattedTime) + routeLine(item, ctx) + '</div>';
+        (kind ? kind.rows(m) : '') + footLine(item, tag ? item.formattedTime : '') + routeLine(item, ctx) + '</div>';
 }
 
 // A hover's cards, one per kind in KINDS order; only the first gets ctx.tag and ctx.source. Text only where
@@ -538,6 +546,7 @@ export function kindGlyph(ctx, cat, x, y, s) {
     case 'marina':
     case 'mooring':
     case 'place':
+    case 'area':
     case 'guardzone': {
         ctx.beginPath();
         ctx.moveTo(x, y - s);
@@ -738,7 +747,7 @@ export function markerAbout(o, shipLabel) {
 // a marker's hover card before its messages are fetched: what it is, who sent it, and when
 export function markerCaption(o, ref, shipLabel) {
     const cat = KIND_CAT[o.kind] || 'data', about = markerAbout(o, shipLabel);
-    return cardOpen(cat) + meteoHeader(text(about.tag), '', cat) + (about.source ? `<div class="msg-source">${about.source}</div>` : '') +
+    return cardOpen() + meteoHeader(text(about.tag), '', cat) + (about.source ? `<div class="msg-source">${about.source}</div>` : '') +
         `<div class="msg-foot">${ageText(o.t, ref)} &middot; ${formatTime(o.t)}</div></div>`;
 }
 
@@ -832,12 +841,12 @@ export function pillCanvas(label, color) {
 const glyphUrls = new Map();
 
 // a kind's mark as a data URL: a subtle black edge in day mode, a white one in dark mode
-function glyphURL(cat, square) {
+function glyphURL(cat, square, routine) {
     const dark = document.documentElement.classList.contains('dark');
-    const key = cat + (dark ? ':dark' : ':light') + (square ? ':square' : '');
+    const key = cat + (dark ? ':dark' : ':light') + (square ? ':square' : '') + (routine ? ':routine' : '');
     let url = glyphUrls.get(key);
     if (!url) {
-        const [r, g, b] = hexToRgb(CAT_COLORS[cat] || CAT_COLORS.data);
+        const [r, g, b] = hexToRgb(routine ? ROUTINE_COLOR : CAT_COLORS[cat] || CAT_COLORS.data);
         url = discCanvas(cat, [r, g, b], 1, dark ? undefined : 'rgba(0, 0, 0, 0.35)', square).canvas.toDataURL();
         glyphUrls.set(key, url);
     }

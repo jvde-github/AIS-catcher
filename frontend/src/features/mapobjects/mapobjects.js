@@ -30,7 +30,7 @@ const shipLabel = (mmsi) => ships[mmsi]?.raw?.shipname || `MMSI ${mmsi}`;
 const shipLink = (mmsi) => {
     const label = sanitizeString(String(shipLabel(mmsi)));
     if (!(mmsi in ships)) return label;
-    return `<a href="#" style="color: inherit; text-decoration: underline;" data-action="focusShipLink" data-mmsi="${Number(mmsi)}">${label}</a>`;
+    return `<a href="#" class="msg-link" data-action="focusShipLink" data-mmsi="${Number(mmsi)}">${label}</a>`;
 };
 
 const api = (query) => fetch(`api/${query}&stations=${focus}`).then((r) => r.json());

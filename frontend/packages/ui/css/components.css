@@ -1685,16 +1685,30 @@
     border: none;
 }
 
-/* one application message as a card: tooltip section or dialog list entry;
-   the bar's colour is the message kind, set inline by the renderer */
+/* one application message as a card: tooltip section or dialog list entry */
 .meteo-tooltip {
+    --msg-urgent: var(--color-danger);
+    --msg-routine: var(--color-warning);
     margin-top: 0;
     padding: 8px 10px;
     max-width: 280px;
     color: inherit;
-    border-left: 3px solid transparent;
-    border-top: 1px solid currentColor;
-    border-top-color: var(--color-rule);
+    border-top: 1px solid var(--color-rule);
+}
+
+/* the hover card is dark in both themes */
+#hover-info .meteo-tooltip {
+    --msg-urgent: #ff8a80;
+    --msg-routine: #f2c26e;
+}
+
+/* what kind of message it is takes a colour only for safety: red for distress, amber for the rest */
+.msg-urgent .msg-kind {
+    color: var(--msg-urgent);
+}
+
+.msg-routine .msg-kind {
+    color: var(--msg-routine);
 }
 
 /* A hover card as a column of bands. Only a band with something to say has a bar at the card's edge: a map
@@ -1715,7 +1729,6 @@
 #hover-info.tooltip-bands .meteo-tooltip {
     margin: 0;
     max-width: none;
-    border-left: none;
 }
 
 #hover-info.tooltip-bands .meteo-tooltip:first-child {
@@ -1743,14 +1756,24 @@
     min-width: 0;
 }
 
-/* at the end of a head: what the object is on the map, in a word */
+/* at the end of a head: when it came or, for an object on the map, what it is in a word */
 .msg-tag {
     margin-left: auto;
     padding-left: 10px;
     font-size: 11px;
     font-weight: 400;
+    font-variant-numeric: tabular-nums;
     opacity: 0.65;
     white-space: nowrap;
+}
+
+/* what a message of words says */
+.msg-text {
+    margin: 2px 0 4px;
+    font-size: 14px;
+    font-weight: 600;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
 }
 
 /* under the head: who sent it, then a rule before what it says */
@@ -1779,13 +1802,27 @@
     font-weight: 500;
 }
 
-.msg-sub {
+.msg-sub,
+.msg-brief .msg-said {
     max-width: 260px;
     overflow: hidden;
-    font-size: 11px;
-    opacity: 0.65;
     text-overflow: ellipsis;
     white-space: nowrap;
+}
+
+.msg-sub {
+    font-size: 11px;
+    opacity: 0.65;
+}
+
+.msg-brief .msg-said {
+    font-weight: 600;
+}
+
+/* a coloured kind is not dimmed */
+.msg-urgent .msg-sub,
+.msg-routine .msg-sub {
+    opacity: 1;
 }
 
 /* its rows: what is told on the left, its value on the right */
@@ -1817,15 +1854,35 @@
     margin-top: 1px;
 }
 
+/* its last line: who sent it to whom, and the way to its place on the map */
+.msg-route {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    opacity: 1;
+}
+
+.msg-route > span {
+    color: color-mix(in srgb, currentColor 65%, transparent);
+}
+
+.msg-link,
+.msg-pin {
+    color: var(--color-link);
+    text-decoration: none;
+}
+
+.msg-link:hover,
+.msg-pin:hover {
+    text-decoration: underline;
+}
+
 .msg-pin {
     margin-left: auto;
     display: inline-flex;
-    color: inherit;
-    opacity: 0.7;
-}
-
-.msg-pin:hover {
-    opacity: 1;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
 }
 
 .msg-pin svg {
@@ -1853,15 +1910,23 @@
 }
 
 .binary-messages-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
     padding: 4px 0;
 }
 
 .binary-messages-list .meteo-tooltip {
     max-width: none;
+    padding: 10px 12px;
+    color: var(--color-text);
+    background: var(--color-surface-alt);
+    border: 1px solid var(--color-border);
+    border-radius: 6px;
 }
 
-.binary-messages-list .meteo-tooltip:first-child {
-    border-top: none;
+.binary-messages-list .msg-text {
+    color: var(--color-text-strong);
 }
 
 @media only screen and (max-width: 600px) {
@@ -1892,7 +1957,6 @@
 
 .modal-messages .dialog-header {
     height: 36px;
-    justify-content: flex-end;
 }
 
 /* the cards keep a little air from the header rule and the bottom edge */
@@ -1902,10 +1966,6 @@
 
 .modal-messages .binary-messages-list {
     padding: 0;
-}
-
-.modal-messages .dialog-title {
-    display: none;
 }
 
 @media (max-width: 600px), (max-height: 600px) {

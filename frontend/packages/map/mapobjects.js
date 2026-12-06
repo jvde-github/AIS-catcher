@@ -67,7 +67,7 @@ export function create(host) {
     const openPorts = createPortDialog(host);
     // a place found by looking around opens the dialog the map would have opened
     const openNearby = createNearbyDialog({ ...host, openPlace: (place) => openPorts([place]), openStation });
-    render.init({ color: (cat) => colorOf(cat), shipLabel: host.shipLabel, shipLink: host.shipLink });
+    render.init({ shipLabel: host.shipLabel, shipLink: host.shipLink });
 
     const objectsDB = new Map();   // id -> row
     const hydrated = new Map();    // id -> { seq, payload }
@@ -586,8 +586,8 @@ export function create(host) {
         const cat = KIND_CAT[b.kind] || 'data';
         const shown = shownBy();
         if (!shown({ cat })) return '';
-        const line = (note) => cardOpen(cat) +
-            `<div style="font-size: 11px; color: #FFA500; padding: 4px 0 3px;">${b.count} ${KIND_LABEL[cat] || cat} message${b.count > 1 ? 's' : ''}${note}</div></div>`;
+        const line = (note) => cardOpen() +
+            `<div class="msg-sub">${b.count} ${KIND_LABEL[cat] || cat} message${b.count > 1 ? 's' : ''}${note}</div></div>`;
         const have = hydratedShips.get(ship.mmsi);
         if (have && have.badge === ship.binary && have.messages) {
             const list = have.messages.filter(shown).sort((x, y) => y.timestamp - x.timestamp);
@@ -622,7 +622,7 @@ export function create(host) {
 
     function showVesselMessages(mmsi, badgeWord) {
         const dlg = messageDialog();
-        dlg.setTitle('');
+        dlg.setTitle('AIS messages');
         const show = (html) => { dlg.body.innerHTML = html; dlg.open(); };
         const tabs = (list) => show(getBinaryMessageTabs(list, mmsi, listCtx({ mmsi })));
         if (!badgeWord) return tabs([]);
@@ -667,7 +667,7 @@ export function create(host) {
         const picks = stations.length ? '<div class="object-pick">' + stations.map(bandOf).join('') + '</div>' : '';
         if (!markers.length && host.pickStation && host.pickStation(feature, picks)) return true;
         const dlg = messageDialog();
-        dlg.setTitle(stations.length && !markers.length ? 'Stations' : '');
+        dlg.setTitle(markers.length ? 'AIS messages' : 'Stations');
         dlg.body.innerHTML = picks + (markers.length ? '<p class="dim">Loading…</p>' : '');
         dlg.open();
         if (markers.length)
