@@ -54,6 +54,8 @@ namespace Services
 		// New settings on the same port and address: the services and streams
 		// are built again, the listener, its connections and a mount stay
 		void reconfigure(const ServerSpec &spec);
+		// the viewer's ui_settings alone, in place: nothing is built again
+		void setUiSettings(const std::string &json);
 
 		void Request(IO::TCPServerConnection &c, const IO::HTTPRequest &r, bool accept_gzip) override;
 		void Options(IO::TCPServerConnection &c, const IO::HTTPRequest &r) override;

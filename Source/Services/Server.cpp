@@ -69,6 +69,12 @@ namespace Services
 		build();
 	}
 
+	void Server::setUiSettings(const std::string &json)
+	{
+		std::lock_guard<std::mutex> lock(services_mtx);
+		spec_.viewer.ui_settings = json;
+	}
+
 	void Server::setKeys(const std::vector<ApiKey> &keys)
 	{
 		std::lock_guard<std::mutex> lock(services_mtx);
@@ -282,6 +288,7 @@ namespace Services
 		request.peer = r.peer;
 		request.local = r.local;
 		request.owner = r.owner;
+		request.mounted = r.mounted;
 		return request;
 	}
 

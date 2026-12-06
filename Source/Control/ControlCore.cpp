@@ -16,6 +16,7 @@
 */
 
 #include <chrono>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
@@ -77,6 +78,8 @@ ControlCore::ControlCore(const std::string &file, int port_override,
 	adopt(doc.root);
 	addMainDefaults();
 	announceSetupCode();
+
+	loadUiSettings();
 }
 
 // the machine's name, so a fresh station is not called "My Station"
@@ -117,10 +120,72 @@ static std::string besideConfig(const std::string &config_file, const std::strin
 	return name;
 }
 
-static std::string statsPath(const std::string &config_file)
+static std::string companion(const std::string &config_file, const char *suffix)
 {
 	const auto slash = config_file.find_last_of("/\\");
-	return besideConfig(config_file, (slash == std::string::npos ? config_file : config_file.substr(slash + 1)) + ".stats");
+	return besideConfig(config_file, (slash == std::string::npos ? config_file : config_file.substr(slash + 1)) + suffix);
+}
+
+static std::string statsPath(const std::string &config_file)
+{
+	return companion(config_file, ".stats");
+}
+
+// the map's settings: one JSON object, small enough to ride in its page's configuration
+static bool validUiSettings(const std::string &json)
+{
+	if (json.size() > 64 * 1024)
+		return false;
+	try
+	{
+		JSON::Parser parser(JSON_DICT_SETTING);
+		parser.setPreserveUnknown(true);
+		parser.parse(json);
+		return true;
+	}
+	catch (const std::exception &)
+	{
+		return false;
+	}
+}
+
+void ControlCore::loadUiSettings()
+{
+	const std::string file = companion(config_file, ".ui");
+	if (!std::ifstream(file).good())
+		return;
+	ui_settings = Util::Helper::readFile(file);
+	if (validUiSettings(ui_settings))
+		return;
+	Warning() << "Control: " << file << " ignored: not a JSON object of at most 64 KB";
+	ui_settings.clear();
+}
+
+std::string ControlCore::uiSettings()
+{
+	std::lock_guard<std::mutex> lock(ui_mtx);
+	return ui_settings;
+}
+
+bool ControlCore::saveUiSettings(const std::string &json, std::string &error)
+{
+	if (!validUiSettings(json))
+	{
+		error = "not a JSON object of at most 64 KB";
+		return false;
+	}
+	const std::string next = json == "{}" ? std::string() : json;
+	const std::string file = companion(config_file, ".ui");
+	std::lock_guard<std::mutex> lock(ui_mtx);
+	if (next == ui_settings)
+		return true;
+	if (next.empty())
+		std::remove(file.c_str());
+	else if (!Util::Helper::writeFileAtomic(file, next, error))
+		return false;
+	ui_settings = next;
+	ui_dirty = true;
+	return true;
 }
 
 // the main server, the tracking backup and the default station come with addMainDefaults()

@@ -44,6 +44,8 @@ struct ViewerOptions
 {
 	// frame_ancestors: its CSP's frame-ancestors; any when empty
 	std::string station, station_link, webcontrol_http, context = "settings", frame_ancestors, about;
+	// a JSON object saved from the map inside the control panel, which alone loads it
+	std::string ui_settings;
 	bool realtime = false, log = false, decoder = false, replay = true, msg = false;
 	bool managed = false;
 	std::vector<std::string> mbtiles, mboverlay, fstiles, fsoverlay, plugins, styles, plugin_dirs;
@@ -54,7 +56,8 @@ struct ViewerOptions
 			   frame_ancestors == o.frame_ancestors && about == o.about && realtime == o.realtime && log == o.log &&
 			   decoder == o.decoder && replay == o.replay && msg == o.msg &&
 			   mbtiles == o.mbtiles && mboverlay == o.mboverlay && fstiles == o.fstiles && fsoverlay == o.fsoverlay &&
-			   plugins == o.plugins && styles == o.styles && plugin_dirs == o.plugin_dirs && managed == o.managed;
+			   plugins == o.plugins && styles == o.styles && plugin_dirs == o.plugin_dirs && managed == o.managed &&
+			   ui_settings == o.ui_settings;
 	}
 };
 

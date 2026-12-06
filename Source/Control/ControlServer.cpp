@@ -689,6 +689,14 @@ void ControlServer::Request(IO::TCPServerConnection &c,
 		else
 			sendError(c, error);
 	}
+	else if (path == "/api/ui-settings" && r.method == "POST")
+	{
+		std::string error;
+		if (core.saveUiSettings(r.body, error))
+			sendOK(c);
+		else
+			sendError(c, error);
+	}
 	else if (path == "/api/legacy_config" && r.method == "GET")
 	{
 		std::string content;

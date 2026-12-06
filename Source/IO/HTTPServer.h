@@ -143,6 +143,7 @@ namespace IO
 		bool local = false;
 		bool forwarded = false;
 		bool owner = false;
+		bool mounted = false;
 		bool keep_alive = true;
 		bool accept_gzip = false;
 		bool expect_continue = false;

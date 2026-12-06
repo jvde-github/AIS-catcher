@@ -8,7 +8,8 @@ import { BINARY_CATEGORIES } from '@aiscatcher/ui/binary.js';
 import { markerLayer, planeLayer, shapeLayer, trackLayer, labelLayer, refreshBaseMapRows, refreshOverlayCredits } from '../../map.js';
 import { redraw } from '../../fleet.js';
 import { showNotification } from '../../dialog.js';
-import { restoreDefaultSettings, saveSettings, onSaved, effects, runEffect, runAllEffects } from '../../settings-store.js';
+import { restoreDefaultSettings, saveSettings, saveToPanel, clearPanel, onSaved, effects, runEffect, runAllEffects } from '../../settings-store.js';
+import { config } from '../../core/config.js';
 import * as tracks from '../../tracks.js';
 import { closeSearch } from '../search/search-panel.js';
 import { register } from '../../actions.js';
@@ -30,6 +31,7 @@ function applyDefaultSettings() {
     redraw();
     updateSettingsTab();
     showNotification("Settings restored to defaults", "success");
+    if (config.panel && Object.keys(config.ui_settings).length) clearPanel();
 }
 
 // ─── the panel ───────────────────────────────────────────────────────────────
@@ -118,6 +120,7 @@ export function openSettingsTab(title) {
 }
 
 export function updateSettingsTab() {
+    document.getElementById("settings_panel_save").hidden = !config.panel;
     document.getElementById("settings_metric").value = getMetrics().toLowerCase();
 
     document.getElementById("settings_show_range").checked = settings.show_range;
@@ -170,6 +173,7 @@ register({
     openMapSettings: () => openSettingsTab("Map"),
     closeSettings: () => closeSettings(),
     applyDefaultSettings: () => applyDefaultSettings(),
+    saveToPanel: () => saveToPanel(),
     setMetrics: (e, d, el) => setMetrics(el.value),
     redrawMap: () => redraw(),
     togglePredictor: () => { settings.show_predictor = !settings.show_predictor; saveSettings(); redraw(); },

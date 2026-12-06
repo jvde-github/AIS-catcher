@@ -140,12 +140,25 @@ const DEFAULT_SETTINGS = {
         binary_exclude: ["aton"]
 };
 
+const SETTINGS_VERSION = 2;
+
+// what the control panel keeps for the map inside it goes over the browser's own at every load
+function panelSettings() {
+    const saved = config.ui_settings || {};
+    if ((saved.settings_version || 1) < SETTINGS_VERSION) return {};
+    const kind = (v) => (Array.isArray(v) ? 'array' : typeof v);
+    return Object.fromEntries(Object.entries(saved).filter(([k, v]) => (DEFAULT_SETTINGS[k] ?? null) === null || kind(v) === kind(DEFAULT_SETTINGS[k])));
+}
+
 const settingsStore = settingsStorage.create({
     key: config.context,
     defaults: DEFAULT_SETTINGS,
     target: settings,
-    version: 2,
-    migrate: updateForLegacySettings,
+    version: SETTINGS_VERSION,
+    migrate: (values, found) => {
+        Object.assign(settings, panelSettings());
+        updateForLegacySettings(values, found);
+    },
 });
 
 export function restoreDefaultSettings() {
@@ -246,6 +259,28 @@ export function saveSettings() {
 
 // the map moved: its view is kept once it rests
 export const saveMapView = debounce(write, 250);
+
+const PER_BROWSER = ['lat', 'lon', 'zoom', 'tab', 'focusStation', 'welcome', 'kiosk', 'android', 'targetcard_pinned', 'targetcard_pinned_x', 'targetcard_pinned_y'];
+
+async function keepInPanel(kept) {
+    try {
+        const r = await fetch('../api/ui-settings', { method: 'POST', body: JSON.stringify(kept) });
+        if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.status);
+        config.ui_settings = kept;
+        return true;
+    } catch (e) {
+        showNotification("Control panel: " + e.message, "error");
+        return false;
+    }
+}
+
+export async function saveToPanel() {
+    saveSettings();
+    if (await keepInPanel(Object.fromEntries(Object.entries(settings).filter(([k]) => !PER_BROWSER.includes(k)))))
+        showNotification("Settings saved in the control panel", "success");
+}
+
+export const clearPanel = () => keepInPanel({});
 
 // ─── what a change means ─────────────────────────────────────────────────────
 

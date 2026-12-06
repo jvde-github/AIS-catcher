@@ -62,7 +62,7 @@ namespace Services
 		bool tile(const std::string &path, Response &response);
 
 		// what the page needs to know before its first request
-		std::string pageConfig(bool versioned = true);
+		std::string pageConfig(bool versioned = true, bool panel = false);
 		// the page's title: the configured one, else the only station's name
 		std::string title();
 		std::string configVersion();

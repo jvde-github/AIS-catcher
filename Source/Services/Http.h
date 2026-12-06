@@ -49,6 +49,8 @@ namespace Services
 		int station = -1;
 		// from this machine itself
 		bool local = false;
+		// through the control panel, which mounts the main server
+		bool mounted = false;
 		// the calls its quota has left this hour, 0 when nothing counts it: a page is cut to them
 		int calls_left = 0;
 

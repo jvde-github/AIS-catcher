@@ -278,6 +278,7 @@ namespace IO
 		HTTPRequest sub = r;
 		sub.target = r.target.substr(prefix.size());
 		sub.owner = r.owner || ownerOfMount(r);
+		sub.mounted = true;
 		target->Request(c, sub, accept_gzip);
 		return true;
 	}

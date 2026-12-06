@@ -82,6 +82,9 @@ namespace Managed
 			c.set(core.getConfig());
 			c.finish();
 			usePanelPlaces(c.site);
+			for (auto &spec : c.site.servers)
+				if (spec.main)
+					spec.viewer.ui_settings = core.uiSettings();
 		}
 
 		static void requireInput(const Engine &engine)
@@ -139,6 +142,9 @@ namespace Managed
 			auto places = core.getPlaces();
 			if (places && places->consumeChanged())
 				site.refreshPlaces();
+			if (core.consumeUiSettingsChanged())
+				if (Services::Server *viewer = site.server(core.getViewerPort()))
+					viewer->setUiSettings(core.uiSettings());
 			if (core.consumeConfigChanged())
 				apply(engine);
 		}

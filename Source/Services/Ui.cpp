@@ -189,7 +189,7 @@ namespace Services
 		if (request.path == "/custom/plugins.js")
 		{
 			response.type = "application/javascript";
-			response.body = "window.__SERVER_CONFIG__ = " + pageConfig() + ";\n" + plugins.script();
+			response.body = "window.__SERVER_CONFIG__ = " + pageConfig(true, request.mounted) + ";\n" + plugins.script();
 			return true;
 		}
 		if (request.path == "/custom/config.css")
@@ -313,7 +313,7 @@ namespace Services
 			listed = [this](int id) { return spec.showsStation(id); };
 
 		if (p == "/api/config.json")
-			response = Response::json(pageConfig());
+			response = Response::json(pageConfig(true, request.mounted));
 		else if (p == "/api/ships_array.json")
 		{
 			StationRegistry::Station at;
@@ -659,7 +659,7 @@ namespace Services
 		return count == 1 ? only : std::string();
 	}
 
-	std::string Ui::pageConfig(bool versioned)
+	std::string Ui::pageConfig(bool versioned, bool panel)
 	{
 		const std::string name = title();
 		// the page's stations, in the order the configuration names them
@@ -679,7 +679,11 @@ namespace Services
 		JSON::Writer w(out);
 		w.beginObject();
 		if (versioned)
+		{
 			w.kv("config_version", configVersion());
+			if (panel)
+				w.kv("panel", true).key("ui_settings").raw_val(options.ui_settings.empty() ? "{}" : options.ui_settings);
+		}
 		w.kv("plugin_version", plugins.version())
 			.kv("about_version", Util::SHA256::hex(plugins.getAbout())).key("maps").beginArray();
 		for (const auto &m : maps)

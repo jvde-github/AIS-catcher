@@ -87,6 +87,10 @@ public:
 
 	ChannelActivity &getChannelActivity() { return channel_activity; }
 
+	std::string uiSettings();
+	bool saveUiSettings(const std::string &json, std::string &error);
+	bool consumeUiSettingsChanged() { return ui_dirty.exchange(false); }
+
 	int getControlPort() const { return control_port; }
 	// where the tracking backup goes when "tracking" names no file
 	std::string defaultStatsFile() const;
@@ -158,6 +162,10 @@ private:
 	void refreshPlaces(const JSON::JSON &root);
 	std::string defaultPlaceDirectory() const;
 	std::atomic<bool> config_dirty{false};
+	std::mutex ui_mtx;
+	std::string ui_settings;
+	std::atomic<bool> ui_dirty{false};
+	void loadUiSettings();
 	std::atomic<bool> viewer_serving{false};
 
 	void createDefaultConfig();

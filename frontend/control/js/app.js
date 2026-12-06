@@ -79,17 +79,22 @@ function clearAlerts() {
 const logConsole = createLogConsole({ onAlert: level => { alerts[level]++; paintAlerts(); } });
 
 const iframe = document.getElementById('webviewer-frame');
-let titleWatch = null;
+let frameWatch = [];
 iframe.addEventListener('load', () => {
-    titleWatch?.disconnect();
+    frameWatch.forEach(w => w.disconnect());
+    frameWatch = [];
+    const follow = (node, options, mirror) => {
+        mirror();
+        const w = new MutationObserver(mirror);
+        w.observe(node, options);
+        frameWatch.push(w);
+    };
     try {
         const doc = iframe.contentDocument;
         const title = doc.querySelector('title') || doc.head.appendChild(doc.createElement('title'));
-        const mirror = () => { if (doc.title) document.title = doc.title; };
-        mirror();
-        titleWatch = new MutationObserver(mirror);
-        titleWatch.observe(title, { childList: true, characterData: true, subtree: true });
-    } catch { /* a page of another origin keeps its title */ }
+        follow(title, { childList: true, characterData: true, subtree: true }, () => { if (doc.title) document.title = doc.title; });
+        follow(doc.documentElement, { attributeFilter: ['class'] }, () => document.documentElement.classList.toggle('dark', doc.documentElement.classList.contains('dark')));
+    } catch { /* a page of another origin keeps its title and its theme */ }
 });
 
 const fetchStatus = () => api('/api/status');

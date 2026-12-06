@@ -4,7 +4,7 @@
      3  CHROME      deliberately theme-independent (app bar, terminals)
      4  SCALES      type, space, radius, shadow, motion, z-index, sizes
      5  COMPONENT   light/dark pairs no semantic role covers
-   The viewer toggles .dark on <html>; the hub stays light on purpose, with its dark bottom bar from layer 3. */
+   The viewer toggles .dark on <html> and the hub follows the map it frames, with its dark bottom bar from layer 3. */
 
 /* --- 1  PRIMITIVES: do not reference outside this file --- */
 :root {
