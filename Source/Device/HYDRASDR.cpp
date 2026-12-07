@@ -59,7 +59,7 @@ namespace Device
 		hydrasdr_get_samplerates(dev, rates.data(), nRates);
 
 		int rate = rates[0];
-		int mindelta = rates[0];
+		int mindelta = std::abs((int)rates[0] - (int)getSampleRate());
 		for (const auto &r : rates)
 		{
 			int delta = std::abs((int)r - (int)getSampleRate());

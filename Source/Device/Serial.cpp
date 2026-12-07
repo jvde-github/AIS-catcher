@@ -123,7 +123,7 @@ namespace Device
 					lost = true;
 				}
 			}
-			else if (rslt < 0)
+			else if (rslt < 0 && errno != EINTR)
 			{
 				Error() << "Serial read encountered an error: " << strerror(errno);
 				lost = true;

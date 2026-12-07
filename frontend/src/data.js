@@ -9,7 +9,7 @@ import { getICAOFromHexIdent } from '@aiscatcher/core/text.js';
 import { beforeWrite } from './settings-store.js';
 
 // set once by script.js, so that this module imports no features
-const viewer = { redraw: () => {}, ask: () => '', configure: async () => {}, objects: () => {}, fetched: () => {} };
+const viewer = { redraw: () => {}, ask: () => '', configure: async () => {}, objects: () => {}, fetched: () => {}, history: () => {} };
 export function wire(parts) {
     Object.assign(viewer, parts);
 }
@@ -58,6 +58,7 @@ export function setShipFilter(fn) {
 
 let shipsPending = null, shipsPendingFocus = -1;
 let shipsTimeout = 1800;
+export const historyMinutes = () => Math.ceil(shipsTimeout / 60);
 let shipsLastCleanup = 0;
 
 // one request at a time, shared; fetchShipsBody drops a reply for a station no longer on view
@@ -189,7 +190,10 @@ async function fetchShipsBody() {
         for (const mmsi in shipsDB)
             if (!shipFilterOverride(shipsDB[mmsi].raw)) delete shipsDB[mmsi];
 
-    if (ships.timeout) shipsTimeout = ships.timeout;
+    if (ships.timeout && ships.timeout !== shipsTimeout) {
+        shipsTimeout = ships.timeout;
+        viewer.history();
+    }
 
     setShipsSince(serverTime - 1);
     setClock(serverTime);

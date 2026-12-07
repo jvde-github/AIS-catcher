@@ -6,7 +6,8 @@ import { getSpeedUnit } from '../../core/units.js';
 import * as panelLib from '@aiscatcher/ui/panel.js';
 import { BINARY_CATEGORIES } from '@aiscatcher/ui/binary.js';
 import { markerLayer, planeLayer, shapeLayer, trackLayer, labelLayer, refreshBaseMapRows, refreshOverlayCredits } from '../../map.js';
-import { redraw } from '../../fleet.js';
+import { redraw, cutoffMinutes } from '../../fleet.js';
+import { historyMinutes } from '../../data.js';
 import { showNotification } from '../../dialog.js';
 import { restoreDefaultSettings, saveSettings, saveToPanel, clearPanel, onSaved, effects, runEffect, runAllEffects } from '../../settings-store.js';
 import { config } from '../../core/config.js';
@@ -79,7 +80,7 @@ export function buildSettingsTabs() {
     settingsPanel.build();
     tracks.buildTrackControls();
     settingsPanel.bind(
-        { get: (k) => settings[k], set: (k, v) => { settings[k] = v; saveSettings(); }, stage: (k, v) => { settings[k] = v; } },
+        { get: (k) => (k === "old_position_minutes" ? cutoffMinutes() : settings[k]), set: (k, v) => { settings[k] = stored(k, v); saveSettings(); }, stage: (k, v) => { settings[k] = stored(k, v); } },
         { captions: {
             icon_scale: (v) => `Size (${parseFloat(v).toFixed(2)})`,
             track_speed_max: (v) => `Scale Max (${tracks.speedWhole(v)} ${getSpeedUnit()})`,
@@ -118,6 +119,26 @@ export function openSettingsTab(title) {
     settingsPanel.open(title);
 }
 
+// the slider reaches twice the server's history: red past it, and a note once the thumb is past it
+function paintHistory() {
+    const slider = document.getElementById("settings_old_position_minutes");
+    const note = document.getElementById("settings_old_position_note");
+    const kept = historyMinutes();
+    slider.max = Math.min(1440, Math.max(60, 2 * Math.ceil(kept / slider.step) * slider.step));
+    slider.style.setProperty("--kept", (kept - slider.min) / (slider.max - slider.min));
+    note.hidden = cutoffMinutes() <= kept;
+    note.textContent = "The server only sends vessels heard in the last " + kept + " min. To go further back, change this in the server settings" + (config.features.managed ? " (Data & history)." : ".");
+}
+
+// 0 follows the server's history: the thumb put back where that rests is stored as 0 again
+function stored(key, value) {
+    if (key !== "old_position_minutes") return value;
+    const { min, step } = document.getElementById("settings_old_position_minutes"), kept = historyMinutes();
+    return kept >= min && value === Math.round(kept / step) * step ? 0 : value;
+}
+
+effects({ old_position_minutes: paintHistory });
+
 export function updateSettingsTab() {
     document.getElementById("settings_panel_save").hidden = !config.panel;
     document.getElementById("settings_metric").value = getMetrics().toLowerCase();
@@ -129,6 +150,7 @@ export function updateSettingsTab() {
         if (box) box.checked = !settings.binary_exclude.includes(cat);
     }
     tracks.syncTrackControls();
+    paintHistory();
     settingsPanel.sync();
 }
 

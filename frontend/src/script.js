@@ -1,7 +1,6 @@
 import { initServerConfig, applyServerFeatures, updateServerConfig } from './features/server-config/viewer-config.js';
 import { config } from './core/config.js';
 import { settings, isAndroid, isKiosk } from './core/state.js';
-import { ships as shipsDB } from './core/store.js';
 import { register } from './actions.js';
 import * as filter from './core/filter.js';
 import { sanitizeString } from '@aiscatcher/core/text.js';
@@ -20,7 +19,7 @@ import {
 } from './map.js';
 import './basemaps.js';
 import { restoreFocus, wire as wireData } from './data.js';
-import { buildSettingsTabs, settingsPanel } from './features/settings/settings.js';
+import { buildSettingsTabs, updateSettingsTab, settingsPanel } from './features/settings/settings.js';
 import { searchPanel } from './features/search/search-panel.js';
 import {
     saveMapView, loadSettings, loadSettingsFromURL, restoreDefaultSettings, runAllEffects, urlParams,
@@ -32,7 +31,7 @@ import { relayoutTablecard, updateTablecard, tableHover, syncTableSelection } fr
 import { vesselLabel, openFocus, drawStation, applyFixedCenter } from './features/follow/follow.js';
 import { buildCards, dragTargetcardBy, fitTargetcard, refreshTargetcard, updateFocusMarker, updateTrackOption, closeTargetcard, targetcardVisible, positionAside, wire as wireCard } from './features/targetcard/card.js';
 import { loaded as loadedTab, showTab, resolveTab, wire as wireTabs } from './tabs/index.js';
-import { applyPanels, showMenu, hideMenu, setPageTitle, replaycardVisible, panels, wire as wirePanels } from './panels.js';
+import { applyPanels, showMenu, hideMenu, replaycardVisible, panels, wire as wirePanels } from './panels.js';
 import { init as initContextMenu, closeContextMenu, showContextMenu } from './features/contextmenu/contextmenu.js';
 import { redraw, wire as wireFleet } from './fleet.js';
 import {
@@ -228,9 +227,9 @@ wireData({
     objects: (ships) => mapObjects.applyObjects({ time: ships.time, place_version: ships.place_version, ...ships.mapobjects }),
     fetched: (ships) => {
         drawStation();
-        setPageTitle({ count: Object.keys(shipsDB).length });
         community.pushVesselsToCommunityPopup(ships.dynamic);
     },
+    history: () => { if (settingsPanel.isOpen()) updateSettingsTab(); },
 });
 wireUi({
     stack: [
@@ -288,11 +287,11 @@ wireFleet({
         measure.refreshMeasures();
         mapObjects.redrawBinaryMessages();
     },
-    redrawn: () => {
+    redrawn: (counts) => {
         range.drawRange();
         updateFocusMarker();
         updateHoverMarker();
-        updateMarkerCount();
+        updateMarkerCount(counts);
         updateTablecard();
         drawStation();
         applyFixedCenter();

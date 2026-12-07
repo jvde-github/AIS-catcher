@@ -51,3 +51,16 @@
         color: var(--color-accent);
     }
 }
+
+/* red past --kept (0 to 1), measured where the thumb's centre travels */
+.slider-kept {
+    --kept-track: linear-gradient(to right, var(--color-track) calc(8px + (100% - 16px) * var(--kept, 1)), color-mix(in srgb, var(--color-danger) 55%, var(--color-track)) 0);
+}
+
+.slider.slider-kept::-webkit-slider-runnable-track {
+    background: var(--kept-track);
+}
+
+.slider.slider-kept::-moz-range-track {
+    background: var(--kept-track);
+}

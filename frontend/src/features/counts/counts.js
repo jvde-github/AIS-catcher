@@ -1,13 +1,13 @@
 // The vessel counts: the counter on the map, the counts card with a chip per
-// kind of sender, the ticker's tally and the filter button's summary.
+// kind of sender, the ticker's tally, the filter button's summary and the page title.
 
 import * as filter from '../../core/filter.js';
-import { ships as shipsDB, counts as shipCounts, setCounts as setShipCounts } from '../../core/store.js';
+import { counts as shipCounts, setCounts as setShipCounts } from '../../core/store.js';
 import { compactCount } from '@aiscatcher/core/text.js';
 import { bucketChip } from '@aiscatcher/ui/components.js';
 import * as replay from '../replay/replay.js';
 import * as ticker from '../ticker/ticker.js';
-import { panels } from '../../panels.js';
+import { panels, setPageTitle } from '../../panels.js';
 import { focus } from '../../data.js';
 import { focusLabel } from '../../core/config.js';
 
@@ -38,20 +38,6 @@ export function buildStatcard() {
     for (const chip of bucketChips()) box.appendChild(bucketChip(chip, chip.countId).item);
 }
 
-function countShips() {
-    const buckets = {};
-    let total = 0, shown = 0;
-
-    for (const key in shipsDB) {
-        const entry = shipsDB[key];
-        const b = filter.bucketOf(entry.raw);
-        buckets[b] = (buckets[b] || 0) + 1;
-        total++;
-        if (filter.visible(entry)) shown++;
-    }
-    setShipCounts({ total, shown, buckets });
-}
-
 export function updateMarkerCountTooltip() {
     for (const [id, elementId] of Object.entries(BUCKET_ELEMENT)) {
         const v = shipCounts.buckets[id] || 0;
@@ -68,10 +54,10 @@ function setCount(id, value) {
     document.getElementById(id).innerText = compactCount(value);
 }
 
-export function updateMarkerCount() {
+export function updateMarkerCount(counts) {
     if (replay.isActive()) return;
 
-    countShips();
+    setShipCounts(counts);
     renderCounts();
 }
 
@@ -83,8 +69,9 @@ export function renderCounts() {
         el.classList.toggle("count-filtered", active);
         el.parentElement.title = active
             ? shipCounts.shown + " of " + shipCounts.total + " vessels shown"
-            : shipCounts.total + " vessels";
+            : shipCounts.total + " vessels on the map";
     }
+    setPageTitle({ count: shipCounts.shown });
 
     updateFilterIndicator();
     ticker.setCounts({ shown: shipCounts.shown, total: shipCounts.total, filtered: active, buckets: shipCounts.buckets });

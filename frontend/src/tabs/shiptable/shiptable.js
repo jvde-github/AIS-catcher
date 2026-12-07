@@ -7,6 +7,7 @@ import * as filter from '../../core/filter.js';
 import { ships, clock } from '../../core/store.js';
 import { fetchShips, fetchTableRows } from '../../data.js';
 import { getTableShiptype } from '../../map.js';
+import { placed } from '../../fleet.js';
 import { saveSettings } from '../../settings-store.js';
 import { settings } from '../../core/state.js';
 import { selectMapTab } from '../../features/targetcard/card.js';
@@ -132,8 +133,9 @@ function render() {
 
     fill(head, "<tr>" + cols.map(([title, field]) =>
         `<th class="col-header${sort.field === field ? (sort.dir > 0 ? " sort-up" : " sort-down") : ""}" data-field="${field}">${title}</th>`).join("") + "</tr>");
+    const offMap = (ship) => (placed(ship) ? "" : ' data-off-map title="Not on map"');
     body.innerHTML = shown.map((ship, i) =>
-        `<tr data-row="${i}" class="${valid(ship, "row-ok", "row-bad", "")}">` + cols.map((c) => `<td>${text(c, ship)}</td>`).join("") + "</tr>").join("");
+        `<tr data-row="${i}" class="${valid(ship, "row-ok", "row-bad", "")}"${offMap(ship)}>` + cols.map((c) => `<td>${text(c, ship)}</td>`).join("") + "</tr>").join("");
 
     const from = Math.max(0, Math.min(page - 2, pages - 5)), last = pages - 1;
     const button = (to, label, attr) => `<button type="button" data-page="${to}"${attr}>${label}</button>`;

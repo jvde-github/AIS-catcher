@@ -1,11 +1,11 @@
 import { settings } from '../../core/state.js';
-import * as filter from '../../core/filter.js';
 import { ships as shipsDB, clock, cardMmsi as card_mmsi, cardType as card_type, hoverMmsi as hoverMMSI, hoverType } from '../../core/store.js';
 import { getShipName } from '../../core/names.js';
 import { getDistanceVal, getDistanceUnit, getSpeedVal, getSpeedUnit } from '../../core/units.js';
 import { getCountryName, compactCount } from '@aiscatcher/core/text.js';
 import * as tableLib from '@aiscatcher/ui/table.js';
 import { getTableShiptype } from '../../map.js';
+import { inView } from '../../fleet.js';
 import { saveSettings, effects } from '../../settings-store.js';
 import { showTargetcard } from '../targetcard/card.js';
 import { register } from '../../actions.js';
@@ -79,7 +79,12 @@ export function updateTablecard() {
 
     const tableBody = document.getElementById("tablecardBody");
 
-    let shipKeys = Object.keys(shipsDB);
+    // the filter field narrows the list by name or MMSI
+    const query = (document.getElementById('tableside_filter')?.value || '').trim().toLowerCase();
+    const matches = (ship) => !query || String(ship.mmsi).startsWith(query) || (getShipName(ship) || '').toLowerCase().includes(query);
+
+    const onScreen = inView();
+    const shown = Object.keys(shipsDB).filter(key => onScreen(shipsDB[key]) && matches(shipsDB[key].raw));
 
     let column = settings.tableside_column;
     let order = settings.tableside_order;
@@ -94,7 +99,7 @@ export function updateTablecard() {
     };
 
     if (column in sortFunctions) {
-        shipKeys.sort((keyA, keyB) => {
+        shown.sort((keyA, keyB) => {
             const comparisonResult = sortFunctions[column](keyA, keyB);
             return order === "ascending" ? comparisonResult : -comparisonResult;
         });
@@ -103,14 +108,6 @@ export function updateTablecard() {
     document.getElementById("table_dist_unit").textContent = getDistanceUnit();
     document.getElementById("table_spd_unit").textContent = getSpeedUnit();
 
-    // the filter field narrows the list by name or MMSI
-    const query = (document.getElementById('tableside_filter')?.value || '').trim().toLowerCase();
-    const matches = (key) => {
-        if (!query) return true;
-        const ship = shipsDB[key].raw;
-        return String(ship.mmsi).startsWith(query) || (getShipName(ship) || '').toLowerCase().includes(query);
-    };
-    const shown = shipKeys.filter(key => key in shipsDB && filter.visible(shipsDB[key]) && matches(key));
     document.getElementById('tableside_count').textContent = compactCount(shown.length);
     // without a station position every distance is a dash: drop the column, the names get the room
     document.getElementById('tableside').classList.toggle('no-dist', !shown.some(k => shipsDB[k].raw.distance != null));

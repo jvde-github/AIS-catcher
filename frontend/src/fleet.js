@@ -1,6 +1,6 @@
 // The fleet on the map: updateMap fetches, redraw builds the markers, hulls, labels and track legs.
 
-import { fromLonLat } from 'ol/proj';
+import { fromLonLat, transformExtent } from 'ol/proj';
 import OlFeature from 'ol/Feature';
 import Point from 'ol/geom/Point';
 import LineString from 'ol/geom/LineString';
@@ -16,7 +16,7 @@ import { predictorPath } from '@aiscatcher/map/predictor.js';
 import {
     map, markerVector, planeVector, shapeVector, labelVector, trackVector, planeLayer, labelLayer,
 } from './map.js';
-import { fetchShips, fetchPlanes, fetchTracks, trackWindowStart } from './data.js';
+import { fetchShips, fetchPlanes, fetchTracks, trackWindowStart, historyMinutes } from './data.js';
 import { saveSettings } from './settings-store.js';
 
 // set once by script.js, so that this module imports no features
@@ -30,12 +30,26 @@ const TRACK_SPEED_UNKNOWN_COLOR = '#9aa0a6';
 
 export let shapeFeatures = {};
 
-export function positionDrawn(ship) {
-    if (!settings.hide_old_positions || ship.last_position == null) return true;
-    return clock - ship.last_position <= settings.old_position_minutes * 60;
+// 0 follows the server's history
+export const cutoffMinutes = () => settings.old_position_minutes || historyMinutes();
+
+// on the map: a position, and the last position or signal within the cut-off
+export function placed(ship) {
+    if (!hasValidCoords(ship.lat, ship.lon)) return false;
+    const at = settings.old_position_basis === "signal" ? ship.last_signal : ship.last_position;
+    return at == null || clock - at <= cutoffMinutes() * 60;
 }
 
-const onMap = (entry) => filter.visible(entry) && positionDrawn(entry.raw);
+const drawn = (entry) => placed(entry.raw) && filter.visible(entry);
+
+// drawn and inside the map's view, which can cross 180 degrees
+export function inView() {
+    const [w, s, e, n] = transformExtent(map.getView().calculateExtent(map.getSize()), 'EPSG:3857', 'EPSG:4326');
+    return (entry) => {
+        const { lat, lon } = entry.raw;
+        return drawn(entry) && lat >= s && lat <= n && (e - w >= 360 || (((lon - w) % 360) + 360) % 360 <= e - w);
+    };
+}
 
 const getSprite = markersLib.applySprite;
 const getPlaneSprite = markersLib.applyPlaneSprite;
@@ -85,48 +99,54 @@ export function redraw() {
     const showPredictor = settings.show_predictor, predictorMinutes = Number(settings.predictor_minutes) || 6;
     const includeLabels = (settings.show_labels === "dynamic" && showShapeOutlines) || settings.show_labels === "always";
 
-    for (let [mmsi, entry] of Object.entries(shipsDB)) {
-        let ship = entry.raw;
-        if (!onMap(entry)) continue;
-        if (hasValidCoords(ship.lat, ship.lon)) {
-            getSprite(ship)
+    const counts = { total: 0, shown: 0, buckets: {} };
 
-            const lon = ship.lon
-            const lat = ship.lat
+    for (const entry of Object.values(shipsDB)) {
+        const ship = entry.raw;
+        if (!placed(ship)) continue;
+        const bucket = filter.bucketOf(ship);
+        counts.total++;
+        counts.buckets[bucket] = (counts.buckets[bucket] || 0) + 1;
+        if (!filter.visible(entry)) continue;
+        counts.shown++;
 
-            const point = new Point(fromLonLat([lon, lat]))
-            let feature = new OlFeature({
-                geometry: point
-            })
+        getSprite(ship)
 
-            feature.ship = ship;
+        const lon = ship.lon
+        const lat = ship.lat
 
-            markerVector.addFeature(feature)
+        const point = new Point(fromLonLat([lon, lat]))
+        let feature = new OlFeature({
+            geometry: point
+        })
 
-            if (includeLabels)
-                labelVector.addFeature(feature)
+        feature.ship = ship;
 
-            const outline = showShapeOutlines ? markersLib.shipOutlineGeometry(ship) : null;
-            if (outline) {
-                const shapeFeature = new OlFeature({ geometry: outline })
-                shapeFeature.ship = ship
-                shapeFeatures[ship.mmsi] = shapeFeature
+        markerVector.addFeature(feature)
 
-                shapeVector.addFeature(shapeFeature)
-            }
+        if (includeLabels)
+            labelVector.addFeature(feature)
 
-            if (showPredictor && ship.cog != null && ship.speed > 0.5) {
-                const path = predictorPath(lat, lon, ship.speed, ship.cog, ship.turn, predictorMinutes);
-                const feature = new OlFeature({ geometry: new LineString(path.coords.map(c => fromLonLat(c))) });
-                feature.mmsi = ship.mmsi;
-                feature.shipclass = ship.shipclass;
-                feature.predictedAt = fromLonLat(path.coords[path.end]);
-                feature.marks = path.marks.map(m => ({ at: fromLonLat(m.at), bearing: m.bearing }));
-                feature.heading = ship.heading ?? ship.cog;
-                feature.minutes = predictorMinutes;
-                feature.speedColor = bucketColor(speedPalette, speedBucket(ship.speed, speedTop));
-                trackVector.addFeature(feature);
-            }
+        const outline = showShapeOutlines ? markersLib.shipOutlineGeometry(ship) : null;
+        if (outline) {
+            const shapeFeature = new OlFeature({ geometry: outline })
+            shapeFeature.ship = ship
+            shapeFeatures[ship.mmsi] = shapeFeature
+
+            shapeVector.addFeature(shapeFeature)
+        }
+
+        if (showPredictor && ship.cog != null && ship.speed > 0.5) {
+            const path = predictorPath(lat, lon, ship.speed, ship.cog, ship.turn, predictorMinutes);
+            const feature = new OlFeature({ geometry: new LineString(path.coords.map(c => fromLonLat(c))) });
+            feature.mmsi = ship.mmsi;
+            feature.shipclass = ship.shipclass;
+            feature.predictedAt = fromLonLat(path.coords[path.end]);
+            feature.marks = path.marks.map(m => ({ at: fromLonLat(m.at), bearing: m.bearing }));
+            feature.heading = ship.heading ?? ship.cog;
+            feature.minutes = predictorMinutes;
+            feature.speedColor = bucketColor(speedPalette, speedBucket(ship.speed, speedTop));
+            trackVector.addFeature(feature);
         }
     }
     features.drawn();
@@ -169,7 +189,7 @@ export function redraw() {
 
     for (let [mmsi, entry] of Object.entries(paths)) {
 
-        if (shipsDB[mmsi] && !onMap(shipsDB[mmsi])) continue;
+        if (shipsDB[mmsi] && !drawn(shipsDB[mmsi])) continue;
 
         if (marker_tracks.has(Number(mmsi)) || settings.show_all_tracks) {
             const path = paths[mmsi];
@@ -230,5 +250,5 @@ export function redraw() {
         }
     }
 
-    features.redrawn();
+    features.redrawn(counts);
 }

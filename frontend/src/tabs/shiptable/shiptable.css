@@ -203,6 +203,10 @@
     border-left-color: var(--color-danger);
 }
 
+.ship-table tr[data-off-map] > td {
+    opacity: 0.5;
+}
+
 .ship-table td {
     padding: 6px 14px;
     border-bottom: 1px solid var(--color-border);

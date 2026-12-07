@@ -115,8 +115,8 @@ const DEFAULT_SETTINGS = {
         show_track_on_select: false,
         show_all_tracks: false,
         show_predictor: false,
-        hide_old_positions: true,
-        old_position_minutes: 30,
+        old_position_basis: "position",
+        old_position_minutes: 0, // follows the server's history
         predictor_minutes: 6,
         targetcard_top_left: true,
         shipcard_active_tab: "summary",
@@ -186,6 +186,10 @@ function updateForLegacySettings(values, found) {
         settings.badge_ring_asked = true;
         if (settings.binary_messages === "highlight") settings.binary_messages = "badge";
     }
+
+    // the Hide switch is gone: off showed every vessel the server sends
+    if (settings.hide_old_positions === false) Object.assign(settings, { old_position_basis: "signal", old_position_minutes: 0 });
+    delete settings.hide_old_positions;
 
     if (!settings.theme) settings.theme = settings.dark_mode ? "dark" : found ? "light" : "system";
 

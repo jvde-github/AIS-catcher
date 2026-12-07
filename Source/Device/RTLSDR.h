@@ -82,7 +82,7 @@ namespace Device
 
 		void Open(uint64_t h) override;
 #ifdef HASRTL_ANDROID
-		void OpenWithFileDescriptor(int);
+		void OpenWithFileDescriptor(int) override;
 #endif
 		void Play() override;
 		void Stop() override;
