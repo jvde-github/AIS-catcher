@@ -47,7 +47,8 @@ function linear(values, zero, count) {
     const s = stride(hi - lo, count);
     lo = Math.floor(lo / s + 1e-9) * s;
     hi = Math.ceil(hi / s - 1e-9) * s;
-    return { ticks: ticksOf(lo, hi, (hi - lo) / s), at: (v) => (v - lo) / (hi - lo) };
+    const digits = Math.max(0, Math.ceil(-Math.log10(s) - 1e-9));
+    return { ticks: ticksOf(lo, hi, (hi - lo) / s), at: (v) => (v - lo) / (hi - lo), text: (v) => (digits ? v.toFixed(digits) : compact(v)) };
 }
 
 function logarithmic(values) {
@@ -62,7 +63,21 @@ export function chart(host, options = {}) {
     host.classList.add("chart");
     const legend = html("div", "chart-legend", host), svg = node("svg", { role: "img" }, host);
     let data = null, width = 0, guide = null, point = () => null;
+    const hidden = new Set();
+    let keys = "";
     const retell = tooltip(host, (...at) => point(...at), () => guide?.setAttribute("visibility", "hidden"));
+
+    // a click shows that series alone, or all again when it was alone; with a modifier it toggles one
+    function pick(label, one) {
+        const others = data.series.map((s) => s.label).filter((l) => l !== label);
+        if (one) hidden.has(label) ? hidden.delete(label) : hidden.add(label);
+        else {
+            const alone = !hidden.has(label) && others.every((l) => hidden.has(l));
+            hidden.clear();
+            if (!alone) others.forEach((l) => hidden.add(l));
+        }
+        draw();
+    }
 
     function draw(next) {
         if (next) data = next;
@@ -70,14 +85,23 @@ export function chart(host, options = {}) {
         if (!data || !W) return;
 
         legend.hidden = !(data.legend ?? options.legend);
-        legend.replaceChildren();
-        for (const s of legend.hidden ? [] : data.series) {
-            const key = html("span", "chart-key", legend);
-            paint(html("i", "", key), "color", s.color);
-            key.append(s.label);
+        // rebuilt only when the series change: a key keeps the focus through a refresh
+        const now = legend.hidden ? "" : data.series.map((s) => s.label + s.color).join("|");
+        if (now !== keys) {
+            keys = now;
+            legend.replaceChildren();
+            for (const { label, color } of legend.hidden ? [] : data.series) {
+                const key = html("button", "chart-key", legend);
+                key.type = "button";
+                key.dataset.label = label;
+                key.onclick = (e) => pick(label, e.ctrlKey || e.metaKey || e.shiftKey);
+                paint(html("i", "", key), "color", color);
+                key.append(label);
+            }
         }
+        for (const key of legend.children) key.setAttribute("aria-pressed", !hidden.has(key.dataset.label));
 
-        const shown = data.series.filter((s) => s.points.length);
+        const shown = data.series.filter((s) => s.points.length && (legend.hidden || !hidden.has(s.label)));
         let stack = null, before = null;
         for (const s of shown) {
             s.ys = s.points.map((p) => p.y);
@@ -90,7 +114,7 @@ export function chart(host, options = {}) {
         const pw = W - m.l - m.r, ph = H - m.t - m.b, values = shown.flatMap((s) => s.ys).filter(Number.isFinite);
         const yl = options.log ? logarithmic(values) : linear(values, options.zero, Math.max(2, Math.round(ph / 34)));
 
-        const xs = [...new Set(shown.flatMap((s) => s.points.map((p) => p.x)))].sort((a, b) => a - b);
+        const xs = [...new Set(data.series.flatMap((s) => s.points.map((p) => p.x)))].sort((a, b) => a - b);
         const pad = options.bars || xs.length < 2 ? 0.5 : 0, x0 = (xs[0] ?? 0) - pad, x1 = (xs[xs.length - 1] ?? 0) + pad;
         const X = (v) => m.l + ((v - x0) / (x1 - x0)) * pw, Y = (v) => m.t + ph * (1 - yl.at(v));
         const bottom = m.t + ph;
@@ -100,7 +124,7 @@ export function chart(host, options = {}) {
 
         for (const v of yl.ticks) {
             paint(node("line", { x1: m.l, x2: m.l + pw, y1: Y(v), y2: Y(v) }, svg), "stroke", "--color-chart-grid");
-            label(svg, m.l - 6, Y(v) + 4, compact(v), "end");
+            label(svg, m.l - 6, Y(v) + 4, (yl.text || compact)(v), "end");
         }
 
         let prev;
@@ -124,7 +148,7 @@ export function chart(host, options = {}) {
                 }
                 continue;
             }
-            const filled = (i) => s.fill && at[i] && (!s.base || Number.isFinite(s.base[i]));
+            const filled = (i) => s.fill && at[i] && (s.base ? Number.isFinite(s.base[i]) : s.fill !== "band");
             for (let i = 0, j; i < at.length; i = j + 1) {
                 for (j = i; filled(j) && filled(j + 1); j++);
                 if (!filled(i)) continue;

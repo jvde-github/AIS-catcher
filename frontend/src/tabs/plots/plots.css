@@ -102,16 +102,31 @@
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
-    gap: 4px 12px;
-    margin-bottom: 6px;
+    gap: 0 4px;
+    margin-bottom: 4px;
 }
 
 .chart-key {
     display: inline-flex;
     align-items: center;
     gap: 6px;
+    padding: 2px 4px;
+    border: none;
+    border-radius: 5px;
+    background: none;
     color: var(--color-chart-ink);
     font: 12px ui-sans-serif, system-ui, sans-serif;
+    cursor: pointer;
+}
+
+.chart-key[aria-pressed="false"] {
+    opacity: 0.45;
+    text-decoration: line-through;
+}
+
+.chart-key:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
 }
 
 .chart-key i {
