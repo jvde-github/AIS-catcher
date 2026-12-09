@@ -63,8 +63,11 @@ namespace V2
 
 	struct PhaseTracker
 	{
+		static const int DELAY = 4;
 		unsigned rot = 0;
 		CFLOAT32 s = CFLOAT32(0.0f, 0.0f);
+		CFLOAT32 zbuf[8] = {};
+		unsigned zpos = 0;
 		int prev_decision = 0;
 		float weight = 0.86f;
 		float weight_train = 0.75f;
@@ -115,8 +118,9 @@ namespace V2
 		static const int FM_DEC = 5;
 
 	private:
-		static const int SLOT = 1280; // SOTDMA slot at 48 kHz
-		static const int PRE = 155;	  // start-flag anchor -> burst start
+		static const int SLOT = 1280;						// SOTDMA slot at 48 kHz
+		static const int FM_DELAY = 5 * PhaseTracker::DELAY; // align FM behind delayed coherent tracker
+		static const int PRE = 155 + FM_DELAY;				// start-flag anchor -> burst start
 
 		FreqOffset fo;
 		FilterBox6 filter6;
@@ -134,7 +138,7 @@ namespace V2
 		// The level the FM decoder slices at, as a carrier offset shifts the discriminator output: its average over
 		// two training pattern periods, ending ten samples back (before the start flag), held from the flag on.
 		// fm_filtered starts with the FM_HIST samples before the block.
-		static const int FM_WINDOW = 40, FM_HIST = FM_WINDOW + 9;
+		static const int FM_WINDOW = 40, FM_HIST = FM_WINDOW + 9 + FM_DELAY;
 		float fm_filtered[FM_HIST + BLOCK_SIZE] = {};
 		float fm_centre = 0.0f;
 		BitPLL fm_pll;

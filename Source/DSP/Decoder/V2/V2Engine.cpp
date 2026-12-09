@@ -209,13 +209,18 @@ namespace V2
 		const float proj = z.real() * s.real() + z.imag() * s.imag();
 		const float d = proj >= 0.0f ? 1.0f : -1.0f;
 
-		if (quality)
-			*quality = proj * proj / (norm2(s) + 1e-30f);
-
 		s = alpha * s + (beta * d) * z;
 
+		zpos = (zpos + 1u) & 7u;
+		zbuf[zpos] = z;
+		const CFLOAT32 z_dec = zbuf[(zpos - DELAY) & 7u];
+		const float p_dec = z_dec.real() * s.real() + z_dec.imag() * s.imag();
+
+		if (quality)
+			*quality = p_dec * p_dec / (norm2(s) + 1e-30f);
+
 		// differential decision (NRZI-style, cancels any 180-degree offset)
-		const int decision = proj > 0.0f ? 1 : 0;
+		const int decision = p_dec > 0.0f ? 1 : 0;
 		const int bit = decision ^ prev_decision;
 
 		prev_decision = decision;
@@ -501,7 +506,7 @@ namespace V2
 			if (fm_training)
 				fm_centre = fm_sum * (1.0f / FM_WINDOW);
 			fm_sum += fm_filtered[i + FM_WINDOW] - fm_filtered[i];
-			const float fm = fm_filtered[i + FM_HIST] - fm_centre;
+			const float fm = fm_filtered[i + FM_HIST - FM_DELAY] - fm_centre;
 			if (fm_pll.Run(fm, fm_training))
 				if (dec[FM_DEC].Run(fm, tag) == AIS::State::FOUNDMESSAGE)
 					resetDecoders();
