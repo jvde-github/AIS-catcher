@@ -45,8 +45,8 @@ export function create(opts) {
         mount.querySelectorAll("." + POPOVER).forEach(function (el) { el.style.display = "none"; });
     }
 
-    /* Shows `popover` hanging off `anchor`, flipped to stay on screen and
-       clamped to the card. A second call on an open popover closes it. */
+    /* Shows `popover` hanging off `anchor`, flipped and clamped to stay inside
+       the card, which clips it. A second call on an open popover closes it. */
     function togglePopover(popover, anchor) {
         let wasOpen = popover.style.display === "block";
         closePopovers();
@@ -55,15 +55,16 @@ export function create(opts) {
         let a = anchor.getBoundingClientRect();
         let c = mount.getBoundingClientRect();
 
+        popover.style.maxHeight = c.height - 10 + "px";
         popover.style.display = "block";
         let w = popover.offsetWidth, h = popover.offsetHeight;
 
         let left = a.left - c.left + 20;
         let top = a.bottom - c.top + 5;
         if (a.left + w + 20 > window.innerWidth) left = a.right - c.left - w - 5;
-        if (a.bottom + h + 5 > window.innerHeight) top = a.top - c.top - h - 5;
+        if (top + h > c.height - 5) top = a.top - c.top - h - 5;
 
-        let at = clamp({ left: 5, top: 5, width: c.width - 10, height: Infinity }, w, h, left, top);
+        let at = clamp({ left: 5, top: 5, width: c.width - 10, height: c.height - 10 }, w, h, left, top);
         popover.style.left = at.left + "px";
         popover.style.top = at.top + "px";
 

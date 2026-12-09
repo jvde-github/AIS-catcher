@@ -888,6 +888,7 @@ body.ticker-open.ticker-bottom {
     max-width: 300px;
     font-size: var(--fs-sm);
     padding: 8px 12px;
+    overflow-y: auto;
 }
 .card-popover > div {
     display: flex;
