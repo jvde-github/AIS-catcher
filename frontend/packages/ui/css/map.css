@@ -1142,7 +1142,7 @@ body.ticker-open.ticker-bottom {
     flex-direction: column;
     width: max-content;
     max-width: 350px;
-    z-index: var(--z-map-label);
+    z-index: var(--z-float);
     padding: 6px 8px;
     font-size: var(--fs-xs);
     color: var(--color-ticker-ink);

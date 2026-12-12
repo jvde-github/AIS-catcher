@@ -88,9 +88,10 @@ namespace V2
 
 		int fz = -1;
 		float max_val = 0.0f;
-		for (int i = wi; i < wi + (M - delta); i++)
+		for (int i = wi; i < wi + (M - delta - 1); i++)
 		{
-			const float h = magnitude[i] + magnitude[i + delta];
+			const float u = magnitude[i + delta] > magnitude[i + delta + 1] ? magnitude[i + delta] : magnitude[i + delta + 1];
+			const float h = magnitude[i] + u;
 			if (h > max_val)
 			{
 				max_val = h;
@@ -107,24 +108,29 @@ namespace V2
 		if (fz < 0)
 			return 0.0f;
 
-		float frac = 0.0f;
+		const float half_delta = (9600.0f / 48000.0f * fft_length) * 0.5f;
+		float center = fz + half_delta;
 
 #if SUBBIN_INTERP
-		if (fz > 0 && fz + delta + 1 < fft_length)
+		if (fz > 0 && fz + delta + 2 < fft_length)
 		{
-			const float a = magnitude[fz - 1] + magnitude[fz - 1 + delta];
-			const float c = magnitude[fz + 1] + magnitude[fz + 1 + delta];
-			const float den = a - 2.0f * max_val + c;
-
-			if (den < 0.0f)
+			// peak near bin k, from a parabola through the bin and its neighbours
+			const auto peak = [this](int k) -> float
 			{
-				frac = 0.5f * (a - c) / den;
-				frac = frac > 0.5f ? 0.5f : (frac < -0.5f ? -0.5f : frac);
-			}
+				const float den = magnitude[k - 1] - 2.0f * magnitude[k] + magnitude[k + 1];
+				if (den >= 0.0f)
+					return (float)k;
+
+				const float d = 0.5f * (magnitude[k - 1] - magnitude[k + 1]) / den;
+				return k + (d > 0.5f ? 0.5f : (d < -0.5f ? -0.5f : d));
+			};
+
+			const int hi = fz + delta + (magnitude[fz + delta + 1] > magnitude[fz + delta] ? 1 : 0);
+			center = (magnitude[fz] * (peak(fz) + half_delta) + magnitude[hi] * (peak(hi) - half_delta)) / (magnitude[fz] + magnitude[hi] + 1e-30f);
 		}
 #endif
 
-		return (fft_length / 2 - (fz + frac + delta / 2.0f)) / 2.0f / fft_length;
+		return (fft_length / 2 - center) / 2.0f / fft_length;
 	}
 
 	void FreqOffset::Derotate(float f, const CFLOAT32 *src, CFLOAT32 *dst, int len)

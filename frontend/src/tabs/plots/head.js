@@ -16,12 +16,28 @@ const icon = (name) => `<svg class="hc-icon" viewBox="0 0 24 24" aria-hidden="tr
 export const tone = (state) => `var(${COLOR[state] || "--color-text-subtle"})`;
 export const wrong = (state) => state === "degraded" || state === "down";
 
-// written only when it changed, so that what is focused, hovered or about to be clicked stays in place
+// patched in place only when it changed, so focus, hover and Safari scroll position stay put
 const drawn = new WeakMap();
+function patch(a, b) {
+    const next = [...b.childNodes], cur = a.childNodes;
+    for (let i = 0; i < next.length; i++) {
+        const n = next[i], o = cur[i];
+        if (!o) a.appendChild(n);
+        else if (o.nodeType === 3 && n.nodeType === 3) { if (o.nodeValue !== n.nodeValue) o.nodeValue = n.nodeValue; }
+        else if (o.nodeType === 1 && n.nodeType === 1 && o.tagName === n.tagName && o.namespaceURI === n.namespaceURI) {
+            for (const { name } of [...o.attributes]) if (!n.hasAttribute(name)) o.removeAttribute(name);
+            for (const { name, value } of n.attributes) if (o.getAttribute(name) !== value) o.setAttribute(name, value);
+            patch(o, n);
+        } else a.replaceChild(n, o);
+    }
+    while (cur.length > next.length) a.lastChild.remove();
+}
 function put(el, html) {
     if (drawn.get(el) === html) return;
     drawn.set(el, html);
-    el.innerHTML = html;
+    const t = document.createElement("template");
+    t.innerHTML = html;
+    patch(el, t.content);
 }
 
 // opts: state, title, live, label, figures [html, four], aside (html under them),

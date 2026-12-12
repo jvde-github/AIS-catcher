@@ -17,9 +17,11 @@ export function clamp(box, w, h, left, top) {
 }
 
 /* Leans away from `at` along `angle` so the label clears the target's own
-   track, tries the far side when that lands outside, then clamps. */
-function alongCourse(box, w, h, at, distance, angle) {
+   track, tries the other sides when that lands outside or on an `avoid` rect,
+   then clamps on the side that covers the least of them. */
+function alongCourse(box, w, h, at, distance, angle, avoid) {
     let a = angle || 0;
+    let rects = avoid || [];
 
     function candidate(deg) {
         let rad = (deg + 45) * Math.PI / 180;
@@ -31,11 +33,31 @@ function alongCourse(box, w, h, at, distance, angle) {
         };
     }
 
-    let p = candidate(a);
-    if (p.left > box.left + box.width - w || p.left < box.left ||
-        p.top > box.top + box.height - h || p.top < box.top) p = candidate(a + 180);
+    function covered(p) {
+        let area = 0;
+        for (let i = 0; i < rects.length; i++) {
+            let r = rects[i];
+            let x = Math.min(p.left + w, r.right) - Math.max(p.left, r.left);
+            let y = Math.min(p.top + h, r.bottom) - Math.max(p.top, r.top);
+            if (x > 0 && y > 0) area += x * y;
+        }
+        return area;
+    }
 
-    return clamp(box, w, h, p.left, p.top);
+    let dirs = rects.length ? [a, a + 180, a + 90, a - 90] : [a, a + 180];
+    let best = null;
+    let least = Infinity;
+    for (let i = 0; i < dirs.length; i++) {
+        let p = candidate(dirs[i]);
+        let c = clamp(box, w, h, p.left, p.top);
+        let area = covered(c);
+        if (!area && c.left === p.left && c.top === p.top) return p;
+        if (i && area < least) {
+            least = area;
+            best = c;
+        }
+    }
+    return best;
 }
 
 /* Beside `at` on a side with room, centred on it vertically; null when neither side fits. */

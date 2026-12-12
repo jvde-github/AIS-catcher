@@ -97,6 +97,15 @@ function mapFreeBox() {
     return ui.chrome.freeBox(map.getTargetElement());
 }
 
+function mapCardRects() {
+    const parent = map.getTargetElement();
+    const base = parent.getBoundingClientRect();
+    return [...parent.querySelectorAll('.mapcard.visible, #statcard, #replaybar.visible')]
+        .map((el) => el.getBoundingClientRect())
+        .filter((r) => r.width && r.height)
+        .map((r) => ({ left: r.left - base.left, top: r.top - base.top, right: r.right - base.left, bottom: r.bottom - base.top }));
+}
+
 const showTooltipShip = (tooltip, mmsi, pixel, distance, angle = 0) => {
 
     tooltip.innerHTML = mmsi;
@@ -104,7 +113,7 @@ const showTooltipShip = (tooltip, mmsi, pixel, distance, angle = 0) => {
 
     if (pixel) {
         const { offsetWidth: tw, offsetHeight: th } = tooltip;
-        const at = ui.chrome.alongCourse(mapFreeBox(), tw, th, pixel, distance, angle);
+        const at = ui.chrome.alongCourse(mapFreeBox(), tw, th, pixel, distance, angle, mapCardRects());
 
         Object.assign(tooltip.style, {
             left: `${at.left}px`,
