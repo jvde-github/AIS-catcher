@@ -215,16 +215,26 @@ std::string ControlCore::getConfig()
 }
 
 // what the panel shows: the file without what proves the password
-std::string ControlCore::getPanelConfig()
+std::string ControlCore::panelJSON(JSON::Document &doc, bool includeEngine)
 {
-	std::lock_guard<std::mutex> lock(file_mtx);
-	JSON::Document doc = load();
+	// Start and Stop own this switch. Changing it does not invalidate an open editor.
+	if (!includeEngine)
+		doc.root.Remove(AIS::KEY_SETTING_ENGINE);
 	if (JSON::Value *control = doc.root[AIS::KEY_SETTING_CONTROL])
 		if (control->isObject())
 			removeAuth(control->getObject());
 	std::string out;
 	JSON::Serializer serializer(JSON_DICT_SETTING);
 	serializer.stringify(doc.root, out);
+	return out;
+}
+
+std::string ControlCore::getPanelConfig(std::string &revision)
+{
+	std::lock_guard<std::mutex> lock(file_mtx);
+	JSON::Document doc = load();
+	std::string out = panelJSON(doc, true);
+	revision = Util::SHA256::hex(panelJSON(doc, false));
 	return out;
 }
 
@@ -508,7 +518,7 @@ bool ControlCore::allowedPaths(const JSON::JSON &saved, std::string &error)
 	return true;
 }
 
-bool ControlCore::setConfig(const std::string &json, std::string &error)
+bool ControlCore::setConfig(const std::string &json, std::string &revision, std::string &error)
 {
 	std::lock_guard<std::mutex> lock(file_mtx);
 
@@ -524,9 +534,15 @@ bool ControlCore::setConfig(const std::string &json, std::string &error)
 		// the password is changed by /api/password alone, whatever the document says
 		putAuth(doc);
 		// and the engine's switch by Start and Stop: a save keeps what the file has
-		const JSON::Document current = load();
+		JSON::Document current = load();
 		if (const JSON::Value *engine = current.root[AIS::KEY_SETTING_ENGINE])
 			doc.root.Set(AIS::KEY_SETTING_ENGINE, engine->to_string(), doc.pool);
+		// Older clients post without a revision. Compare and write under the same file lock.
+		if (!revision.empty() && revision != Util::SHA256::hex(panelJSON(current, false)))
+		{
+			error = "Configuration changed elsewhere. Reload before saving again.";
+			return false;
+		}
 		JSON::Serializer serializer(JSON_DICT_SETTING);
 		serializer.stringify(doc.root, out);
 	}
@@ -550,6 +566,7 @@ bool ControlCore::setConfig(const std::string &json, std::string &error)
 		return false;
 
 	adopt(doc.root);
+	revision = Util::SHA256::hex(panelJSON(doc, false));
 	config_dirty = true;
 	return true;
 }

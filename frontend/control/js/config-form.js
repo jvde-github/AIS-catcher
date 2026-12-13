@@ -19,7 +19,8 @@ export class ConfigForm {
         if (!this.container) return;
 
         this.editor = registerEditor(config.containerId, () => this.save());
-        this.container.addEventListener('input', e => { if (e.target.classList.contains('invalid')) this.editor.touched(); });
+        this.onInput = e => { if (e.target.classList.contains('invalid')) this.editor.touched(); };
+        this.container.addEventListener('input', this.onInput);
         // settles, never rejects: once the data is drawn or the failure shown
         this.ready = this.load();
     }
@@ -31,10 +32,12 @@ export class ConfigForm {
             el('p', 't-muted', {}, 'Loading...')));
 
         return this.loadData().then(() => {
+            if (this.destroyed) return;
             this.loaded = true;
             this.render();
             this.updateJsonDebug();
         }).catch((e) => {
+            if (this.destroyed) return;
             console.error('Configuration page failed:', e);
             this.container.textContent = '';
             this.container.appendChild(el('div', 't-center sys-empty', {},
@@ -341,6 +344,7 @@ export class ConfigForm {
     }
 
     duplicateItem(index) {
+        flushDebounces();
         const copy = clone(this.data[index]);
         if (copy.description) copy.description += ' (copy)';
         this.data.splice(index + 1, 0, copy);
@@ -352,6 +356,7 @@ export class ConfigForm {
     }
 
     removeItem(index) {
+        flushDebounces();
         const name = this.config.titleOf ? this.config.titleOf(this.data[index], index) : this.outputName(this.data[index]);
         const what = this.config.what || `${this.config.title} output`;
         if (confirm(name ? `Delete the ${what} “${name}”?` : `Are you sure you want to remove this ${this.config.title}?`)) {
@@ -437,6 +442,8 @@ export class ConfigForm {
     }
 
     destroy() {
+        this.destroyed = true;
+        this.container?.removeEventListener('input', this.onInput);
         this.editor?.destroy();
     }
 }

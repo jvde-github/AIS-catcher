@@ -571,33 +571,37 @@ App.notify = (type, message) => bar.show(type, message);
 const systemBody = document.getElementById('system-body');
 const systemModal = document.getElementById('system-modal');
 
-const SYSTEM_TABS = {
-    input: 'Inputs',
-    stations: 'Stations',
-    output: 'Outputs',
-    'output-add': 'Add an output',
-    flow: 'Flow',
-    services: 'Services',
-    places: 'Places',
-    status: 'Status',
-    history: 'Data & history',
-    log: 'Log',
-    config: 'Config file',
-    password: 'Access',
-    about: 'About'
+// Mount once per panel, enter on a tab change, select on every rail click.
+// Pages with a system title appear together in this order under System.
+const PAGES = {
+    stations: { mount: loadStations, editable: true, select(key) {
+        if (key !== undefined) stationsEditor?.select(key);
+    } },
+    input: { mount: loadInputs, editable: true, select(key) {
+        if (inputs?.loaded && Number.isInteger(key) && inputs.selected !== key) {
+            inputs.selected = key;
+            inputs.render();
+        }
+    } },
+    output: { mount: loadOutputs, editable: true, select: () => outputsPage.show(rail.key) },
+    'output-add': { enter: () => renderAddOutput(systemBody.querySelector('#sys-output-add-body'), addOutput) },
+    flow: { mount: loadFlow, editable: true, enter: () => flowPage.load() },
+    services: { mount: loadServices, editable: true, select: key => services.show(key) },
+    places: { mount: loadPlaces },
+    status: { system: 'Status', enter: paintStatusCounts },
+    history: { system: 'Data & history', mount: loadHistory, editable: true },
+    log: { system: 'Log', enter: () => logConsole.scrollToEnd(), select: clearAlerts },
+    config: { system: 'Config file', enter: loadConfigJson },
+    password: { system: 'Access' },
+    about: { system: 'About' }
 };
-// System's pages, in the rail's order
-const SYSTEM_GROUP = ['status', 'history', 'log', 'config', 'password', 'about'];
-const EDITABLE = ['input', 'stations', 'output', 'services', 'history', 'flow'];
+const systemItems = Object.entries(PAGES).filter(([, p]) => p.system).map(([key, p]) => ({ key, label: p.system }));
 
 let currentTab = null;
 let previousTab = 'services';
 const pane = name => systemBody.querySelector(`[data-pane="${name}"]`);
 
 const loaded = new Map();
-function load(tab, make) {
-    if (!loaded.has(tab)) loaded.set(tab, make());
-}
 function unload(tab) {
     loaded.get(tab)?.destroy();
     loaded.delete(tab);
@@ -619,7 +623,7 @@ const rail = createRail(document.getElementById('settings-rail'), {
     sections: railSections,
     // on a phone the page shows in place of the list
     open: (tab, key) => {
-        if (!switchSystemTab(tab) || !showItem(tab, key)) return false;
+        if (!switchSystemTab(tab) || PAGES[tab].select?.(key) === false) return false;
         systemModal.dataset.view = 'page';
         return true;
     },
@@ -694,22 +698,8 @@ function railSections(cfg) {
         { tab: 'flow', label: 'Flow' },
         { tab: 'services', label: 'Services', items: servicesRailItems(cfg, services, { port, add: addServer }) },
         { tab: 'places', label: 'Places' },
-        { tab: 'system', label: 'System', tabs: true, items: SYSTEM_GROUP.map(t => ({ key: t, label: SYSTEM_TABS[t] })) }
+        { tab: 'system', label: 'System', tabs: true, items: systemItems }
     ];
-}
-
-// a page not loaded yet reads the rail's item itself once it loads
-function showItem(tab, key) {
-    if (tab === 'input') {
-        if (inputs?.loaded && Number.isInteger(key) && inputs.selected !== key) { inputs.selected = key; inputs.render(); }
-    } else if (tab === 'stations') {
-        if (key !== undefined) stationsEditor?.select(key);
-    } else if (tab === 'output') {
-        return outputsPage ? outputsPage.show(rail.key) : true;
-    } else if (tab === 'services') {
-        services.show(key);
-    }
-    return true;
 }
 
 function addInput() {
@@ -737,8 +727,8 @@ function confirmDiscardUnsaved(verb) {
 }
 
 function switchSystemTab(tab) {
-    if (!SYSTEM_TABS[tab]) return false;
-    if (tab === 'log') clearAlerts();
+    if (!Object.hasOwn(PAGES, tab)) return false;
+    const page = PAGES[tab];
     if (tab === currentTab) return true;
 
     // discarded edits go with their page; Flow's with the Inputs and Outputs pages it passed them to
@@ -750,25 +740,13 @@ function switchSystemTab(tab) {
     if (currentTab) previousTab = currentTab;
     currentTab = tab;
     const group = systemBody.querySelector('#sys-group');
-    const grouped = SYSTEM_GROUP.includes(tab);
-    group.classList.toggle('hidden', !grouped);
-    if (grouped) group.querySelector('.st-main__title').textContent = SYSTEM_TABS[tab];
+    group.classList.toggle('hidden', !page.system);
+    if (page.system) group.querySelector('.st-main__title').textContent = page.system;
     systemBody.querySelectorAll('.sys-pane').forEach(p => p.classList.toggle('hidden', p.dataset.pane !== tab));
-    systemBody.querySelector('#st-footer').hidden = !EDITABLE.includes(tab);
+    systemBody.querySelector('#st-footer').hidden = !page.editable;
 
-    if (tab === 'input') load(tab, loadInputs);
-    else if (tab === 'stations') load(tab, loadStations);
-    else if (tab === 'output') load(tab, loadOutputs);
-    else if (tab === 'output-add') renderAddOutput(systemBody.querySelector('#sys-output-add-body'), addOutput);
-    else if (tab === 'flow') {
-        load(tab, loadFlow);
-        flowPage.load();
-    } else if (tab === 'services') load(tab, loadServices);
-    else if (tab === 'history') load(tab, loadHistory);
-    else if (tab === 'places') load(tab, loadPlaces);
-    else if (tab === 'status') paintStatusCounts();
-    else if (tab === 'config') loadConfigJson();
-    else if (tab === 'log') logConsole.scrollToEnd();
+    if (page.mount && !loaded.has(tab)) loaded.set(tab, page.mount());
+    page.enter?.();
     return true;
 }
 

@@ -16,7 +16,7 @@ import { closeSearch } from '../search/search-panel.js';
 import { register } from '../../actions.js';
 
 // everything back to the defaults but the tab, the theme and the vessel filter
-function applyDefaultSettings() {
+async function applyDefaultSettings() {
     const { tab, theme, ship_filter } = settings;
     restoreDefaultSettings();
 
@@ -30,8 +30,8 @@ function applyDefaultSettings() {
 
     redraw();
     updateSettingsTab();
+    if (config.panel && Object.keys(config.ui_settings).length && !await clearPanel()) return;
     showNotification("Settings restored to defaults", "success");
-    if (config.panel && Object.keys(config.ui_settings).length) clearPanel();
 }
 
 // ─── the panel ───────────────────────────────────────────────────────────────

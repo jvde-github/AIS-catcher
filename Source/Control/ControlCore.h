@@ -64,8 +64,8 @@ public:
 	std::string placeSettings();
 	bool enablePlaces(std::string &error);
 	std::string getConfig();
-	std::string getPanelConfig();
-	bool setConfig(const std::string &json, std::string &error);
+	std::string getPanelConfig(std::string &revision);
+	bool setConfig(const std::string &json, std::string &revision, std::string &error);
 	bool readLegacyConfig(std::string &content);
 	std::string getDeviceListJSON();
 	std::string getSerialListJSON();
@@ -183,6 +183,7 @@ private:
 					  const std::function<bool(JSON::Document &)> &fn,
 					  std::string *error = nullptr);
 	bool allowedPaths(const JSON::JSON &saved, std::string &error);
+	static std::string panelJSON(JSON::Document &doc, bool includeEngine);
 	static void removeAuth(JSON::JSON &control);
 	void putAuth(JSON::Document &doc);
 };

@@ -674,7 +674,9 @@ void ControlServer::Request(IO::TCPServerConnection &c,
 	{
 		try
 		{
-			Response(c, "application/json", core.getPanelConfig(), IO::Reply(200, accept_gzip));
+			std::string revision;
+			const auto config = core.getPanelConfig(revision);
+			Response(c, "application/json", config, IO::Reply(200, accept_gzip).with("X-Config-Revision: " + revision));
 		}
 		catch (const std::exception &e)
 		{
@@ -684,8 +686,9 @@ void ControlServer::Request(IO::TCPServerConnection &c,
 	else if (path == "/api/config" && r.method == "POST")
 	{
 		std::string error;
-		if (core.setConfig(r.body, error))
-			sendOK(c);
+		auto revision = r.queryParam("revision");
+		if (core.setConfig(r.body, revision, error))
+			sendOK(c, "X-Config-Revision: " + revision);
 		else
 			sendError(c, error);
 	}

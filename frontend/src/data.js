@@ -33,7 +33,7 @@ export function switchFocus(id) {
     focus = Number.isInteger(n) ? n : -1;
     setShipsSince(0);
     tableSince = 0;
-    lastPathFetch = 0;
+    resetTrackCursor();
     setPaths({});
     setPathsFrom(-1);
 }
@@ -318,6 +318,7 @@ export async function fetchPlanes() {
 
 // ─── tracks ──────────────────────────────────────────────────────────────────
 
+let trackGeneration = 0;
 let lastPathFetch = 0;
 let lastFullPathFetch = 0;
 
@@ -330,6 +331,7 @@ export function setTrackCutoff(t) {
 
 // the next fetch asks for the whole window again rather than what came since
 export function resetTrackCursor() {
+    trackGeneration++;
     lastPathFetch = 0;
 }
 
@@ -363,10 +365,11 @@ function mergeTrackPoints(older, newer) {
 }
 
 export async function fetchTracks() {
+    const generation = ++trackGeneration;
     if (markerTracks.size == 0 && settings.show_all_tracks == false) return true;
 
     let newPaths;
-    let isDelta = false;
+    let isDelta = false, fullAt = 0;
     try {
         if (settings.show_all_tracks) {
             // deltas accumulate points the server has pruned, so resync with a full fetch every hour
@@ -375,7 +378,7 @@ export async function fetchTracks() {
             if (!isDelta) {
                 setPathsFrom(trackWindowStart());
                 sinceParam = pathsFrom ? "?since=" + pathsFrom : "";
-                lastFullPathFetch = Date.now();
+                fullAt = Date.now();
             }
             newPaths = await viewed("allpath.json" + sinceParam);
         } else {
@@ -393,7 +396,8 @@ export async function fetchTracks() {
             const got = await Promise.all(parts);
             newPaths = got.includes(null) ? null : Object.assign({}, ...got);
         }
-        if (!newPaths) return false;
+        if (generation !== trackGeneration || !newPaths) return false;
+        if (fullAt) lastFullPathFetch = fullAt;
 
         let maxTs = lastPathFetch;
         for (const mmsi in newPaths)
@@ -414,6 +418,7 @@ export async function fetchTracks() {
             }
         }
     } catch (error) {
+        if (generation !== trackGeneration) return false;
         console.log("Error loading path: " + error);
         if (!isDelta) { setPaths({}); setPathsFrom(-1); }
         lastPathFetch = 0;

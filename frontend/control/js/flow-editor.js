@@ -43,16 +43,19 @@ export function collectOutputs(cfg) {
 
 function inputZones(r) {
     const own = Array.isArray(r.zone) ? r.zone : [];
-    const engines = Array.isArray(r.engines) ? r.engines.flatMap(e => (Array.isArray(e.zone) ? e.zone : [])) : [];
+    const engines = Array.isArray(r.engines) ? r.engines.filter(isActive).flatMap(e => (Array.isArray(e.zone) ? e.zone : [])) : [];
     return [...new Set([...own, ...engines])];
 }
 // whether an output takes an input, as the engine routes
 function routes(o, r) {
     if (o.fixed) return true;
     if (o.liveOnly && !isRadio(r.input)) return false;
-    const zi = inputZones(r);
-    if (o.zones.length) return o.zones.some(z => zi.includes(z));
-    return !zi.length;
+    // A receiver's zones apply to every decoder. Older files can also zone individual engines.
+    const engines = Array.isArray(r.engines) ? r.engines.filter(isActive) : [];
+    const matches = e => o.zones.length
+        ? o.zones.some(z => r.zone?.includes(z) || e.zone?.includes(z))
+        : !r.zone?.length && !e.zone?.length;
+    return engines.length ? engines.some(matches) : matches({}); // default decoder
 }
 export function outputOf(type, item) {
     if (type === 'sharing')

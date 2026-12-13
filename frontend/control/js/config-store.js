@@ -24,19 +24,25 @@ export function setNested(obj, path, val) {
 }
 
 // Shared /api/config fetch: readers reuse one request, each getting its
-// own copy to mutate. Invalidated on save and on every panel open.
+// own copy to mutate. Keep the revision that the editors started from until a save succeeds.
 export const ConfigStore = {
     promise: null,
     // the configuration as last read or saved, never changed in place
     cached: null,
-    fetch(fresh) {
-        if (fresh || !this.promise) {
-            const p = api('/api/config').then(cfg => (this.cached = migrateConfig(cfg)));
+    snapshot() {
+        if (!this.promise) {
+            const p = api('/api/config', { withRevision: true }).then(({ data, revision }) => {
+                const cfg = migrateConfig(data);
+                if (this.promise === p) this.cached = cfg;
+                return { cfg, revision };
+            });
             p.catch(() => { if (this.promise === p) this.promise = null; });
             this.promise = p;
         }
-        return this.promise.then(clone);
+        return this.promise;
     },
+    // after the saves under way: a reader never starts from what one of them replaces
+    fetch() { return this.queue.then(() => this.snapshot()).then(({ cfg }) => clone(cfg)); },
     invalidate() { this.promise = null; },
     // one at a time, so each starts from what the one before wrote
     queue: Promise.resolve(),
@@ -45,16 +51,21 @@ export const ConfigStore = {
         this.queue = run.catch(() => {});
         return run;
     },
-    // a fresh copy, changed by `change` and posted; nothing is written when `change` returns false
+    // a working copy, changed by `change` and posted; nothing is written when `change` returns false
     async write(change) {
         flushDebounces();
-        const cfg = await this.fetch(true);
+        const pending = this.snapshot();
+        const base = await pending;
+        const cfg = clone(base.cfg);
         if (change(cfg) === false) return cfg;
         if (!cfg.config) cfg.config = 'aiscatcher';
         if (!cfg.version) cfg.version = 1;
-        await api('/api/config', { body: cfg });
-        this.invalidate();
-        this.cached = clone(cfg);
+        const saved = clone(cfg);
+        const { revision } = await api('/api/config?revision=' + base.revision, { body: saved, withRevision: true });
+        if (this.promise === pending) {
+            this.cached = saved;
+            this.promise = Promise.resolve({ cfg: saved, revision });
+        }
         return cfg;
     }
 };

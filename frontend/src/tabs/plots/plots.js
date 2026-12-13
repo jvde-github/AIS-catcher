@@ -377,7 +377,7 @@ export async function update() {
 
     document.getElementById("plots").classList.toggle("range-hidden", !!h.range_hidden);
     // the last hour and the one under way, whichever saw more
-    const hours = h.hour && h.hour.stat.length ? h.hour.stat.slice(-2) : [];
+    const hours = h.hour && h.hour.stat.length ? h.hour.stat.slice(0, 2) : [];
     healthLine.render(document.getElementById("ais-status"), health.ais, {
         vessels: hours.length ? Math.max(...hours.map((s) => s.vessels)) : null,
         range: h.range_hidden || !hours.length ? null : Math.max(...hours.map((s) => s.dist)),

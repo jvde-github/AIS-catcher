@@ -2,7 +2,7 @@
 // wrong password. `raw`: the response as it came, a 401 included.
 import { hub } from './hub.js';
 
-export async function api(path, { body, method, login = false, raw = false, headers, ...init } = {}) {
+export async function api(path, { body, method, login = false, raw = false, withRevision = false, headers, ...init } = {}) {
     const json = body !== undefined && typeof body !== 'string';
     let r;
     try {
@@ -20,5 +20,10 @@ export async function api(path, { body, method, login = false, raw = false, head
     const data = await r.json().catch(() => undefined);
     if (!r.ok || data?.status === false) throw new Error(data?.error || `the server answered ${r.status}`);
     if (data === undefined) throw new Error('the server answered with no JSON');
+    if (withRevision) {
+        const revision = r.headers.get('X-Config-Revision');
+        if (!revision) throw new Error('Missing configuration revision. Reload the panel.');
+        return { data, revision };
+    }
     return data;
 }
