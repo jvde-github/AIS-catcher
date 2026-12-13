@@ -326,7 +326,7 @@ import { DEVICE_BLOCKS, deviceOf, isRadio } from './inputs.js';
             '<h2>' + esc(step.title) + '</h2>' +
             '<p class="wz-sub">&copy; 2021-2026 jvde.github@gmail.com</p>' +
             '<p>This wizard sets up a simple receiving station in a few steps: pick an input device and choose where to share your data. ' +
-            'Every step can be skipped and all settings can be changed later under <b>Settings</b>.</p>' +
+            'You can skip any step and make changes later under <b>Configuration</b>.</p>' +
             '<p class="wz-fineprint">AIS-catcher is a research and educational tool provided under the ' +
             '<a href="https://github.com/jvde-github/AIS-catcher/blob/main/LICENSE" target="_blank" rel="noopener">GNU GPL v3 license</a>. ' +
             'It is not reliable for navigation or safety of life or property. Radio reception regulations vary by region; check your local rules before use.</p>' +
