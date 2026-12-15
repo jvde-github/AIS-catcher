@@ -207,6 +207,7 @@ public:
 	Restored restore(const std::string &file);
 	// a viewer backup of the version before the site's: its overall figures and its ships
 	bool importViewerBackup(const std::string &file);
+	void clearVesselCounts();
 	// The backup read when the tracker is made. False when the file must be left as it is.
 	bool open(const std::string &file);
 

@@ -633,6 +633,7 @@ Tracker::Restored Tracker::restore(const std::string &file)
 	if (!db.Load(f))
 	{
 		Warning() << "Tracker: ships could not be restored from " << file;
+		clearVesselCounts();
 		return RESTORED;
 	}
 	if (!events.load(f))
@@ -688,7 +689,20 @@ bool Tracker::importViewerBackup(const std::string &file)
 			return false;
 		}
 	}
-	if (f.peek() != EOF && !db.Load(f))
+	if (f.peek() == EOF)
+		clearVesselCounts();
+	else if (!db.Load(f))
+	{
 		Warning() << "Tracker: ships of the viewer's backup could not be read";
+		clearVesselCounts();
+	}
 	return true;
+}
+
+void Tracker::clearVesselCounts()
+{
+	std::lock_guard<std::mutex> lock(figures_mtx);
+	figures.clearVessels();
+	for (auto &s : station_figures)
+		s.second->clearVessels();
 }

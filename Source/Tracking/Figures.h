@@ -255,6 +255,13 @@ struct Figures : public StreamIn<JSON::JSON>
 	// the session counter starts again with every run, so it is not kept
 	bool save(std::ofstream &f) { return total.Save(f) && second.Save(f) && minute.Save(f) && hour.Save(f) && day.Save(f); }
 	bool load(std::ifstream &f) { return total.Load(f) && second.Load(f) && minute.Load(f) && hour.Load(f) && day.Load(f); }
+	void clearVessels()
+	{
+		second.clearVessels();
+		minute.clearVessels();
+		hour.clearVessels();
+		day.clearVessels();
+	}
 
 	bool saveProfile(std::ofstream &f)
 	{

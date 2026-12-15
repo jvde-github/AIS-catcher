@@ -221,7 +221,7 @@ async function fillFigures(id) {
     // the station's row tells when it was last heard only when the row changes: its health knows it now
     const age = health?.stations?.[id]?.ais.last_msg_age_s;
     set("stationcard_ago", age == null ? "-" : getDeltaTimeVal(age) + " ago");
-    set("stationcard_ships", stat ? count(stat.vessel_count) : "-");
+    set("stationcard_ships", stat ? (stat.vessel_count >= stat.vessel_max ? ">" : "") + count(stat.vessel_count) : "-");
     set("stationcard_messages", stat ? count(stat.session?.count) : "-");
     set("stationcard_rate", stat ? (Number(stat.msg_rate) || 0).toFixed(1) + " msg/s" : "-");
     set("stationcard_furthest", stat?.session?.dist > 0 ? getDistanceVal(stat.session.dist) + " " + getDistanceUnit() : "-");

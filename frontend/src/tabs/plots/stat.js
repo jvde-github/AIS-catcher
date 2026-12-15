@@ -69,7 +69,8 @@ function updateStat(stat, tf) {
     [0, 1, 2, 3].forEach((e) => (cell("channel" + e).textContent = s.channel[e].toLocaleString()));
     cell("count").textContent = s.count.toLocaleString();
     if (!stat.range_hidden) cell("dist").textContent = getDistanceVal(s.dist) + " " + getDistanceUnit();
-    cell("vessel_count").textContent = s.vessels.toLocaleString();
+    const vessels = cell("vessel_count");
+    if (vessels) vessels.textContent = s.vessels.toLocaleString();
     for (const [name, types] of Object.entries(MESSAGES)) cell(name).textContent = types.reduce((n, t) => n + (s.msg[t - 1] || 0), 0).toLocaleString();
 }
 
@@ -183,9 +184,6 @@ export async function update() {
         updateStat(stat, "last_minute");
         updateStat(stat, "last_hour");
         updateStat(stat, "last_day");
-
-        document.getElementById("stat_total_vessel_count").innerText = "-";
-        document.getElementById("stat_session_vessel_count").innerText = stat.vessel_count;
 
         let outputSection = document.getElementById("output_stats");
         if (!outputSection) return;

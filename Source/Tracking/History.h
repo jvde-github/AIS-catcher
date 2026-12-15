@@ -188,10 +188,14 @@ public:
 		}
 		start = 0;
 		end = k - 1;
-
-		// as database is not persistent we cannot combine old and new
-		history[end].stat.clearVessels();
 		return true;
+	}
+
+	// for figures restored without their ships: the slot under way would count its vessels again
+	void clearVessels()
+	{
+		std::lock_guard<std::mutex> l{this->mtx};
+		history[end].stat.clearVessels();
 	}
 
 	// messages a slot over the last N slots up to now, the one under way left out; a quiet slot counts as none
