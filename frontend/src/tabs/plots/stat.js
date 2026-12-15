@@ -12,6 +12,7 @@ import { hasStationChoice } from '../../features/station/station.js';
 import { stationLabel } from '../../core/config.js';
 import { setPageTitle } from '../../panels.js';
 import { fetchHealth } from '../../features/status/health-data.js';
+import { put } from './head.js';
 
 // the statistics of the station looked at, asked every ten seconds at most however often the page refreshes
 let last = null;
@@ -49,10 +50,7 @@ function updateStat(stat, tf) {
     const s = stat[tf], cell = (name) => document.getElementById("stat_" + tf + "_" + name);
     const errors = s.errors || {};
     const errorCount = cell("error_flagged");
-    const icon = document.createElement("i");
-    icon.className = "info_icon";
-    icon.setAttribute("aria-hidden", "true");
-    errorCount.replaceChildren((errors.flagged || 0).toLocaleString(), icon);
+    put(errorCount, `${(errors.flagged || 0).toLocaleString()}<i class="info_icon" aria-hidden="true"></i>`);
     const errorRow = errorCount.parentElement;
     errorRow.onclick = () => showDialogPlain(objectToTableHtml({
         "Errors": (errors.flagged || 0).toLocaleString(),
@@ -74,13 +72,18 @@ function updateStat(stat, tf) {
     for (const [name, types] of Object.entries(MESSAGES)) cell(name).textContent = types.reduce((n, t) => n + (s.msg[t - 1] || 0), 0).toLocaleString();
 }
 
+let shownDevices = null;
+
 function renderDevices(stat) {
     const el = document.getElementById("stat_devices");
     if (!el) return;
     const prod = stat.product || [], vend = stat.vendor || [], ser = stat.serial || [], mod = stat.model || [], rate = stat.sample_rate || [], bw = stat.bandwidth || [], dlab = stat.device_label || [], dst = stat.device_station || [], dup = stat.device_upstream || [];
     const n = Math.max(prod.length, vend.length, ser.length, mod.length, rate.length, dlab.length);
-    el.replaceChildren();
-    for (let i = 0; i < n; i++) {
+    const devices = JSON.stringify([prod, vend, ser, mod, rate, bw, dlab, dst, dup]);
+    const same = devices === shownDevices;
+    shownDevices = devices;
+    if (!same) el.replaceChildren();
+    for (let i = 0; i < n && !same; i++) {
         let name = dlab[i];
         if (!name) {
             name = prod[i] || mod[i] || "Device " + (i + 1);
@@ -137,25 +140,16 @@ export async function update() {
 
         // in bulk....
         const statText = (v) => (Array.isArray(v) ? v.join(", ") : v != null ? v : "");
-        ["os", "hardware", "processor", "build_describe", "build_date", "mode", "station"].forEach(
-            (e) => (document.getElementById("stat_" + e).textContent = statText(e === "station" ? decodeHTMLEntities(stat[e]) : stat[e])),
-        );
+        ["os", "hardware", "processor", "build_describe", "build_date", "mode"].forEach((e) => (document.getElementById("stat_" + e).textContent = statText(stat[e])));
+        const station = sanitizeString(decodeHTMLEntities(stat.station));
+        put(document.getElementById("stat_station"), stat.station_link != "" ? `<a href="${isHttpUrl(stat.station_link) ? sanitizeString(stat.station_link) : "#"}">${station}</a>` : station);
 
         renderDevices(stat);
-
-        if (stat.station_link != "") {
-            const el = document.getElementById("stat_station");
-            el.textContent = "";
-            const a = document.createElement("a");
-            a.href = isHttpUrl(stat.station_link) ? stat.station_link : "#";
-            a.textContent = decodeHTMLEntities(stat.station);
-            el.appendChild(a);
-        }
 
         const statSharingElement = document.getElementById("stat_sharing");
         community.updateSharingState(stat.sharing, stat.sharing_uuid, stat.engine_running);
         const [sharingText, sharingClass] = community.sharingDisplay();
-        statSharingElement.innerHTML = `<a href="${isHttpUrl(stat.sharing_link) ? sanitizeString(stat.sharing_link) : "#"}" target="_blank" class="${sharingClass}">${sharingText}</a>`;
+        put(statSharingElement, `<a href="${isHttpUrl(stat.sharing_link) ? sanitizeString(stat.sharing_link) : "#"}" target="_blank" class="${sharingClass}">${sharingText}</a>`);
 
         document.getElementById("stat_update_time").textContent = Number(refreshIntervalMs / 1000).toFixed(1) + " s";
         let title = document.getElementById("stat_station").textContent;
@@ -216,9 +210,9 @@ export async function update() {
                     html += `<div><span>Dropped</span><span>${s.dropped}</span></div>`;
                 html += "</section>";
             }
-            outputSection.innerHTML = html;
+            put(outputSection, html);
         } else {
-            outputSection.innerHTML = "";
+            put(outputSection, "");
         }
     }
 }

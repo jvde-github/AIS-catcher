@@ -100,6 +100,7 @@ function draw() {
     });
     const values = [...cells.values()], lo = Math.min(...values), hi = Math.max(...values);
 
+    grid.style.minHeight = grid.offsetHeight + "px";
     grid.replaceChildren();
     tips.clear();
     const add = (cls, text = "") => {
@@ -130,6 +131,7 @@ function draw() {
     strip.innerHTML = svg;
     label.innerHTML = `<small>${top}</small>Today<small>${bottom}</small>`;
     label.hidden = strip.hidden = !svg;
+    grid.style.minHeight = "";
     retell();
     sub.textContent = values.length ? `Lighter to darker: ${word(lo)} to ${word(hi)}, by local hour. Line: today${ranged ? ", over the range of the six days before" : svg ? "; the range of the days before shows after three of them" : ""}` : none + " in the last 7 days";
 }

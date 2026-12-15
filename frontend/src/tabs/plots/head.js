@@ -32,7 +32,7 @@ function patch(a, b) {
     }
     while (cur.length > next.length) a.lastChild.remove();
 }
-function put(el, html) {
+export function put(el, html) {
     if (drawn.get(el) === html) return;
     drawn.set(el, html);
     const t = document.createElement("template");
