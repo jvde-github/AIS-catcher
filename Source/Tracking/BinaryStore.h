@@ -100,6 +100,7 @@ public:
 
 		uint64_t key = 0;
 		Item::Kind kind = Item::TEXT;
+		int dac = -1, fi = -1;
 		uint8_t flags = 0;
 		bool fresh = true;
 		std::string label, shapes;
@@ -1050,6 +1051,8 @@ inline void BinaryStore::refresh(std::time_t now)
 				m.fresh ? Marker::NEW : (moved ? Marker::MOVED : Marker::UPDATED);
 			m.fresh = false;
 			m.kind = nw.kind;
+			m.dac = nw.dac;
+			m.fi = nw.fi;
 			m.lat = nw.lat;
 			m.lon = nw.lon;
 			m.label = nw.label;
@@ -1129,6 +1132,8 @@ inline void BinaryStore::writeMarkerRows(JSON::Writer &w, uint64_t since,
 		w.beginObject()
 			.kv("id", id)
 			.kv("kind", (int)m.kind)
+			.kv("dac", m.dac)
+			.kv("fi", m.fi)
 			.kv("flags", (int)m.flags)
 			.kv("seq", (long long)m.seq)
 			.kv("lat", m.lat)

@@ -75,3 +75,9 @@ test("binary: an inland gauge or bridge the server placed leads with its name", 
         ["Bridge: Reichsbruecke (Wien)", "Clearance: 8.02 m ± 7 cm", "River km: 1928.9", "Code: AT00001BRGA119289"]);
     assert.equal(rows(item(25, bridge))[0], "Bridge: AT00001BRGA119289");
 });
+
+test("binary: a bridge and a gauge have their own mark", () => {
+    assert.equal(binary.inlandGlyph({ dac: 200, fi: 25 }), "bridge");
+    assert.equal(binary.inlandGlyph({ dac: 200, fi: 26 }), "level");
+    assert.ok(!binary.inlandGlyph({ dac: 1, fi: 31 }) && !binary.inlandGlyph({ dac: 200, fi: 21 }) && !binary.inlandGlyph(undefined));
+});

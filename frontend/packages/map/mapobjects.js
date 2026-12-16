@@ -22,7 +22,7 @@ import { hasValidCoords } from '@aiscatcher/core/geo.js';
 import * as events from './events.js';
 import * as render from '@aiscatcher/ui/binary.js';
 import { KIND_CAT, CAT_COLORS, AGE_FADE, LAYER_ALPHA, decodeBadge, decorate, tooltipSections, getBinaryMessageList, getBinaryMessageTabs,
-    cardOpen, badgeCanvas, discCanvas, pillCanvas, hatchCanvas, areaRings, ageBucket, isDangerArea, isGroupArea, markerAbout, markerCaption,
+    cardOpen, badgeCanvas, discCanvas, pillCanvas, hatchCanvas, areaRings, ageBucket, isDangerArea, isGroupArea, markerAbout, markerCaption, inlandGlyph,
     messageDialog, kindsOf, glyphsHTML, KIND_LABEL, showsShipBadge } from '@aiscatcher/ui/binary.js';
 import { stationCanvas, stationBadgeCanvas, stationBand, stationStatus } from '@aiscatcher/ui/stations.js';
 
@@ -220,7 +220,7 @@ export function create(host) {
             const ownPill = stack.filter((m) => catOf(m) === 'station').length <= STATION_PILLS;
             for (const o of stack) {
                 const cat = catOf(o);
-                const glyph = o.kind === 10 ? placeGlyph(o) : cat;
+                const glyph = o.kind === 10 ? placeGlyph(o) : inlandGlyph(o) || cat;
                 let slot = cat === 'station' && ownPill ? null : slots.find((s) => s.cat === cat && s.glyph === glyph);
                 if (!slot) slots.push(slot = { cat, glyph, members: [] });
                 slot.members.push(o);
@@ -356,7 +356,7 @@ export function create(host) {
         const isBadge = !!feature.is_associated;
         const cat = ['station', 'port'].includes(feature.binary_cat) || opt.colorClass !== false ? feature.binary_cat : 'data';
         const isPlace = feature.binary_object?.kind === 10;
-        const glyph = isPlace ? placeGlyph(feature.binary_object) : cat;
+        const glyph = isPlace ? placeGlyph(feature.binary_object) : inlandGlyph(feature.binary_object) || cat;
         const label = (!isPlace && !isBadge && cat !== 'station' && cat !== 'port' && opt.idLabels && feature.binary_label) || '';
         const age = feature.binary_age || 0, fade = AGE_FADE[age];
         const highlight = isBadge && opt.display === 'highlight';

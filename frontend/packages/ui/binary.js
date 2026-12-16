@@ -14,6 +14,10 @@ export const KIND_CAT = ['text', 'inland', 'data', 'aton', 'signal', 'zones', 'l
 // count (4b) | newest kind (3b) | age bucket (2b) | binary acknowledgment (1b)
 export const decodeBadge = (v) => ({ count: v & 15, kind: v & 512 ? 9 : (v >> 4) & 7, age: (v >> 7) & 3 });
 
+// Inland AIS gauge levels and bridge clearances have their own mark
+const INLAND_GLYPH = { 24: 'level', 25: 'bridge', 26: 'level' };
+export const inlandGlyph = (o) => o?.dac === 200 && INLAND_GLYPH[o.fi];
+
 // Keep status/receipts available to hovers and dialogs without a vessel badge.
 export const showsShipBadge = (v) => !!v && !(v & 512) && ((v >> 4) & 7) !== 3;
 
@@ -394,19 +398,19 @@ function card(kind, messages, ctx) {
     const sorted = [...messages].sort((a, b) => b.timestamp - a.timestamp);
     const item = sorted[0], m = item.message;
     const label = kind ? kind.label(m, item) : unknownLabel(m, item);
-    const cat = kind ? kind.cat : 'data';
+    const cat = kind ? kind.cat : 'data', glyph = inlandGlyph(item) || cat;
     const tag = ctx && ctx.tag && ctx.tag !== label ? `<span class="msg-tag">${text(ctx.tag)}</span>` : '';
     const tone = toneOf(cat, item), what = `<span class="msg-kind">${dirIcon(item, ctx)}${label}</span>`;
     // in a hover over its vessel: the kind's mark, what it is and one line of it, and how many more stand behind;
     // a message of words leads with its words
     if (ctx && ctx.brief) {
         const line = summaryOf(kind, m), words = cat === 'safety' || cat === 'text';
-        return `<div class="meteo-tooltip msg-brief${tone}">${glyphImg(cat, true, tone)}<div class="msg-lines"><div class="msg-title${words ? ' msg-said' : ''}">${words ? line : what}</div>` +
+        return `<div class="meteo-tooltip msg-brief${tone}">${glyphImg(glyph, true, tone)}<div class="msg-lines"><div class="msg-title${words ? ' msg-said' : ''}">${words ? line : what}</div>` +
             `<div class="msg-sub">${words ? what : line}</div></div>${ctx.more > 0 ? `<span class="msg-tag">+${ctx.more}</span>` : ''}</div>`;
     }
     // the time ends the head, unless a tag says there what the object is on the map
     return cardOpen(tone) +
-        meteoHeader(label + (ctx?.acknowledged?.has(item) ? ' <span class="msg-acknowledged" role="img" aria-label="Reception acknowledged" title="Reception acknowledged by AIS equipment; does not indicate that a person read it">&#10003;</span>' : ''), dirIcon(item, ctx), cat,
+        meteoHeader(label + (ctx?.acknowledged?.has(item) ? ' <span class="msg-acknowledged" role="img" aria-label="Reception acknowledged" title="Reception acknowledged by AIS equipment; does not indicate that a person read it">&#10003;</span>' : ''), dirIcon(item, ctx), glyph,
             tag || `<time class="msg-tag">${item.formattedTime}</time>`, !!(ctx && ctx.mmsi), tone) +
         (ctx && ctx.source ? `<div class="msg-source">${ctx.source}</div>` : '') +
         (kind ? kind.rows(m) : '') + footLine(item, tag ? item.formattedTime : '') + routeLine(item, ctx) + '</div>';
@@ -621,6 +625,35 @@ export function kindGlyph(ctx, cat, x, y, s) {
         ctx.restore();
         break;
     }
+    case 'bridge': {
+        ctx.beginPath();
+        ctx.moveTo(x - s * 1.05, y - s * .7);
+        ctx.lineTo(x + s * 1.05, y - s * .7);
+        ctx.lineTo(x + s * 1.05, y + s * .75);
+        ctx.lineTo(x + s * .68, y + s * .75);
+        ctx.ellipse(x, y + s * .75, s * .68, s * 1.05, 0, 0, Math.PI, true);
+        ctx.lineTo(x - s * 1.05, y + s * .75);
+        ctx.closePath();
+        ctx.fill();
+        break;
+    }
+    case 'level': {
+        // a wedge standing on the water surface
+        ctx.beginPath();
+        ctx.moveTo(x - s * .62, y - s * .95);
+        ctx.lineTo(x + s * .62, y - s * .95);
+        ctx.lineTo(x, y - s * .05);
+        ctx.closePath();
+        ctx.fill();
+        ctx.lineWidth = Math.max(1, s * .24);
+        ctx.beginPath();
+        for (const [w, dy] of [[1, .15], [.6, .58], [.22, 1]]) {
+            ctx.moveTo(x - s * w, y + s * dy);
+            ctx.lineTo(x + s * w, y + s * dy);
+        }
+        ctx.stroke();
+        break;
+    }
     case 'data': {
         // a thermometer: the tube with its rounded top, the bulb, the column inside
         const w = s * .55, top = y - s * .95, bulb = y + s * .5, r = s * .45;
@@ -748,7 +781,7 @@ export function markerAbout(o, shipLabel) {
 // a marker's hover card before its messages are fetched: what it is, who sent it, and when
 export function markerCaption(o, ref, shipLabel) {
     const cat = KIND_CAT[o.kind] || 'data', about = markerAbout(o, shipLabel);
-    return cardOpen() + meteoHeader(text(about.tag), '', cat) + (about.source ? `<div class="msg-source">${about.source}</div>` : '') +
+    return cardOpen() + meteoHeader(text(about.tag), '', inlandGlyph(o) || cat) + (about.source ? `<div class="msg-source">${about.source}</div>` : '') +
         `<div class="msg-foot">${ageText(o.t, ref)} &middot; ${formatTime(o.t)}</div></div>`;
 }
 
