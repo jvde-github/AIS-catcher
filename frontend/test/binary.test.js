@@ -57,3 +57,21 @@ test("binary: a message no kind claims is captioned by its id, or by its type wh
     const app = binary.decorate({ key: 6, seq: 6, type: 8, dac: 235, fi: 10, timestamp: 6, first: 6, count: 1, ttl: 2700, sender: 111, anchor: 0, message: { mmsi: 111 } });
     assert.ok(binary.getBinaryMessageList([app], {}).includes("DAC 235, FI 10"));
 });
+
+test("binary: an inland gauge or bridge the server placed leads with its name", () => {
+    const item = (fi, message) => binary.decorate({
+        key: fi, seq: fi, type: 8, dac: 200, fi, timestamp: 100, first: 100, count: 1, ttl: 2700, sender: 2039121,
+        message: { mmsi: 2039121, dac: 200, fid: fi, un_country: "AT", ...message },
+    });
+    const rows = (msg) => {
+        document.body.innerHTML = binary.tooltipSections([msg]);
+        return [...document.querySelectorAll(".msg-row")].map((r) => `${r.querySelector("span").textContent}: ${r.querySelector("b").textContent}`);
+    };
+    assert.deepEqual(rows(item(26, { gauge1_id: 7, gauge1_reference: 0, gauge1_level: 309, name: "Wildungsmauer" })),
+        ["Name: Wildungsmauer", "Gauge 7: 3.09 m", "Country: AT"]);
+    assert.deepEqual(rows(item(26, { gauge2_id: 19, gauge2_reference: 0, gauge2_level: 84 })), ["Gauge 19: 84 cm", "Country: AT"]);
+    const bridge = { object_id: "AT00001BRGA119289", fairway_hectometre: 19289, bridge_clearance: 802, clearance_accuracy: 7 };
+    assert.deepEqual(rows(item(25, { ...bridge, name: "Reichsbruecke (Wien)" })),
+        ["Bridge: Reichsbruecke (Wien)", "Clearance: 8.02 m ± 7 cm", "River km: 1928.9", "Code: AT00001BRGA119289"]);
+    assert.equal(rows(item(25, bridge))[0], "Bridge: AT00001BRGA119289");
+});

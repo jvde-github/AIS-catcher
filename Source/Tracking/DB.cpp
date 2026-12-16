@@ -1064,8 +1064,8 @@ void DB::Receive(const JSON::JSON *data, int len, TAG &tag)
 	if (!copy && (type == 6 || type == 7 || type == 8 || type == 12 ||
 				  type == 13 || type == 14 || type == 23))
 	{
-		const int recipients = (type == 7 || type == 13) ? 4 : 1;
-		for (int i = 0; i < recipients; ++i)
+		const int parts = BinaryStore::parts(data[0]);
+		for (int i = 0; i < parts; ++i)
 		{
 			int h = binary.process(data[0], ship.lat, ship.lon, i);
 			if (h >= 0)

@@ -215,6 +215,7 @@
     <ClInclude Include="..\Source\Tracking\PlaceCatalogue.h" />
     <ClInclude Include="..\Source\Tracking\PlaceGeometry.h" />
     <ClInclude Include="..\Source\Tracking\PlaceMarkers.h" />
+    <ClInclude Include="..\Source\Tracking\RisIndex.h" />
     <ClInclude Include="..\Source\Tracking\PositionCheck.h" />
     <ClInclude Include="..\Source\Tracking\RelationshipIndex.h" />
     <ClInclude Include="..\Source\Tracking\Rest.h" />

@@ -116,12 +116,13 @@ const GAUGE_REFERENCES = ['', 'reference 1', 'reference 2', 'reference 3', 'zero
 const gaugeRow = (n) => [(m) => `Gauge ${m[`gauge${n}_id`]}`, (m) => m[`gauge${n}_id`] != null && m[`gauge${n}_level`] != null &&
     cm(m[`gauge${n}_level`]) + (GAUGE_REFERENCES[m[`gauge${n}_reference`]] ? ` (${GAUGE_REFERENCES[m[`gauge${n}_reference`]]})` : '')];
 const CLEARANCE_ROWS = [
-    ['Bridge', (m) => m.object_id && text(m.object_id)],
-    ['River km', (m) => m.fairway_hectometre != null && (m.fairway_hectometre / 10).toFixed(1)],
+    ['Bridge', (m) => (m.name || m.object_id) && text(m.name || m.object_id)],
     ['Clearance', (m) => m.bridge_clearance != null && cm(m.bridge_clearance) + (m.clearance_accuracy ? ` &plusmn; ${m.clearance_accuracy} cm` : '')],
     ['Measured', (m) => m.measurement_age != null && (m.measurement_age < 120 ? `${m.measurement_age} min ago` : `${Math.round(m.measurement_age / 60)} h ago`)],
+    ['River km', (m) => m.fairway_hectometre != null && (m.fairway_hectometre / 10).toFixed(1)],
+    ['Code', (m) => m.name && m.object_id && text(m.object_id)],
 ];
-const LEVEL_ROWS = [['Country', (m) => m.un_country && text(m.un_country)], ...[1, 2, 3, 4].map(gaugeRow)];
+const LEVEL_ROWS = [['Name', (m) => m.name && text(m.name)], ...[1, 2, 3, 4].map(gaugeRow), ['Country', (m) => m.un_country && text(m.un_country)]];
 
 const SIGNAL_STATES = ['not available', 'emergency: all vessels stop or divert', 'vessels shall not proceed',
     'vessels may proceed, one-way traffic', 'vessels may proceed, two-way traffic', 'proceed only on specific orders'];

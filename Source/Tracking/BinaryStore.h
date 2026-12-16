@@ -29,6 +29,7 @@
 #include "Common.h"
 #include "JSON.h"
 #include "Keys.h"
+#include "RisIndex.h"
 #include "SlotTable.h"
 #include "Writer.h"
 
@@ -134,9 +135,19 @@ public:
 		// an item can put two ships on record: its owner and its transmitter
 		owners.setup(2 * capacity, 4 * capacity + 1);
 	}
+	// the items a message can make: one per acknowledged recipient, one per gauge of an inland water level
+	static int parts(const JSON::JSON &data)
+	{
+		if (isAck(((const AIS::Message *)data.binary)->type()))
+			return 4;
+		const JSON::Value *dac = data[AIS::KEY_DAC], *fid = data[AIS::KEY_FID];
+		if (!dac || !fid || dac->getInt() != 200)
+			return 1;
+		return fid->getInt() == 24 ? 4 : fid->getInt() == 26 ? 3 : 1;
+	}
 	// returns the item's slot, or -1 when the message made no item
 	int process(const JSON::JSON &data, FLOAT32 sender_lat, FLOAT32 sender_lon,
-				int ack_index = 0);
+				int part = 0);
 
 	// An item without a marker badges on its addressee when `known` (in the table), else on its sender;
 	// a report on its own transmitter always badges on the sender.
@@ -278,9 +289,10 @@ private:
 		BK_LOCK
 	};
 
-	static KeyKind classify(int &key, float &scale)
+	static KeyKind classify(int &key, float &scale, int &gauge)
 	{
 		scale = 1;
+		gauge = 0;
 		switch (key)
 		{
 		case AIS::KEY_WIND_SPEED_AVG:
@@ -344,17 +356,25 @@ private:
 		case AIS::KEY_BRIDGE_CLEARANCE:
 		case AIS::KEY_CLEARANCE_ACCURACY:
 		case AIS::KEY_MEASUREMENT_AGE:
+			return BK_VALUE;
 		case AIS::KEY_GAUGE1_ID:
 		case AIS::KEY_GAUGE1_LEVEL:
 		case AIS::KEY_GAUGE1_REFERENCE:
+			gauge = 1;
+			return BK_VALUE;
 		case AIS::KEY_GAUGE2_ID:
 		case AIS::KEY_GAUGE2_LEVEL:
 		case AIS::KEY_GAUGE2_REFERENCE:
+			gauge = 2;
+			return BK_VALUE;
 		case AIS::KEY_GAUGE3_ID:
 		case AIS::KEY_GAUGE3_LEVEL:
 		case AIS::KEY_GAUGE3_REFERENCE:
+			gauge = 3;
+			return BK_VALUE;
 		case AIS::KEY_GAUGE4_ID:
 		case AIS::KEY_GAUGE4_LEVEL:
+			gauge = 4;
 			return BK_VALUE;
 		case AIS::KEY_DAC:
 		case AIS::KEY_FID:
@@ -605,7 +625,7 @@ private:
 };
 
 inline int BinaryStore::process(const JSON::JSON &data, FLOAT32 sender_lat,
-								FLOAT32 sender_lon, int ack_index)
+								FLOAT32 sender_lon, int part)
 {
 	const AIS::Message *msg = (AIS::Message *)data.binary;
 	int type = msg->type();
@@ -614,8 +634,8 @@ inline int BinaryStore::process(const JSON::JSON &data, FLOAT32 sender_lat,
 		return -1;
 
 	const bool ack = isAck(type);
-	const int offset = 40 + 32 * ack_index;
-	if (ack && (ack_index < 0 || ack_index > 3 ||
+	const int offset = 40 + 32 * part;
+	if (ack && (part < 0 || part > 3 ||
 				msg->getLength() < offset + 32 || !msg->getUint(offset, 30)))
 		return -1;
 	Item item;
@@ -623,8 +643,9 @@ inline int BinaryStore::process(const JSON::JSON &data, FLOAT32 sender_lat,
 		item.anchor = msg->getUint(offset, 30);
 	item.type = type;
 	item.mmsi = msg->mmsi();
-	std::string name, object;
-	int linkage = 0;
+	std::string name, country, code;
+	int linkage = 0, gauge = 0, reference = 0;
+	const RisIndex::Object *at = nullptr;
 	KeyKind best = BK_SKIP;
 	// a rectangle's corners, for the areas that come as two points (type 23)
 	FLOAT32 ne_lat = LAT_UNDEFINED, ne_lon = LON_UNDEFINED,
@@ -638,8 +659,9 @@ inline int BinaryStore::process(const JSON::JSON &data, FLOAT32 sender_lat,
 			const JSON::Value &val = p.Get();
 			int key = p.Key();
 			float scale;
-			KeyKind k = classify(key, scale);
-			if (k == BK_SKIP)
+			int of;
+			KeyKind k = classify(key, scale, of);
+			if (k == BK_SKIP || (of && of != part + 1))
 				continue;
 			if (key == AIS::KEY_TEXT && val.isString())
 			{
@@ -718,17 +740,23 @@ inline int BinaryStore::process(const JSON::JSON &data, FLOAT32 sender_lat,
 				break;
 			// an inland reading is identified by the object it names
 			case AIS::KEY_UN_COUNTRY:
-			case AIS::KEY_OBJECT_CODE:
 				if (val.isString())
-					object += val.getString() + ' ';
+					country = val.getString();
 				break;
-			case AIS::KEY_FAIRWAY_SECTION:
-			case AIS::KEY_FAIRWAY_HECTOMETRE:
+			case AIS::KEY_OBJECT_ID:
+				if (val.isString())
+					code = val.getString();
+				break;
 			case AIS::KEY_GAUGE1_ID:
 			case AIS::KEY_GAUGE2_ID:
 			case AIS::KEY_GAUGE3_ID:
 			case AIS::KEY_GAUGE4_ID:
-				object += std::to_string(val.getInt()) + ' ';
+				gauge = (int)val.getInt();
+				break;
+			case AIS::KEY_GAUGE1_REFERENCE:
+			case AIS::KEY_GAUGE2_REFERENCE:
+			case AIS::KEY_GAUGE3_REFERENCE:
+				reference = (int)val.getInt();
 				break;
 			case AIS::KEY_AREA_NOTICE_TYPE:
 				item.atype = val.getInt();
@@ -746,6 +774,19 @@ inline int BinaryStore::process(const JSON::JSON &data, FLOAT32 sender_lat,
 			else if (val.isFloat() || val.isInt())
 				w.kv(jkey, (double)(val.getFloat() * scale));
 		}
+		if (gauge)
+		{
+			char number[16];
+			snprintf(number, sizeof(number), "G%04d", gauge);
+			code = country + number;
+		}
+		at = RisIndex::find(code);
+		if (at)
+		{
+			item.lat = at->lat;
+			item.lon = at->lon;
+			w.kv("lat", at->lat).kv("lon", at->lon).kv("name", at->name);
+		}
 		if (ack)
 		{
 			// One retained record per acknowledged recipient/sequence pair. This
@@ -758,8 +799,9 @@ inline int BinaryStore::process(const JSON::JSON &data, FLOAT32 sender_lat,
 	}
 	if (best < BK_TEXT)
 		return -1;
-	if (name.empty() && item.dac == 200 && (item.fi == 24 || item.fi == 25 || item.fi == 26))
-		name = object;
+	// a gauge can report against more than one reference level
+	if (name.empty() && !code.empty())
+		name = code + char('0' + reference);
 
 	item.kind = (Item::Kind)(best - BK_TEXT);
 	// safety-related messages (12, 14) are their own kind
@@ -825,6 +867,9 @@ inline int BinaryStore::process(const JSON::JSON &data, FLOAT32 sender_lat,
 						 ? ""
 						 : item.label.substr(a, std::min<size_t>(z - a + 1, 16));
 	}
+	// a bridge or gauge goes by its whole name: nearby ones differ only at the end
+	if (at)
+		item.label = at->name;
 
 	std::time_t now = msg->getRxTimeUnix();
 	int h = items.find(item.key);
