@@ -228,6 +228,9 @@ export function loadSettingsFromURL() {
         }
     }
 
+    // an overlay is in the list once, also when the address names one that is saved already
+    if (Array.isArray(settings.map_overlay)) settings.map_overlay = [...new Set(settings.map_overlay)];
+
     convertStringSettingsToActual();
     if (urlParams.has("dark_mode") && !urlParams.has("theme")) settings.theme = settings.dark_mode ? "dark" : "light";
 }
