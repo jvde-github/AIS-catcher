@@ -168,7 +168,7 @@ namespace IO
 	{
 		c.close_after_send = !request.keep_alive;
 		// HEAD is GET without the body; ResponseRaw suppresses it
-		c.head_request = request.method == "HEAD";
+		c.head_request = request.head = request.method == "HEAD";
 		if (c.head_request)
 			request.method = "GET";
 
@@ -402,6 +402,10 @@ namespace IO
 			{
 				r.origin = value;
 			}
+			else if (key == "RANGE")
+			{
+				r.range = value;
+			}
 			else if (key == "FORWARDED" || key == "X-REAL-IP" || key.compare(0, 12, "X-FORWARDED-") == 0)
 			{
 				r.forwarded = true;
@@ -503,6 +507,8 @@ namespace IO
 		{
 		case 204:
 			return "No Content";
+		case 206:
+			return "Partial Content";
 		case 400:
 			return "Bad Request";
 		case 401:
@@ -517,6 +523,8 @@ namespace IO
 			return "Request Timeout";
 		case 413:
 			return "Content Too Large";
+		case 416:
+			return "Range Not Satisfiable";
 		case 429:
 			return "Too Many Requests";
 		case 431:
@@ -606,8 +614,10 @@ namespace IO
 			header += "\r\nCache-Control: private, no-store, max-age=0, s-maxage=0";
 		}
 
+		// a HEAD may be answered with the length of what a GET would not send whole
+		const bool length_given = c.head_request && reply.header.find("Content-Length:") != std::string::npos;
 		header += std::string("\r\nConnection: ") + (c.close_after_send ? "close" : "keep-alive") +
-				  "\r\nContent-Length: " + std::to_string(len) + "\r\n\r\n";
+				  (length_given ? "" : "\r\nContent-Length: " + std::to_string(len)) + "\r\n\r\n";
 
 		if (!Send(c, header.c_str(), header.length()))
 		{

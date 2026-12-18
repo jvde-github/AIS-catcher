@@ -41,6 +41,10 @@ namespace Services
 		std::string method, path, query, body;
 		// the Authorization, Origin and Host headers, and the client's numeric address
 		std::string authorization, origin, host, peer;
+		// the Range header, empty when the whole of something is asked for
+		std::string range;
+		// a HEAD: the answer's body is not sent
+		bool head = false;
 		// what it may read, as the server admitted it: ApiKey's DATA and SYSTEM
 		int scopes = 0;
 		// the owner of this machine's stations, who may read the range figures of one that keeps its position home

@@ -132,6 +132,10 @@ namespace IO
 		std::string cookie;
 		std::string host;
 		std::string origin;
+		// the Range header as sent, for a service that serves part of a file
+		std::string range;
+		// a HEAD, which a service gets as a GET whose body is not sent
+		bool head = false;
 		std::string forwarded_host;
 		// the client a proxy on this machine forwards for: the last address of X-Forwarded-For, the one the
 		// proxy added (the client can make up those before it), or X-Real-IP without one

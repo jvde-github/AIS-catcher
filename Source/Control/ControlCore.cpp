@@ -318,6 +318,7 @@ static void pathValues(const JSON::Value &v, PathValues &out)
 			case AIS::KEY_SETTING_FSTILES:
 			case AIS::KEY_SETTING_MBOVERLAY:
 			case AIS::KEY_SETTING_FSOVERLAY:
+			case AIS::KEY_SETTING_PMTILES:
 			case AIS::KEY_SETTING_FILE:
 			case AIS::KEY_SETTING_CERT:
 			case AIS::KEY_SETTING_KEY:
@@ -486,6 +487,11 @@ bool ControlCore::allowedPaths(const JSON::JSON &saved, std::string &error)
 		if (v.first == AIS::KEY_SETTING_PLUGIN && !hasExtension(v.second, ".js") && !hasExtension(v.second, ".pjs"))
 		{
 			error = quoted + " is not a .js or .pjs file.";
+			return false;
+		}
+		if (v.first == AIS::KEY_SETTING_PMTILES && !hasExtension(v.second, ".pmtiles"))
+		{
+			error = quoted + " is not a .pmtiles file.";
 			return false;
 		}
 		// the tracking file and an output's file as their reader finds them, which may be the working folder's;

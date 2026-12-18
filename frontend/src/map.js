@@ -11,6 +11,7 @@ import OSMSource from 'ol/source/OSM';
 import XYZSource from 'ol/source/XYZ';
 import TileWMSSource from 'ol/source/TileWMS';
 import VectorSource from 'ol/source/Vector';
+import { PMTilesVectorSource, PMTilesRasterSource } from 'ol-pmtiles';
 import TileGrid from 'ol/tilegrid/TileGrid';
 import Point from 'ol/geom/Point';
 import LineString from 'ol/geom/LineString';
@@ -39,7 +40,8 @@ export const ol = {
     View: OlView,
     Feature: OlFeature,
     layer: { Tile: TileLayer, Vector: VectorLayer, VectorTile: VectorTileLayer },
-    source: { OSM: OSMSource, XYZ: XYZSource, TileWMS: TileWMSSource, Vector: VectorSource },
+    // PMTiles: one archive file read in byte ranges, which this server gives from its pmtiles setting
+    source: { OSM: OSMSource, XYZ: XYZSource, TileWMS: TileWMSSource, Vector: VectorSource, PMTilesVector: PMTilesVectorSource, PMTilesRaster: PMTilesRasterSource },
     tilegrid: { TileGrid },
     geom: { Point, LineString, Polygon, Circle: CircleGeom },
     style: { Style, Stroke, Fill, Icon, Circle: CircleStyle, Text },

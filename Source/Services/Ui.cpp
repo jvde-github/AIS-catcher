@@ -32,7 +32,9 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <fstream>
 #include <sstream>
+#include <sys/stat.h>
 
 namespace Services
 {
@@ -50,6 +52,33 @@ namespace Services
 		long long replayLookback(long long lookback)
 		{
 			return lookback < 0 || lookback > MAX_REPLAY_LOOKBACK ? 0 : lookback;
+		}
+
+		// the most of an archive one answer carries: several times a large tile, and a quarter of what a
+		// connection may hold unsent
+		const long long ARCHIVE_PART_MAX = IO::Limits::BUFFER / 4;
+
+		// a Range header of "bytes=A-B", "bytes=A-" or "bytes=-N", one range only, as the first and last byte within `size`
+		bool byteRange(const std::string &header, long long size, long long &from, long long &to)
+		{
+			const std::size_t dash = header.find('-');
+			if (dash == std::string::npos)
+				return false;
+			const std::string first = header.substr(6, dash - 6), last = header.substr(dash + 1);
+			long long count = 0, end = size - 1;
+			if (first.empty())
+			{
+				// the last N bytes
+				if (!Util::Parse::Digits(last, count) || count == 0)
+					return false;
+				from = count < size ? size - count : 0;
+				to = size - 1;
+				return true;
+			}
+			if (!Util::Parse::Digits(first, from) || (!last.empty() && !Util::Parse::Digits(last, end)))
+				return false;
+			to = end < size ? end : size - 1;
+			return from <= to;
 		}
 
 		long long toInt(const std::string &s, long long def = 0)
@@ -94,6 +123,7 @@ namespace Services
 		openTiles(options.mboverlay, true, true);
 		openTiles(options.fstiles, false, false);
 		openTiles(options.fsoverlay, true, false);
+		openArchives(options.pmtiles);
 	}
 
 	// comma-separated paths; a layer is named by a hash of its path, so its name stays across restarts
@@ -127,6 +157,93 @@ namespace Services
 				maps.push_back({source, overlay});
 			}
 		}
+	}
+
+	// an archive is served under its file name
+	void Ui::openArchives(const std::vector<std::string> &paths)
+	{
+		for (const auto &path : paths)
+		{
+			const std::string name = path.substr(path.find_last_of("/\\") + 1);
+			char magic[7] = {};
+			std::ifstream file(path, std::ios::binary);
+			if (!file.read(magic, sizeof magic) || std::string(magic, sizeof magic) != "PMTiles")
+			{
+				Error() << "Not a readable PMTiles archive: " << path;
+				continue;
+			}
+			if (archives.count(name))
+			{
+				Error() << "A PMTiles archive named " << name << " is served already, ignored: " << path;
+				continue;
+			}
+			archives[name] = path;
+			Info() << "Server: PMTiles archive " << path << " at pmtiles/" << name;
+		}
+	}
+
+	// "/pmtiles/<file name>": the bytes its Range header asks for. A reader takes an archive a tile or a
+	// directory at a time, so one answer is capped, and more than that at once is refused: a reader does
+	// not notice an answer cut short.
+	bool Ui::archive(const Request &request, Response &response)
+	{
+		const std::string name = Util::Parse::PercentDecode(request.path.substr(9));
+		response.type = "text/plain";
+		std::ifstream file;
+		const auto known = archives.find(name);
+		if (known != archives.end())
+			file.open(known->second, std::ios::binary);
+		if (!file.is_open())
+		{
+			response.status = 404;
+			response.body = "No such archive";
+			return true;
+		}
+		file.seekg(0, std::ios::end);
+		const long long size = (long long)file.tellg();
+		// a range in another unit is no range at all
+		std::string unit = request.range.substr(0, 6);
+		Util::Convert::toUpper(unit);
+		const bool ranged = unit == "BYTES=";
+		long long from = 0, to = size - 1;
+		response.header = "Accept-Ranges: bytes";
+		// what a reader holds of an archive is void once the file is replaced: the tag tells it
+		struct stat changed;
+		if (stat(known->second.c_str(), &changed) == 0)
+			response.header += "\r\nETag: \"" + std::to_string((long long)changed.st_mtime) + "-" + std::to_string(size) + "\"";
+		const bool exists = size > 0 && (!ranged || byteRange(request.range, size, from, to));
+		// a HEAD without a range asks for the size, which is told whatever the cap
+		if (exists && request.head && !ranged)
+		{
+			response.type = "application/octet-stream";
+			response.header += "\r\nContent-Length: " + std::to_string(size);
+			return true;
+		}
+		if (!exists || to - from >= ARCHIVE_PART_MAX)
+		{
+			response.status = 416;
+			response.header += "\r\nContent-Range: bytes */" + std::to_string(size < 0 ? 0 : size);
+			response.body = exists ? "Too much at once: ask for a byte range of at most " + std::to_string(ARCHIVE_PART_MAX) + " bytes" : "No such byte range";
+			return true;
+		}
+		// a new buffer, so a large part is not kept after a small one
+		std::string((std::size_t)(to - from + 1), '\0').swap(archive_part);
+		file.seekg(from);
+		if (!file.read(&archive_part[0], (std::streamsize)archive_part.size()))
+		{
+			response.status = 500;
+			response.body = "Archive could not be read";
+			return true;
+		}
+		if (ranged)
+		{
+			response.status = 206;
+			response.header += "\r\nContent-Range: bytes " + std::to_string(from) + "-" + std::to_string(to) + "/" + std::to_string(size);
+		}
+		response.type = "application/octet-stream";
+		response.raw = archive_part.data();
+		response.raw_size = archive_part.size();
+		return true;
 	}
 
 	// "/tiles/<layer>/<z>/<x>/<y>"
@@ -206,6 +323,8 @@ namespace Services
 		}
 		if (request.path.compare(0, 7, "/tiles/") == 0)
 			return tile(request.path, response);
+		if (request.path.compare(0, 9, "/pmtiles/") == 0)
+			return archive(request, response);
 		if (request.path.compare(0, 5, "/api/") == 0 || request.path == "/ships.json" || request.path == "/stat.json")
 		{
 			const bool answered = viewerData(request, response);

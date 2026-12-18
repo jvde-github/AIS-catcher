@@ -174,6 +174,7 @@ namespace
 		case AIS::KEY_SETTING_MBOVERLAY: addEach(arg, o.mboverlay); break;
 		case AIS::KEY_SETTING_FSTILES: addEach(arg, o.fstiles); break;
 		case AIS::KEY_SETTING_FSOVERLAY: addEach(arg, o.fsoverlay); break;
+		case AIS::KEY_SETTING_PMTILES: addEach(arg, o.pmtiles); break;
 		case AIS::KEY_SETTING_PLUGIN: addEach(arg, o.plugins); break;
 		case AIS::KEY_SETTING_STYLE: addEach(arg, o.styles); break;
 		case AIS::KEY_SETTING_PLUGIN_DIR: addEach(arg, o.plugin_dirs); break;

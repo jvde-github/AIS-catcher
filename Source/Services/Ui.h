@@ -19,6 +19,7 @@
 #pragma once
 
 #include <functional>
+#include <map>
 #include <vector>
 
 #include "Http.h"
@@ -60,6 +61,12 @@ namespace Services
 		bool drawnStation(const std::vector<int> &focus, StationRegistry::Station &at);
 		void openTiles(const std::vector<std::string> &lists, bool overlay, bool mbtiles);
 		bool tile(const std::string &path, Response &response);
+		// PMTiles archives by the file name in their address, read by a plugin in byte ranges
+		std::map<std::string, std::string> archives;
+		// the part last sent: its response points into it
+		std::string archive_part;
+		void openArchives(const std::vector<std::string> &paths);
+		bool archive(const Request &request, Response &response);
 
 		// what the page needs to know before its first request
 		std::string pageConfig(bool versioned = true, bool panel = false);

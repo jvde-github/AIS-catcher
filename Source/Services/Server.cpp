@@ -284,6 +284,8 @@ namespace Services
 		request.body = r.body;
 		request.authorization = r.authorization;
 		request.origin = r.origin;
+		request.range = r.range;
+		request.head = r.head;
 		request.host = r.host;
 		request.peer = r.peer;
 		request.local = r.local;

@@ -48,14 +48,14 @@ struct ViewerOptions
 	std::string ui_settings;
 	bool realtime = false, log = false, decoder = false, replay = true, msg = false;
 	bool managed = false;
-	std::vector<std::string> mbtiles, mboverlay, fstiles, fsoverlay, plugins, styles, plugin_dirs;
+	std::vector<std::string> mbtiles, mboverlay, fstiles, fsoverlay, pmtiles, plugins, styles, plugin_dirs;
 
 	bool operator==(const ViewerOptions &o) const
 	{
 		return station == o.station && station_link == o.station_link && webcontrol_http == o.webcontrol_http && context == o.context &&
 			   frame_ancestors == o.frame_ancestors && about == o.about && realtime == o.realtime && log == o.log &&
 			   decoder == o.decoder && replay == o.replay && msg == o.msg &&
-			   mbtiles == o.mbtiles && mboverlay == o.mboverlay && fstiles == o.fstiles && fsoverlay == o.fsoverlay &&
+			   mbtiles == o.mbtiles && mboverlay == o.mboverlay && fstiles == o.fstiles && fsoverlay == o.fsoverlay && pmtiles == o.pmtiles &&
 			   plugins == o.plugins && styles == o.styles && plugin_dirs == o.plugin_dirs && managed == o.managed &&
 			   ui_settings == o.ui_settings;
 	}
