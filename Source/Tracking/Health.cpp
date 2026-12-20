@@ -232,12 +232,22 @@ static Measured measured(const MetricHistory *m, int key, std::time_t now, bool 
 	return best;
 }
 
+// Transmitters are off frequency themselves, by 2.2 ppm as a standard deviation: the receiver's own offset is the
+// mean over the vessels, each counted once, with twice their scatter over the root of their number as its margin.
+static const double TRANSMITTER_PPM = 2.2, PPM_LIMIT = 3;
+
 void Health::readAIS(Station &s, Figures &f)
 {
 	std::vector<MessageStatistics::Values> minute;
 	f.minute.forEachSlot([&](long int, MessageStatistics &m, bool empty) { minute.push_back(empty ? MessageStatistics::Values() : m.values()); });
 	std::vector<std::pair<long int, int>> hour;
-	f.hour.forEachSlot([&](long int start, MessageStatistics &m, bool empty) { hour.push_back(std::make_pair(start, empty ? 0 : m.getCount())); });
+	MessageStatistics::VesselPpm ppm;
+	f.hour.forEachSlot([&](long int start, MessageStatistics &m, bool empty) {
+		hour.push_back(std::make_pair(start, empty ? 0 : m.getCount()));
+		// the vessels of this hour or of the one before, whichever are more
+		if (!empty && start > (long int)at - 7200 && m.vesselPpm().n >= ppm.n)
+			ppm = m.vesselPpm();
+	});
 	if (minute.size() >= 2)
 	{
 		// newest first: [0] is the minute under way
@@ -283,20 +293,17 @@ void Health::readAIS(Station &s, Figures &f)
 
 	const Measured floor = measured(f.reception.get(), AIS::KEY_NOISE_FLOOR, at, true);
 	const Measured clip = measured(f.reception.get(), AIS::KEY_CLIPPING, at, false);
-	// the receiver's own offset shows in the median of many transmitters, each a little off itself
-	std::vector<double> ppms;
-	float mean;
-	for (const auto &m : minute)
-		if (m.meanPpm(mean))
-			ppms.push_back(mean);
-	s.has_ppm = ppms.size() >= 5;
+	s.has_ppm = ppm.n > 0;
 	s.rf = floor.known || clip.known || s.has_ppm;
 	if (s.has_ppm)
 	{
-		s.ppm = std::round(GnssHistory::median(ppms) * 10) / 10;
+		const double margin = 2 * std::max(ppm.sd, TRANSMITTER_PPM) / std::sqrt((double)ppm.n);
+		s.ppm = std::round(ppm.mean * 10) / 10;
+		s.ppm_margin = std::round(margin * 10) / 10;
+		s.ppm_vessels = ppm.n;
 		s.checks.frequency = "ok";
-		if (std::fabs(s.ppm) >= 3)
-			note("freq_offset", s.id).measured(s.ppm, "ppm", "median_1h");
+		if (std::fabs(ppm.mean) - margin >= PPM_LIMIT)
+			note("freq_offset", s.id).measured(s.ppm, "ppm", "vessel_mean_1h");
 	}
 	// the gain is judged by what it does: a noise floor away from its usual, or clipping
 	if (floor.known)
@@ -329,9 +336,6 @@ void Health::GPS::see(const AIS::Sky &sky)
 		sats += sat.used;
 }
 
-// a GPS further than this from where its station is has a doubtful position
-static const double POSITION_OK_M = 50;
-
 // A GPS that went silent is down; no fix or a 2D one, signals that fall together, and a good fix
 // away from where the station is degrade.
 void Health::readGPS(Station &s, const GnssHistory::Now &x, const AIS::Sky *sky, bool placed, bool moves)
@@ -361,7 +365,7 @@ void Health::readGPS(Station &s, const GnssHistory::Now &x, const AIS::Sky *sky,
 	{
 		p.pos_ref = placed ? "configured" : "learned";
 		if (x.has_off && !silent)
-			p.pos_ok = x.off <= POSITION_OK_M;
+			p.pos_ok = x.off <= GnssHistory::POSITION_OK_M;
 	}
 	// a good fix in the wrong place, with no jam to explain it
 	if (p.pos_ok >= 0 && x.hours >= 1)

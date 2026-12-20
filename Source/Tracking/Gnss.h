@@ -34,6 +34,8 @@ public:
 	static const int SYSTEMS = 4; // GPS, GLONASS, Galileo, BeiDou; the others have rows, no average
 	static const int GROUPS = SYSTEMS * AIS::Sky::BANDS;
 	static const int DAY_SLOTS = 720; // of two minutes
+	// a fix further than this from where its station is, in metres, has a doubtful position
+	static const int POSITION_OK_M = 50;
 
 	// what the day held that a person should know of, by slot of the day
 	struct Event

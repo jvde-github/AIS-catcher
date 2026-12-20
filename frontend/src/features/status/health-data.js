@@ -127,7 +127,7 @@ export function view(h, focus) {
         // of several stations the noise floor furthest from its usual, the most clipping, the largest offset
         const rfs = stations.map((s) => s.ais.rf).filter(Boolean), off = (r) => Math.abs(r.noise_delta_db || 0);
         const clips = rfs.map((r) => r.clip_pct).filter((v) => v !== undefined);
-        const ppms = rfs.map((r) => r.freq_offset_ppm).filter((v) => v !== undefined).sort((x, y) => Math.abs(y) - Math.abs(x));
+        const ppms = rfs.filter((r) => r.freq_offset_ppm !== undefined).sort((x, y) => Math.abs(y.freq_offset_ppm) - Math.abs(x.freq_offset_ppm));
         ais = {
             several: stations.length > 1,
             status: focus < 0 ? h.ais : stations.reduce((w, s) => worse(w, s.ais.status), "ok"),
@@ -136,7 +136,7 @@ export function view(h, focus) {
             a: stations.reduce((n, s) => n + s.ais.ch_a_1m, 0),
             b: stations.reduce((n, s) => n + s.ais.ch_b_1m, 0),
             checks: Object.fromEntries(CHECKS.map((c) => [c, VERDICTS.find((v) => stations.some((s) => s.ais.checks[c] === v)) || "unknown"])),
-            rf: rfs.length ? { ...rfs.filter((r) => r.noise !== undefined).sort((x, y) => off(y) - off(x))[0], clip_pct: clips.length ? Math.max(...clips) : undefined, freq_offset_ppm: ppms[0] } : null,
+            rf: rfs.length ? { ...rfs.filter((r) => r.noise !== undefined).sort((x, y) => off(y) - off(x))[0], clip_pct: clips.length ? Math.max(...clips) : undefined, freq_offset_ppm: ppms[0]?.freq_offset_ppm, freq_offset_margin_ppm: ppms[0]?.freq_offset_margin_ppm } : null,
             // of several stations each receiver is told with the station it feeds
             receivers: ids.flatMap((id) => Object.entries(h.stations[id].ais.receivers).map(([r, v]) => ({ ...v, id: r, station: id, of: ids.length > 1 ? h.stations[id].name || "Station " + id : "" }))),
             issues: issues.filter((i) => i.type === "ais"),

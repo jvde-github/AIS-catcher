@@ -571,14 +571,16 @@ namespace Services
   "last_msg_age_s":{"type":["integer","null"]},
   "msgs_1m":{"type":"integer","description":"Messages in the last whole minute; ch_a_1m and ch_b_1m by channel"},
   "ch_a_1m":{"type":"integer"},"ch_b_1m":{"type":"integer"},
-  "checks":{"type":"object","description":"What was judged, each ok, degraded, down, learning (no baseline yet) or unknown (not measured). input: the receivers stream; reception: messages arrive; rate: the last hour against the same hour on three or more earlier days; channels: A against B over a quarter of an hour; gain: the noise floor within 6 dB of the week's median and under 1% of samples clipping; frequency: the offset within 3 ppm","properties":{
+  "checks":{"type":"object","description":"What was judged, each ok, degraded, down, learning (no baseline yet) or unknown (not measured). input: the receivers stream; reception: messages arrive; rate: the last hour against the same hour on three or more earlier days; channels: A against B over a quarter of an hour; gain: the noise floor within 6 dB of the week's median and under 1% of samples clipping; frequency: the receiver's offset not shown to be 3 ppm or more, its margin taken off","properties":{
    "input":{"enum":["ok","degraded","down","unknown"]},"reception":{"enum":["ok","degraded","unknown"]},"rate":{"enum":["ok","degraded","learning"]},
    "channels":{"enum":["ok","degraded","unknown"]},"gain":{"enum":["ok","degraded","learning","unknown"]},"frequency":{"enum":["ok","degraded","unknown"]}}},
   "rf":{"type":["object","null"],"description":"What the receiver reports of the band, null when it reports nothing","properties":{
    "noise":{"type":"number"},"noise_unit":{"type":"string"},
    "noise_delta_db":{"type":["number","null"],"description":"Against the week's median"},
    "clip_pct":{"type":"number"},
-   "freq_offset_ppm":{"type":"number","description":"The median over the last hour of each minute's mean offset"}}},
+   "freq_offset_ppm":{"type":"number","description":"The receiver's offset: the mean over the vessels heard in the hour, each counted once"},
+   "freq_offset_margin_ppm":{"type":"number","description":"How far the receiver may be from that: wide with few vessels, as transmitters are off themselves"},
+   "freq_offset_vessels":{"type":"integer","description":"The vessels it is the mean of"}}},
   "receivers":{"type":"object","description":"By receiver number","additionalProperties":{"type":"object","properties":{
    "label":{"type":"string"},"status":{"enum":["ok","degraded","down"]},"input":{"enum":["starting","streaming","lost"]},
    "last_msg_age_s":{"type":["integer","null"],"description":"null for an input that passed on no AIS message, as one that carries a GPS"},"msgs_1m":{"type":"integer"},

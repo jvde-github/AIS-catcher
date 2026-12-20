@@ -439,7 +439,7 @@ std::vector<GnssHistory::Event> GnssHistory::events(int32_t first, const std::ve
 	runs('g', 0, [&](int i) { return i > first_held && i < last_held && !held[i]; });
 	out.erase(std::remove_if(out.begin() + jams, out.end(), [](const Event &e) { return e.to == e.from; }), out.end());
 	const std::size_t gaps = out.size();
-	runs('s', 0, [&](int i) { return !flagged[i] && off(i) > 25 && slots[i].hdop < 30; });
+	runs('s', 0, [&](int i) { return !flagged[i] && off(i) > POSITION_OK_M && slots[i].hdop < 30; });
 	for (std::size_t k = gaps; k < out.size(); k++)
 		for (int i = out[k].from; i <= out[k].to; i++)
 			out[k].off = std::max(out[k].off, off(i));

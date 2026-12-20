@@ -114,8 +114,9 @@ struct Health
 			const char *input = "unknown", *reception = "unknown", *rate = "learning", *channels = "unknown", *gain = "unknown", *frequency = "unknown";
 		} checks;
 		bool rf = false, has_delta = false, has_clip = false, has_ppm = false;
-		// the frequency offset: the median over the hour of each minute's mean
-		double ppm = 0;
+		// the frequency offset: the mean over the vessels of the hour, and how far off that may be
+		double ppm = 0, ppm_margin = 0;
+		int ppm_vessels = 0;
 		double noise = 0, noise_delta = 0, clip = 0;
 		std::string noise_unit;
 		std::vector<Receiver> receivers;

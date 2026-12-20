@@ -17,6 +17,7 @@
 
 #pragma once
 #include <atomic>
+#include <cmath>
 #include <ctime>
 #include <fstream>
 #include <iostream>
@@ -72,7 +73,7 @@ private:
 	std::mutex mtx;
 
 	static const int _MAGIC = 0x4f82b;
-	static const int _VERSION = 6;
+	static const int _VERSION = 7;
 	static const int _RADAR_BUCKETS = 18;
 
 	int _LONG_RANGE_CUTOFF = LONG_RANGE_CUTOFF_DEFAULT;
@@ -85,6 +86,9 @@ private:
 	int _channel[4];
 
 	float _level_min, _level_max, _ppm, _distance;
+	// the PPM of each vessel's first message: how many, their sum and the sum of their squares
+	int _vessel_ppms;
+	float _vessel_ppm, _vessel_ppm2;
 	float _radarA[_RADAR_BUCKETS];
 	float _radarB[_RADAR_BUCKETS];
 
@@ -125,7 +129,11 @@ public:
 		std::lock_guard<std::mutex> lock(mtx);
 		_LONG_RANGE_CUTOFF = cutoff;
 	}
-	void clearVessels() { _vessels = _vessels_first = 0; }
+	void clearVessels()
+	{
+		_vessels = _vessels_first = _vessel_ppms = 0;
+		_vessel_ppm = _vessel_ppm2 = 0;
+	}
 	void addActiveMinute()
 	{
 		std::lock_guard<std::mutex> l{this->mtx};
@@ -155,7 +163,8 @@ public:
 
 		_count = _vessels = _vessels_first = _ppms = _active_minutes = 0;
 		std::memset(_far, 0, sizeof(_far));
-		_distance = _ppm = 0;
+		_distance = _ppm = _vessel_ppm = _vessel_ppm2 = 0;
+		_vessel_ppms = 0;
 		_level_min = 1e6;
 		_level_max = -1e6;
 	}
@@ -195,6 +204,12 @@ public:
 		{
 			_ppm += tag.ppm;
 			_ppms++;
+			if (new_vessel)
+			{
+				_vessel_ppm += tag.ppm;
+				_vessel_ppm2 += tag.ppm * tag.ppm;
+				_vessel_ppms++;
+			}
 		}
 
 		// for range we ignore atons
@@ -252,6 +267,9 @@ public:
 		_level_min = MIN(_level_min, o._level_min);
 		_level_max = MAX(_level_max, o._level_max);
 		_ppm += o._ppm;
+		_vessel_ppms += o._vessel_ppms;
+		_vessel_ppm += o._vessel_ppm;
+		_vessel_ppm2 += o._vessel_ppm2;
 		_distance = MAX(_distance, o._distance);
 		// the minutes any one heard in, as a floor of what all of them did
 		_active_minutes = MAX(_active_minutes, o._active_minutes);
@@ -263,6 +281,24 @@ public:
 			_radarA[i] = MAX(_radarA[i], o._radarA[i]);
 			_radarB[i] = MAX(_radarB[i], o._radarB[i]);
 		}
+	}
+
+	// the PPM over the vessels, each counted once
+	struct VesselPpm
+	{
+		int n = 0;
+		double mean = 0, sd = 0;
+	};
+	VesselPpm vesselPpm()
+	{
+		std::lock_guard<std::mutex> l{this->mtx};
+		VesselPpm v;
+		v.n = _vessel_ppms;
+		if (v.n > 0)
+			v.mean = _vessel_ppm / v.n;
+		if (v.n > 1)
+			v.sd = std::sqrt(MAX(0.0, (_vessel_ppm2 - v.n * v.mean * v.mean) / (v.n - 1)));
+		return v;
 	}
 
 	Values values()
@@ -299,7 +335,8 @@ public:
 		return (bool)(W(magic) && W(version) && W(_count) && W(_vessels) &&
 					  W(_msg) && W(_channel) && W(_level_min) && W(_level_max) &&
 					  W(_ppm) && W(_distance) && W(_radarA) && W(_radarB) &&
-					  W(_errors) && W(_active_minutes) && W(_far) && W(_ppms) && W(_vessels_first));
+					  W(_errors) && W(_active_minutes) && W(_far) && W(_ppms) && W(_vessels_first) &&
+					  W(_vessel_ppms) && W(_vessel_ppm) && W(_vessel_ppm2));
 	}
 
 	bool Load(std::ifstream &file)
@@ -341,7 +378,11 @@ public:
 			_ppms = _level_min <= _level_max ? _count : 0;
 			_vessels_first = _vessels;
 		}
-		return version < 6 || (bool)(R(_ppms) && R(_vessels_first));
+		if (version >= 6 && !(R(_ppms) && R(_vessels_first)))
+			return false;
+		_vessel_ppms = 0;
+		_vessel_ppm = _vessel_ppm2 = 0;
+		return version < 7 || (bool)(R(_vessel_ppms) && R(_vessel_ppm) && R(_vessel_ppm2));
 	}
 
 #undef W

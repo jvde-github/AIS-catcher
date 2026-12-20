@@ -216,7 +216,7 @@ namespace Services
 				if (s.has_clip)
 					w.kv("clip_pct", s.clip);
 				if (s.has_ppm)
-					w.kv("freq_offset_ppm", s.ppm);
+					w.kv("freq_offset_ppm", s.ppm).kv("freq_offset_margin_ppm", s.ppm_margin).kv("freq_offset_vessels", s.ppm_vessels);
 				w.endObject();
 			}
 			else

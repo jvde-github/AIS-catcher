@@ -15,7 +15,7 @@ const HINT = {
     rate: "The last hour's messages against the median of the same hour on three or more earlier days. Under 40% of it counts as low.",
     channels: "Channel A against channel B over the last 15 minutes. Under 20% on one of them counts as low.",
     gain: "The gain is judged by what it does. A noise floor 6 dB above or below the week's median counts: the gain, the antenna, or something nearby. So does 1% or more of the samples at full scale: lower the gain.",
-    frequency: "How far off frequency the messages come in, as the median over the last hour. 3 ppm or more counts: set the ppm correction of the receiver.",
+    frequency: "How far off frequency the receiver is: the average over the vessels heard in the hour, each counted once. Transmitters are a few ppm off themselves, so it counts only at 3 ppm or more beyond the margin a few vessels leave: set the ppm correction of the receiver.",
 };
 
 const INPUT = { streaming: "Streaming", starting: "Starting", lost: "Device lost" };
@@ -70,7 +70,7 @@ export function render(host, ais, reach) {
         channels: c.channels === "ok" ? "Both channels active" : c.channels === "unknown" ? "Too few messages to judge" : channel ? `Channel ${channel.code === "channel_a_low" ? "A" : "B"} low: ${channel.value}% of messages` : "One channel low",
         gain: c.gain === "ok" ? (delta == null ? "No clipping" : rf.clip_pct === undefined ? "Noise within baseline" : "Noise within baseline, no clipping") : c.gain === "learning" ? "Learning the noise baseline" : c.gain === "unknown" ? "Not available"
             : [noise && `Noise ${signed(noise.value)} dB ${noise.value > 0 ? "above" : "below"} baseline`, clip && `${clip.value}% of samples clip`].filter(Boolean).join(", ") || "Needs a look",
-        frequency: c.frequency === "ok" ? `${signed(rf.freq_offset_ppm)} ppm, within ±3` : c.frequency === "unknown" ? "Not available" : offset ? `${signed(offset.value)} ppm: set the ppm correction` : "Off frequency",
+        frequency: c.frequency === "ok" ? `${signed(rf.freq_offset_ppm)} ± ${rf.freq_offset_margin_ppm} ppm, ${Math.abs(rf.freq_offset_ppm) < 3 ? "within ±3" : "too few vessels to tell"}` : c.frequency === "unknown" ? "Not available" : offset ? `${signed(offset.value)} ppm: set the ppm correction` : "Off frequency",
     };
     const checks = Object.keys(TITLE).map((k) => ({ state: c[k], title: TITLE[k], note: note[k], hint: HINT[k] }));
 
