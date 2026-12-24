@@ -128,12 +128,6 @@ static void copyField(char (&dst)[N], const std::string &s)
 	dst[n] = '\0';
 }
 
-// a binary payload (6, 8, 25, 26) locates what it describes, never the sender; 17 the DGNSS reference station
-static bool carriesOwnPosition(int type)
-{
-	return type != 6 && type != 8 && type != 17 && type != 25 && type != 26;
-}
-
 // A first value is initialisation, not a change: the ship record is where the
 // current value lives.
 void DB::logTextChange(const Ship &ship, int field, const char *old_value,
@@ -176,7 +170,7 @@ void DB::updateFields(const JSON::Member &p, const AIS::Message *msg,
 	{
 	case AIS::KEY_LAT:
 	case AIS::KEY_LON:
-		if (carriesOwnPosition(msg->type()) &&
+		if (AIS::carriesOwnPosition(msg->type()) &&
 			(msg->type() != 27 || allowApproximate || ship.getApproximate()))
 		{
 			(p.Key() == AIS::KEY_LAT ? ship.lat : ship.lon) = p.Get().getFloat();

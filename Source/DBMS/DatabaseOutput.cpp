@@ -244,8 +244,8 @@ namespace IO
 		params[3] = entry.level.empty() ? nullptr : entry.level.c_str();
 		params[4] = entry.ppm.empty() ? nullptr : entry.ppm.c_str();
 
-		const bool pos = carriesPosition(entry.msg_type_int);
-		const bool sta = carriesStatic(entry.msg_type_int);
+		// the row follows the live map: what a ship says of itself, whatever the message type
+		const bool pos = AIS::carriesOwnPosition(entry.msg_type_int);
 
 		for (const auto &kv : entry.kvs)
 		{
@@ -254,7 +254,7 @@ namespace IO
 				params[ST_STATE_FIXED + col] = kv.value.c_str();
 
 			col = columnMaps().stat[kv.key];
-			if (sta && col >= 0)
+			if (col >= 0 && (kv.key != AIS::KEY_NAME || entry.msg_type_int == 21))
 				params[ST_STATE_FIXED + N_POSITION + col] = kv.value.c_str();
 		}
 

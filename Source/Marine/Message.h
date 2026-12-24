@@ -52,6 +52,12 @@ namespace AIS
 		return (double)((ns + 500) / 1000) / 1000000.0;
 	}
 
+	// a binary payload (6, 8, 25, 26) locates what it describes, never the sender; 17 the DGNSS reference station
+	inline bool carriesOwnPosition(int type)
+	{
+		return type != 6 && type != 8 && type != 17 && type != 25 && type != 26;
+	}
+
 	struct Sky
 	{
 		enum System { OTHER = 0, GPS = 1, GLONASS = 2, GALILEO = 3, BEIDOU = 4, QZSS = 5, NAVIC = 6, SBAS = 7 };
