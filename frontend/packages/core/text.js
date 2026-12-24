@@ -413,11 +413,32 @@ function maritimeShort(s) {
     return "Unknown (" + s + ")";
 }
 
+/* an AtoN's type of aid arrives as a negative ship type */
+const AID_TYPE_TEXT = [
+    "Not specified", "Reference point", "RACON", "Fixed offshore structure", "Emergency Wreck Marking Buoy",
+    "Light, without sectors", "Light, with sectors", "Leading Light Front", "Leading Light Rear",
+    "Beacon, Cardinal N", "Beacon, Cardinal E", "Beacon, Cardinal S", "Beacon, Cardinal W",
+    "Beacon, Port hand", "Beacon, Starboard hand", "Beacon, Preferred Channel port hand", "Beacon, Preferred Channel starboard hand",
+    "Beacon, Isolated danger", "Beacon, Safe water", "Beacon, Special mark",
+    "Cardinal Mark N", "Cardinal Mark E", "Cardinal Mark S", "Cardinal Mark W",
+    "Port hand Mark", "Starboard hand Mark", "Preferred Channel Port hand", "Preferred Channel Starboard hand",
+    "Isolated danger", "Safe Water", "Special Mark", "Light Vessel / LANBY / Rigs",
+    "Ocean Data Acquisition System (ODAS)", "Water Sampling and/or Monitoring equipment", "Research equipment",
+    "Towed Cable, Pipe or Semi-submerged Object Marker", "Towed Vessel or Object",
+    "Flotsam Marker, Large", "Flotsam Marker, Small", "Navigation hazard",
+    "Synthetic Target Marker", "Protected Species Marker", "Military Operation Target Marker", "Dangerous Object",
+    "Pollution Spill Marker", "Search & Rescue Datum Mark", "Datum Mark", "Operating Underwater (at times)",
+    "Underwater Operations Marker", "Military Operation or Restricted Area", "Dynamic Area",
+];
+const aidType = (s) => AID_TYPE_TEXT[-s] || "Unknown (" + -s + ")";
+
 export function getShipTypeShort(s) {
+    if (s < 0) return aidType(s);
     return SHIP_TYPE_INLAND_SHORT[s] || maritimeShort(s);
 }
 
 export function getShipTypeFull(s) {
+    if (s < 0) return aidType(s);
     if (s >= 0 && s < SHIP_TYPE_TEXT.length) return SHIP_TYPE_TEXT[s];
     return SHIP_TYPE_INLAND_TEXT[s] || "Unknown (" + s + ")";
 }

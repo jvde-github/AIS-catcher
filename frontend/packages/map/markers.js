@@ -24,9 +24,11 @@ import { hexToRgb, deriveLabelBackground } from "@aiscatcher/ui/color.js";
 /* the registry is pure and lives in core/sprites.js so a worker can import
    it without OpenLayers; re-exported here for hosts that use it via markers */
 export { TRACK_COLORS, PLANE_PALETTES, spriteFor, applySprite, spriteCSS } from "@aiscatcher/core/sprites.js";
-import { planeCell, planeColor, isAircraft, AIRCRAFT_SCALE } from "@aiscatcher/core/sprites.js";
+import { planeCell, planeColor, isAircraft, atonCell, AIRCRAFT_SCALE } from "@aiscatcher/core/sprites.js";
+import { ShippingClass } from "@aiscatcher/core/constants.js";
 
 const DEG = Math.PI / 180;
+const TOPMARK_RESOLUTION = 40;   // metres a pixel
 
 /* ADS-B: the icon follows the emitter category, the size its wake class,
    the colour the altitude in the bands of `palette` (PLANE_PALETTES) */
@@ -146,8 +148,8 @@ const SETTING_DEFAULTS = {
 export function create(opts) {
     opts = opts || {};
     /* a host with its own sheet names the 2x copy for dense screens too, or draws from the one */
-    const sheet1x = opts.sheet || "icons-tint.png";
-    const sheet2x = opts.sheet2x || (opts.sheet ? null : "icons-tint-2x.png");
+    const sheet1x = opts.sheet || "icons-tint.png?v=c35cd1";
+    const sheet2x = opts.sheet2x || (opts.sheet ? null : "icons-tint-2x.png?v=c35cd1");
     const px = sheet2x && typeof window !== "undefined" && window.devicePixelRatio > 1 ? 2 : 1;
     const sheet = px === 2 ? sheet2x : sheet1x;
     const host = opts.settings || (() => ({}));
@@ -184,12 +186,12 @@ export function create(opts) {
        Scales are in 1x pixels; sheetScale() turns one into the scale the Icon needs. */
     const sheetScale = (scale) => scale / px;
     function spriteIcon(sprite, more) {
-        return new Icon({ src: sheet, offset: [sprite.cx * px, sprite.cy * px], size: [sprite.imgSize * px, sprite.imgSize * px],
-                          color: sprite.color, ...more });
+        return new Icon({ src: sheet, offset: [sprite.cx * px, sprite.cy * px], size: [sprite.imgSize * px, (sprite.imgHeight || sprite.imgSize) * px],
+                          anchor: [0.5, sprite.anchorY || 0.5], color: sprite.color, ...more });
     }
-    function spriteStyle(cx, cy, imgSize, color) {
+    function spriteStyle(cx, cy, imgSize, color, imgHeight, anchorY) {
         return memo(iconStyles, cx + "," + cy + "," + imgSize + "," + (color || ""), () => new Style({
-            image: spriteIcon({ cx, cy, imgSize, color }),
+            image: spriteIcon({ cx, cy, imgSize, color, imgHeight, anchorY }),
         }));
     }
     /* what lifts an aircraft off the map: its own shape in black, under it */
@@ -199,12 +201,14 @@ export function create(opts) {
         }));
     }
 
-    function marker(feature) {
+    function marker(feature, resolution) {
         const s = settings();
         const ship = feature.ship;
-        const mult = iconScale((ship.to_bow || 0) + (ship.to_stern || 0), ship.shipclass);
+        // zoomed in, an AtoN shows the topmark of its type, a negative ship type
+        const cell = (ship.shipclass === ShippingClass.ATON && atonCell(-ship.shiptype, ship.virtual_aid, resolution < TOPMARK_RESOLUTION)) || ship;
+        const mult = cell.imgHeight ? 1 : iconScale((ship.to_bow || 0) + (ship.to_stern || 0), ship.shipclass);
         const highlighted = isHovered(ship) || isSelected(ship);
-        const style = spriteStyle(ship.cx, ship.cy, ship.imgSize, ship.color), icon = style.getImage();
+        const style = spriteStyle(cell.cx, cell.cy, cell.imgSize, ship.color, cell.imgHeight, cell.anchorY), icon = style.getImage();
         icon.setRotation(ship.rot);
         icon.setScale(sheetScale(s.icon_scale * mult));
         icon.setOpacity(highlighted ? 1 : opacity(ship));
@@ -355,13 +359,13 @@ export function create(opts) {
     }
 
     /* the selection ring redraws the selected vessel's icon on top of it */
-    function selectRing() {
+    function selectRing(feature, resolution) {
         // a soft halo under a thinner ring: selected, not alarmed
         const styles = haloRing(13, "shipselection_color");
         const sel = selected();
         const v = lookup(sel.type, sel.id);
         if (v && v.imgSize) {
-            if (sel.type === "ship") styles.push(marker({ ship: v }));
+            if (sel.type === "ship") styles.push(marker({ ship: v }, resolution));
             else if (sel.type === "plane") styles.push(...plane({ plane: v }));
         }
         return styles;

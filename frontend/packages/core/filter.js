@@ -15,7 +15,7 @@ export const BUCKETS = [
     { id: "as", label: "Class A Stationary", ...chip("dot", ShippingClass.OTHER) },
     { id: "bm", label: "Class B Moving", ...chip("arrow", ShippingClass.B), spin: true },
     { id: "bs", label: "Class B Stationary", ...chip("dot", ShippingClass.B) },
-    { id: "aton", label: "Aid-to-Navigation", ...chip("diamond", ShippingClass.ATON) },
+    { id: "aton", label: "Aid-to-Navigation", ...chip("aton", ShippingClass.ATON) },
     { id: "base", label: "Base Station", ...chip("diamond", ShippingClass.STATION) },
     { id: "sarte", label: "SART / EPIRB", ...chip("diamond", ShippingClass.SARTEPIRB) },
     { id: "air", label: "Plane/Helicopter", ...chip("helicopter", ShippingClass.HELICOPTER), spin: true, scale: 0.55 },

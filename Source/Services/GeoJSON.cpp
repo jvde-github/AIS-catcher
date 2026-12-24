@@ -46,7 +46,7 @@ namespace Services
 				.kv_unless("to_stern", ship.to_stern, DIMENSION_UNDEFINED)
 				.kv_unless("to_starboard", ship.to_starboard, DIMENSION_UNDEFINED)
 				.kv_unless("to_port", ship.to_port, DIMENSION_UNDEFINED)
-				.kv("shiptype", ship.shiptype)
+				.kv("shiptype", ship.shiptype > 0 ? ship.shiptype : 0)
 				.kv("mmsi_type", ship.mmsi_type)
 				.kv("shipclass", ship.shipclass)
 				.kv("validated", ship.getValidated())

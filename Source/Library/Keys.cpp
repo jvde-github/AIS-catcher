@@ -67,7 +67,7 @@ namespace AIS
 		"Reference point",
 		"RACON (radar transponder marking a navigation hazard)",
 		"Fixed offshore structure",
-		"Spare, Reserved for future use.",
+		"Emergency Wreck Marking Buoy",
 		"Light, without sectors",
 		"Light, with sectors",
 		"Leading Light Front",

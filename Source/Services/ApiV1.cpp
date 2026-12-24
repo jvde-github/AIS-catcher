@@ -91,6 +91,7 @@ namespace Services
 			textOrNull(w, "destination", s.destination);
 			w.kv("class", VESSEL_CLASSES[classOf(s)]);
 			w.kv_or_null("ship_type", s.shiptype, s.shiptype > 0);
+			w.kv_or_null("aid_type", -s.shiptype, s.shiptype < 0);
 			w.kv("transponder_type", mmsiTypeOf(s));
 			w.kv_or_null("country", s.country_code, s.country_code[0] != 0);
 
@@ -205,6 +206,8 @@ namespace Services
 			w.kv("class", VESSEL_CLASSES[classOf(s)]);
 			if (s.shiptype > 0)
 				w.kv("ship_type", s.shiptype);
+			if (s.shiptype < 0)
+				w.kv("aid_type", -s.shiptype);
 			w.kv("transponder_type", mmsiTypeOf(s));
 			if (s.country_code[0])
 				w.kv("country", std::string(s.country_code));

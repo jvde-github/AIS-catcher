@@ -189,6 +189,8 @@ void DB::updateFields(const JSON::Member &p, const AIS::Message *msg,
 		// and 8000 ("type unknown") fills an empty type but never replaces one
 		const int t = p.Get().getInt();
 		const bool inland = msg->type() == 6 || msg->type() == 8;
+		if (ship.getMMSItype() == MMSI_ATON)
+			break;
 		if (t && (!inland || Ship::eriClass(t) >= 0 || (t == 8000 && !ship.shiptype)))
 		{
 			ship.shiptype = t;
@@ -290,6 +292,14 @@ void DB::updateFields(const JSON::Member &p, const AIS::Message *msg,
 	case AIS::KEY_ALT:
 		if (msg->type() == 9)
 			ship.altitude = p.Get().getInt();
+		break;
+	case AIS::KEY_AID_TYPE:
+		// an AtoN keeps its type of aid as a negative ship type
+		if (ship.getMMSItype() == MMSI_ATON)
+		{
+			ship.shiptype = -p.Get().getInt();
+			staticUpdated = true;
+		}
 		break;
 	case AIS::KEY_VIRTUAL_AID:
 		ship.setVirtualAid(p.Get().getBool());

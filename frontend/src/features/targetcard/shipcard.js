@@ -278,7 +278,7 @@ function populateCard() {
     const heard = (id) => stationLabel(id) + (ago.get(id) == null ? "" : " · " + (ago.get(id) < 60 ? "now" : getDeltaTimeVal(ago.get(id))));
     document.getElementById("targetcard_stations").innerHTML = stationBoxes(stations, heard, stations.length);
     const shiptype = ship.shiptype ?? null;
-    document.getElementById("shiptype_code").textContent = shiptype != null ? shiptype : "-";
+    document.getElementById("shiptype_code").textContent = shiptype != null ? Math.abs(shiptype) : "-";
     document.getElementById("shiptype_desc").textContent = shiptype != null ? getShipTypeFull(shiptype) : "-";
     document.getElementById("targetcard_last_signal").innerHTML = getDeltaTimeVal(clock - ship.last_signal);
     document.getElementById("targetcard_distance").innerHTML = ship.distance != null ? getDistanceVal(ship.distance) + " " + getDistanceUnit() : null;

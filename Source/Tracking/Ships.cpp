@@ -421,6 +421,8 @@ int Ship::getShipTypeClass() const
 void Ship::setType()
 {
 	mmsi_type = getMMSItype();
+	if (shiptype < 0 && mmsi_type != MMSI_ATON)
+		shiptype = 0;
 	shipclass = getShipTypeClass();
 }
 

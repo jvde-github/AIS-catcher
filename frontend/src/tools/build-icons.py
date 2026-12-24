@@ -1,18 +1,20 @@
 #!/usr/bin/env python3
-"""Draws the map's sprite sheet: icons-tint.png and icons-tint-2x.png in frontend/src, and
-the copy inlined in frontend/packages/ui/css/sprites.css, from the shapes below. Every cell is a
+"""Draws the map's sprite sheet: icons-tint.png and icons-tint-2x.png in frontend/src, from the
+shapes below, and writes the sheet's size and address where sprites.css and markers.js name them. Every cell is a
 white body with a grey outline, coloured where it is drawn (markers.js, sprites.css).
 The cell layout is a contract with core/sprites.js CELLS: a cell moved here moves there.
 
     pip install cairosvg pillow
     python3 frontend/src/tools/build-icons.py
 """
-import base64, os, re
+import hashlib, os, re
 import cairosvg
+from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.normpath(os.path.join(HERE, ".."))                       # frontend/src
 CSS = os.path.normpath(os.path.join(HERE, "..", "..", "packages", "ui", "css", "sprites.css"))
+MARKERS = os.path.normpath(os.path.join(HERE, "..", "..", "packages", "map", "markers.js"))
 FILL, LINE = "#ffffff", "#555555"
 # (name, cell size, body, extra filled parts, stroke-only details, hint)
 SHIPS = [
@@ -49,21 +51,65 @@ def cell(x, y, size, body, parts, acc, under=""):
         s += f'<path d="{acc}" fill="none" stroke="{LINE}" stroke-width="1.3" stroke-linecap="round"/>'
     return s + "</svg>"
 
-W, H = 12 * 25, 20 + 25
+# An AtoN as a chart draws it: a diamond with a cross, dashed when virtual, its topmark above (cell of 24 x 36)
+def up(y0, y1): return f"M12 {y0}L16.7 {y1}H7.3Z"
+def down(y0, y1): return f"M7.3 {y0}H16.7L12 {y1}Z"
+def ball(cy, r): return f"M{12 - r} {cy}a{r} {r} 0 1 0 {2 * r} 0a{r} {r} 0 1 0 {-2 * r} 0Z"
+TOPMARKS = [
+    ("north", up(2, 9.3) + up(9.3, 16.6)),
+    ("east", up(2, 9.3) + down(9.3, 16.6)),
+    ("south", down(2, 9.3) + down(9.3, 16.6)),
+    ("west", down(2, 9.3) + up(9.3, 16.6)),
+    ("port", "M8 8.6H16V16.6H8Z"),
+    ("starboard", up(8.6, 16.6)),
+    ("danger", ball(5.65, 3.65) + ball(12.95, 3.65)),
+    ("safe", ball(12.65, 3.95)),
+    ("special", "M8.3 4.8L12 8.5L15.7 4.8L17.2 6.3L13.5 10L17.2 13.7L15.7 15.2L12 11.5L8.3 15.2L6.8 13.7L10.5 10L6.8 6.3Z"),
+]
+
+def aton(x, y, px, top="", virtual=False):
+    units, cy = (36, 26) if top else (24, 12)
+    d = f"M12 {cy - 9}L21 {cy}L12 {cy + 9}L3 {cy}Z"
+    plus = f"M8.6 {cy}H15.4M12 {cy - 3.4}V{cy + 3.4}"
+    s = f'<svg x="{x}" y="{y}" width="{px}" height="{px * units // 24}" viewBox="0 0 24 {units}">'
+    if virtual:
+        # hollow, the sides apart at the corners
+        d = f"M12 {cy - 8.8}L20.8 {cy}L12 {cy + 8.8}L3.2 {cy}Z"
+        for color, grow in ((LINE, 0.75), (FILL, 0)):
+            s += f'<path d="{d}" fill="none" stroke="{color}" stroke-width="{2 + 2 * grow}" stroke-dasharray="{8.05 + 2 * grow} {4.4 - 2 * grow}" stroke-dashoffset="{10.25 + grow}"/>'
+            s += f'<path d="{plus}" fill="none" stroke="{color}" stroke-width="{1.5 + 2 * grow}" stroke-linecap="round"/>'
+    else:
+        s += f'<path d="{d}" fill="{FILL}" stroke="{LINE}" stroke-width="1.2" stroke-linejoin="round"/>'
+        s += f'<path d="{plus}" fill="none" stroke="{LINE}" stroke-width="1.5" stroke-linecap="round"/>'
+    if top:
+        s += f'<path d="{top}" fill="{FILL}" stroke="{LINE}" stroke-width="1.1" stroke-linejoin="round"/>'
+    return s + "</svg>"
+
+W, H = 12 * 25, 20 + 25 + 2 * 33
 cells = []
 for i, (n, b, p, a, hint) in enumerate(SHIPS):
     cells.append(cell(i * 20, 0, 20, b, p, a))
+cells += [aton(60, 0, 20), aton(80, 0, 20, virtual=True)]
 for i, (n, b, p, a, hint) in enumerate(PLANES):
     cells.append(cell(i * 25, 20, 25, b, p, a, UNDER.get(n, "")))
+for i, (n, top) in enumerate(TOPMARKS):
+    cells += [aton(i * 22, 45, 22, top), aton(i * 22, 78, 22, top, virtual=True)]
 
 svg = f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}">' + "".join(cells) + "</svg>"
-cairosvg.svg2png(bytestring=svg.encode(), write_to=f"{OUT}/icons-tint.png", output_width=W, output_height=H)
-cairosvg.svg2png(bytestring=svg.encode(), write_to=f"{OUT}/icons-tint-2x.png", output_width=W * 2, output_height=H * 2)
+# grey with alpha: the same picture in half the bytes
+for name, k in (("icons-tint.png", 1), ("icons-tint-2x.png", 2)):
+    cairosvg.svg2png(bytestring=svg.encode(), write_to=f"{OUT}/{name}", output_width=W * k, output_height=H * k)
+    Image.open(f"{OUT}/{name}").convert("LA").save(f"{OUT}/{name}", optimize=True)
 
-# the sheet sprites.css carries, so the chips in HTML and the markers on the map never differ
 css = open(CSS).read()
-data = base64.b64encode(open(f"{OUT}/icons-tint-2x.png", "rb").read()).decode()
-css, n = re.subn(r'(--sprite-sheet: url\("data:image/png;base64,)[^"]*(")', lambda m: m.group(1) + data + m.group(2), css)
-assert n == 1, "sprites.css has no --sprite-sheet to replace"
+css, n = re.subn(r"(size: )\d+px \d+px;", rf"\g<1>{W}px {H}px;", css)
+assert n == 3, "sprites.css names the sheet's size three times"
 open(CSS, "w").write(css)
+
+# browsers keep the sheet for a year: its address changes with the picture
+version = hashlib.md5(svg.encode()).hexdigest()[:6]
+for path, count in ((CSS, 1), (MARKERS, 2)):
+    text, n = re.subn(r'"(icons-tint(?:-2x)?\.png)(?:\?v=\w+)?"', rf'"\g<1>?v={version}"', open(path).read())
+    assert n == count, f"{path} names the sheet {count} times"
+    open(path, "w").write(text)
 print(f"{W}x{H}: icons-tint.png, icons-tint-2x.png, sprites.css")

@@ -4,7 +4,7 @@
 /* The white body takes --sprite-color and the grey outline a darker shade of it; without one the cell shows as
    drawn. The sheet is the background and the mask at once, so the colour stays inside the shape. */
 :root {
-    --sprite-sheet: url("icons-tint-2x.png");
+    --sprite-sheet: url("icons-tint-2x.png?v=c35cd1");
 }
 
 .sprites-tint {
@@ -12,14 +12,14 @@
     height: 20px;
     display: inline-block;
     background-image: var(--sprite-sheet);
-    background-size: 300px 45px;
+    background-size: 300px 111px;
     background-repeat: no-repeat;
     background-color: var(--sprite-color, transparent);
     background-blend-mode: multiply;
     -webkit-mask-image: var(--sprite-sheet);
     mask-image: var(--sprite-sheet);
-    -webkit-mask-size: 300px 45px;
-    mask-size: 300px 45px;
+    -webkit-mask-size: 300px 111px;
+    mask-size: 300px 111px;
     -webkit-mask-repeat: no-repeat;
     mask-repeat: no-repeat;
 }

@@ -10,7 +10,9 @@ export const CELLS = {
     // row 0, 20 px
     arrow: { cx: 0, cy: 0, imgSize: 20 },        // vessel under way, turned to its course
     dot: { cx: 20, cy: 0, imgSize: 20 },         // vessel stopped or without a course
-    diamond: { cx: 40, cy: 0, imgSize: 20 },     // AtoN, base station, SART: open in the centre
+    diamond: { cx: 40, cy: 0, imgSize: 20 },     // base station, SART: open in the centre
+    aton: { cx: 60, cy: 0, imgSize: 20 },        // AtoN: a cross in the centre
+    atonVirtual: { cx: 80, cy: 0, imgSize: 20 }, // virtual AtoN: dashed
     // row 1, 25 px, nose up
     airliner: { cx: 0, cy: 20, imgSize: 25 },    // A3 A4
     widebody: { cx: 25, cy: 20, imgSize: 25 },   // A5
@@ -91,7 +93,7 @@ const CLASSES = {
     [ShippingClass.SPECIAL]: { cell: VESSEL, hint: "Special" },
     [ShippingClass.FISHING]: { cell: VESSEL, hint: "Fishing" },
     [ShippingClass.B]: { cell: VESSEL, hint: "Class B" },
-    [ShippingClass.ATON]: { cell: "diamond", hint: "AtoN" },
+    [ShippingClass.ATON]: { cell: "aton", hint: "AtoN" },
     [ShippingClass.STATION]: { cell: "diamond", hint: "Base Station" },
     [ShippingClass.SARTEPIRB]: { cell: "diamond", hint: "SART/EPIRB" },
     [ShippingClass.PLANE]: { cell: "airliner", hint: "Aircraft", turns: true },
@@ -126,6 +128,15 @@ export function spriteFor(shipClass, speed, cog, colors) {
     const c = CELLS[cell];
     const color = (colors && colors[shipClass]) || CLASS_COLORS[shipClass] || CLASS_COLORS[ShippingClass.UNKNOWN];
     return { cx: c.cx, cy: c.cy, imgSize: c.imgSize, hint: cls.hint, rot: rot, color: color };
+}
+
+/* An AtoN's own cell, or null for its class's: with `topmark` the topmark of its type (rows 2 and 3, 22 x 33 px,
+   the position in the diamond). Types 9-19 are beacons and 20-30 buoys, in one order of topmarks. */
+const TOPMARK_OF = [0, 1, 2, 3, 4, 5, 4, 5, 6, 7, 8];
+export function atonCell(aidType, virtual, topmark) {
+    if (topmark && aidType >= 9 && aidType <= 30)
+        return { cx: TOPMARK_OF[(aidType - 9) % 11] * 22, cy: virtual ? 78 : 45, imgSize: 22, imgHeight: 33, anchorY: 26 / 36 };
+    return virtual ? CELLS.atonVirtual : null;
 }
 
 /* puts the sprite fields on the vessel the style functions read */
