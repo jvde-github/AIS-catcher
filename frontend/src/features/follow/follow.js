@@ -35,8 +35,7 @@ export async function openFocus(m, z) {
         view.setCenter(shipCoords);
     }
 
-    if (z) mapResetView(z);
-    else mapResetView(14);
+    if (!z) mapResetView(14);
 
     if (ship && hasValidCoords(ship.lat, ship.lon)) ui.reveal([ship.lon, ship.lat], undefined, { center: true });
 }
