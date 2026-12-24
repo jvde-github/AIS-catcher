@@ -69,7 +69,9 @@ TOPMARKS = [
 
 def aton(x, y, px, top="", virtual=False):
     units, cy = (36, 26) if top else (24, 12)
-    d = f"M12 {cy - 9}L21 {cy}L12 {cy + 9}L3 {cy}Z"
+    r, c = 9 if top else 9.5, 1.13
+    d = (f"M{12 + c} {cy - r + c}L{12 + r - c} {cy - c}Q{12 + r} {cy} {12 + r - c} {cy + c}L{12 + c} {cy + r - c}Q12 {cy + r} {12 - c} {cy + r - c}"
+         f"L{12 - r + c} {cy + c}Q{12 - r} {cy} {12 - r + c} {cy - c}L{12 - c} {cy - r + c}Q12 {cy - r} {12 + c} {cy - r + c}Z")
     plus = f"M8.6 {cy}H15.4M12 {cy - 3.4}V{cy + 3.4}"
     s = f'<svg x="{x}" y="{y}" width="{px}" height="{px * units // 24}" viewBox="0 0 24 {units}">'
     if virtual:

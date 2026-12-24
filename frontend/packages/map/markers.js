@@ -148,8 +148,8 @@ const SETTING_DEFAULTS = {
 export function create(opts) {
     opts = opts || {};
     /* a host with its own sheet names the 2x copy for dense screens too, or draws from the one */
-    const sheet1x = opts.sheet || "icons-tint.png?v=c35cd1";
-    const sheet2x = opts.sheet2x || (opts.sheet ? null : "icons-tint-2x.png?v=c35cd1");
+    const sheet1x = opts.sheet || "icons-tint.png?v=360430";
+    const sheet2x = opts.sheet2x || (opts.sheet ? null : "icons-tint-2x.png?v=360430");
     const px = sheet2x && typeof window !== "undefined" && window.devicePixelRatio > 1 ? 2 : 1;
     const sheet = px === 2 ? sheet2x : sheet1x;
     const host = opts.settings || (() => ({}));

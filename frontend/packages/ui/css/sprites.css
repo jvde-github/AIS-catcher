@@ -4,7 +4,7 @@
 /* The white body takes --sprite-color and the grey outline a darker shade of it; without one the cell shows as
    drawn. The sheet is the background and the mask at once, so the colour stays inside the shape. */
 :root {
-    --sprite-sheet: url("icons-tint-2x.png?v=c35cd1");
+    --sprite-sheet: url("icons-tint-2x.png?v=360430");
 }
 
 .sprites-tint {
