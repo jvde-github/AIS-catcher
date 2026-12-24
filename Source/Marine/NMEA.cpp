@@ -1420,6 +1420,7 @@ namespace AIS
 		case '{':
 			state = ParseState::JSON;
 			count = 1;
+			quoted = escaped = false;
 			break;
 		case '\\':
 			state = ParseState::TAG_BLOCK;
@@ -1496,14 +1497,24 @@ namespace AIS
 		int limit = MIN(bufsize, pos + (int)(MAX_JSON_LINE + 1 - line.size()));
 		int start = pos;
 
-		SWAR_SKIP_AT(buf, pos, limit,
-					 SWAR::has_byte(word, SWAR::mask('{')) | SWAR::has_byte(word, SWAR::mask('}')) | SWAR::has_byte_lt(word, 0x20));
+		if (!quoted)
+			SWAR_SKIP_AT(buf, pos, limit,
+						 SWAR::has_byte(word, SWAR::mask('{')) | SWAR::has_byte(word, SWAR::mask('}')) | SWAR::has_byte(word, SWAR::mask('"')) | SWAR::has_byte_lt(word, 0x20));
 
 		while (pos < limit)
 		{
 			char c = buf[pos++];
 
-			if (c == '{')
+			if (quoted && (unsigned char)c >= 0x20)
+			{
+				quoted = escaped || c != '"';
+				escaped = !escaped && c == '\\';
+			}
+			else if (c == '"')
+			{
+				quoted = true;
+			}
+			else if (c == '{')
 			{
 				count++;
 			}

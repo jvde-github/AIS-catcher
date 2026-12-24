@@ -61,11 +61,11 @@ namespace AIS
 	{
 		std::stringstream ss;
 
-		int degrees = static_cast<int>(std::abs(value));
-		double minutes = (std::abs(value) - degrees) * 60;
+		double minutes = std::round(std::abs(value) * 60 * 1e4) / 1e4;
+		int degrees = static_cast<int>(minutes / 60);
 
-		ss << std::setfill('0') << std::setw(isLatitude ? 2 : 3) << std::abs(degrees);
-		ss << std::setfill('0') << std::setw(5) << std::fixed << std::setprecision(2) << minutes;
+		ss << std::setfill('0') << std::setw(isLatitude ? 2 : 3) << degrees;
+		ss << std::setfill('0') << std::setw(7) << std::fixed << std::setprecision(4) << minutes - degrees * 60;
 
 		return ss.str();
 	}

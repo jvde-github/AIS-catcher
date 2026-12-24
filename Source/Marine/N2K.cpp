@@ -87,7 +87,7 @@ namespace AIS
 		radio |= N2kMsg.GetByte(idx) << 8;
 		unsigned char byte = N2kMsg.GetByte(idx);
 		channel = (byte >> 3) & 7;
-		radio |= (byte & 3) << 16;
+		radio |= (byte & 7) << 16;
 		return radio;
 	}
 
@@ -162,12 +162,12 @@ namespace AIS
 		startMessage(N2kMsg, idx);
 		PosFix p = readPosFix(N2kMsg, idx);
 
-		uint32_t u = N2kMsg.Get4ByteUInt(idx) / 10000;
-		int hour = u / 3600;
-		u %= 3600;
-		int minute = u / 60;
-		u %= 60;
-		int second = u;
+		// not available: hour 24, minute and second 60, as AIS has them
+		const uint32_t t = N2kMsg.Get4ByteUInt(idx), u = t / 10000;
+		const bool timed = t != 0xffffffff;
+		int hour = timed ? u / 3600 : 24;
+		int minute = timed ? u % 3600 / 60 : 60;
+		int second = timed ? u % 60 : 60;
 
 		int radio = readRadioChannel(N2kMsg, idx, channel);
 
@@ -354,7 +354,7 @@ namespace AIS
 		int DSC = (byte >> 4) & 1;
 		int display = (byte >> 3) & 1;
 		int CS = (byte >> 2) & 1;
-		// radiobit = N2kMsg.GetByte(idx) & 1;
+		radio |= (N2kMsg.GetByte(idx) & 1) << 19;
 
 		U(msg, 0, 38, 8);
 		U(msg, sog, 46, 10);
@@ -372,7 +372,7 @@ namespace AIS
 		B(msg, msg22, 145, 1);
 		B(msg, assigned, 146, 1);
 		B(msg, p.raim, 147, 1);
-		U(msg, radio, 148, 20); // needs fix for radiobit
+		U(msg, radio, 148, 20);
 
 		finalize('A' + channel % 2, tag);
 	}
@@ -909,7 +909,7 @@ namespace AIS
 		N2kMsg.Add4ByteDouble(lat, 1e-07, LAT_UNDEFINED);
 
 		N2kMsg.AddByte(raim << 1 | accuracy);
-		N2kMsg.Add4ByteUInt((hour * 3600 + minute * 60 + second) * 10000);
+		N2kMsg.Add4ByteUInt(ais.getUint(61, 5) < 24 && ais.getUint(66, 6) < 60 && ais.getUint(72, 6) < 60 ? (hour * 3600 + minute * 60 + second) * 10000 : 0xffffffff);
 
 		N2kMsg.AddByte(radio & 0xff);
 		N2kMsg.AddByte((radio >> 8) & 0xff);
@@ -1245,7 +1245,7 @@ namespace AIS
 		N2kMsg.Add2ByteUDouble(heading, 1e-04 * 360.0f / (2.0f * PI), HEADING_UNDEFINED);
 		N2kMsg.AddByte(0xff);
 		N2kMsg.AddByte(assigned << 7 | msg22 << 6 | band << 5 | DSC << 4 | display << 3 | CS << 2);
-		N2kMsg.AddByte(0xfe | (radio & 1)); // msg 18 has 20 radio bits, check whether this is correct indeed
+		N2kMsg.AddByte(0xfe | ((radio >> 19) & 1));
 		N2kMsg.AddByte(0xff);
 
 		emit(N2kMsg);

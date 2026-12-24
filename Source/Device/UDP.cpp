@@ -124,10 +124,13 @@ namespace Device
 		{
 			do
 			{
-				nread = recv(sock, buffer, sizeof(buffer), 0);
+				nread = recv(sock, buffer, sizeof(buffer) - 1, 0);
 
 				if (nread > 0)
 				{
+					if (buffer[nread - 1] != '\n')
+						buffer[nread++] = '\n';
+
 					r.size = nread;
 					Send(&r, 1, tag);
 				}

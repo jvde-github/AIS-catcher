@@ -109,6 +109,7 @@ namespace AIS
 		bool gpsd_pending = false;
 		std::string gpsd_time;
 		int count = 0;
+		bool quoted = false, escaped = false;
 
 		// Scan context — set by Receive(), used by scanners
 		const char *buf = nullptr;

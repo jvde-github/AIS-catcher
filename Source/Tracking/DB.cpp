@@ -341,6 +341,8 @@ void DB::updateFields(const JSON::Member &p, const AIS::Message *msg,
 		break;
 	case AIS::KEY_NAME:
 	case AIS::KEY_SHIPNAME:
+		if (p.Key() == AIS::KEY_NAME && msg->type() != 21)
+			break;
 		logTextChange(ship, StaticStore::SHIPNAME, ship.shipname,
 					  p.Get().getString());
 		noteText(ship, Tracking::Kind::NAME, ship.shipname, p.Get().getString());

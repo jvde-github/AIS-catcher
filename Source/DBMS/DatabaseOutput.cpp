@@ -244,14 +244,17 @@ namespace IO
 		params[3] = entry.level.empty() ? nullptr : entry.level.c_str();
 		params[4] = entry.ppm.empty() ? nullptr : entry.ppm.c_str();
 
+		const bool pos = carriesPosition(entry.msg_type_int);
+		const bool sta = carriesStatic(entry.msg_type_int);
+
 		for (const auto &kv : entry.kvs)
 		{
 			int col = columnMaps().position[kv.key];
-			if (col >= 0)
+			if (pos && col >= 0)
 				params[ST_STATE_FIXED + col] = kv.value.c_str();
 
 			col = columnMaps().stat[kv.key];
-			if (col >= 0)
+			if (sta && col >= 0)
 				params[ST_STATE_FIXED + N_POSITION + col] = kv.value.c_str();
 		}
 
@@ -444,6 +447,7 @@ namespace IO
 		if (!begin())
 		{
 			conn_fails++;
+			Warning() << "DBMS: dropped " << batch.size() << " messages, no transaction";
 			return;
 		}
 
@@ -480,6 +484,7 @@ namespace IO
 			if (!begin())
 			{
 				conn_fails++;
+				Warning() << "DBMS: dropped the rest of " << batch.size() << " messages, no transaction";
 				return;
 			}
 
