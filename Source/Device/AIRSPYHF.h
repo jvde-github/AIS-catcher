@@ -47,7 +47,7 @@ namespace Device
 		void afterOpen(int rc);
 
 	public:
-		AIRSPYHF() : Device(Format::CF32, 0, Type::AIRSPYHF, "AIRSPYHF") {}
+		AIRSPYHF() : Device(Format::CF32, 0, Type::AIRSPYHF, "AIRSPYHF") { continuous = true; }
 
 		void Open(uint64_t h);
 #ifdef HASAIRSPYHF_ANDROID

@@ -48,7 +48,7 @@ namespace Device
 		return api_open;
 	}
 
-	SDRPLAY::SDRPLAY() : Device(Format::CF32, 2304000, Type::SDRPLAY, "SDRPLAY") {}
+	SDRPLAY::SDRPLAY() : Device(Format::CF32, 2304000, Type::SDRPLAY, "SDRPLAY") { continuous = true; }
 
 	void SDRPLAY::Open(uint64_t h)
 	{

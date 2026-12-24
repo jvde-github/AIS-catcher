@@ -61,6 +61,7 @@ namespace Device
 
 	SOAPYSDR::SOAPYSDR() : Device(Format::CF32, 0, Type::SOAPYSDR, "SoapySDR")
 	{
+		continuous = true;
 		registerLogHandler();
 	}
 

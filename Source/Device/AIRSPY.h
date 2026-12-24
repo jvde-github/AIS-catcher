@@ -72,7 +72,7 @@ namespace Device
 		void afterOpen(int rc);
 
 	public:
-		AIRSPY() : Device(Format::CF32, 0, Type::AIRSPY, "AIRSPY") {}
+		AIRSPY() : Device(Format::CF32, 0, Type::AIRSPY, "AIRSPY") { continuous = true; }
 
 		void Open(uint64_t h);
 

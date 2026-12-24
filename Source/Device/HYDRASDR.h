@@ -73,7 +73,7 @@ namespace Device
 		void afterOpen(int rc);
 
 	public:
-		HYDRASDR() : Device(Format::CF32, 0, Type::HYDRASDR, "HYDRASDR") {}
+		HYDRASDR() : Device(Format::CF32, 0, Type::HYDRASDR, "HYDRASDR") { continuous = true; }
 
 		void Open(uint64_t h);
 

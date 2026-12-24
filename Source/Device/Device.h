@@ -32,6 +32,7 @@
 #include "Common.h"
 #include "Parse.h"
 #include "Convert.h"
+#include "Logger.h"
 
 namespace AIS
 {
@@ -68,6 +69,9 @@ namespace Device
 	protected:
 		std::atomic<bool> streaming{false};
 		std::atomic<bool> lost{false};
+		bool continuous = false;
+		std::atomic<bool> fresh{false};
+		std::chrono::steady_clock::time_point last_data;
 		FLOAT32 freq_offset = 0;
 		int tuner_bandwidth = 0;
 		uint32_t frequency = 0;
@@ -94,6 +98,7 @@ namespace Device
 		{
 			streaming = true;
 			lost = false;
+			fresh = true;
 		}
 		virtual void Stop() { streaming = false; }
 
@@ -111,7 +116,31 @@ namespace Device
 		virtual bool isStreaming() { return streaming; }
 		// Play state plus health. Virtual dispatch is deliberate: the overrides poll
 		// the hardware, and that poll is what sets `lost`.
-		bool isActive() { return isStreaming() && !lost; }
+		bool isActive()
+		{
+			if (!isStreaming())
+				return false;
+
+			if (continuous)
+			{
+				const auto now = std::chrono::steady_clock::now();
+
+				if (fresh.exchange(false))
+					last_data = now;
+				else if (now - last_data > std::chrono::seconds(30))
+				{
+					Error() << setting_name << ": no samples for 30 seconds, lost device.";
+					lost = true;
+				}
+			}
+			return !lost;
+		}
+		void Send(RAW *data, int len, TAG &tag)
+		{
+			if (data->size > 0)
+				fresh = true;
+			SimpleStreamOut<RAW>::Send(data, len, tag);
+		}
 		// it stopped by itself: unplugged, the connection gone
 		bool isLost() const { return lost; }
 		virtual bool isConnected() { return true; }

@@ -74,7 +74,7 @@ namespace Device
 		static const int DEFAULT_BANDWIDTH = 0;
 #endif
 
-		RTLSDR() : Device(Format::CU8, 1536000, Type::RTLSDR, "RTLSDR") { tuner_bandwidth = DEFAULT_BANDWIDTH; }
+		RTLSDR() : Device(Format::CU8, 1536000, Type::RTLSDR, "RTLSDR") { tuner_bandwidth = DEFAULT_BANDWIDTH; continuous = true; }
 		~RTLSDR()
 		{
 			try { Close(); } catch (...) {}

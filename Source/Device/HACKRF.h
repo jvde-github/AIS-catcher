@@ -42,14 +42,21 @@ namespace Device
 		void applySettings();
 
 	public:
-		HACKRF() : Device(Format::CS8, 6144000, Type::HACKRF, "HACKRF") {}
+		HACKRF() : Device(Format::CS8, 6144000, Type::HACKRF, "HACKRF") { continuous = true; }
 
 		void Open(uint64_t h);
 		void Close();
 		void Play();
 		void Stop();
 
-		bool isStreaming() { return Device::isStreaming() && hackrf_is_streaming(device) == HACKRF_TRUE; }
+		bool isStreaming()
+		{
+			if (!Device::isStreaming())
+				return false;
+			if (hackrf_is_streaming(device) != HACKRF_TRUE)
+				lost = true;
+			return !lost;
+		}
 
 		void getDeviceList(std::vector<Description> &DeviceList);
 
