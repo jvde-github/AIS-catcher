@@ -1,7 +1,6 @@
 // A station's activity as a strip of coloured slots. `timeline`: { 'YYYY-MM-DD': [state, ...] }, a UTC day's
-// slots spread evenly over its 24 hours (the hub reports twelve, the viewer twenty-four). The days drawn are
-// those of the chosen zone (time-zone.js): a slot goes to the day it starts on there, so away from UTC a day
-// begins at the first slot after its midnight.
+// slots spread evenly over its 24 hours (the hub reports twelve, the viewer twenty-four).
+// A slot is drawn on the day it starts on in the chosen zone.
 import { wall, wallDay, zoneName } from '@aiscatcher/core/time-zone.js';
 
 const DAY = 86400000;
@@ -20,7 +19,6 @@ function legendHTML(only) {
         '<span><i class="' + style + '" aria-hidden="true"></i>' + name + '</span>').join('') + '</div>';
 }
 
-// the slots of the UTC days from `first` to `last` (ms at their midnight), each with the moment it starts
 function slotsBetween(timeline, first, last) {
     const all = [];
     for (let midnight = first; midnight <= last; midnight += DAY) {
@@ -56,14 +54,15 @@ export function renderStationActivity(container, timeline, { nativeTooltips = tr
         container.innerHTML = '<p class="activity-empty">No activity recorded.</p>';
         return;
     }
-    const [first, last] = fillWeek ? [midnight - 6 * DAY, midnight] : [reported[0], reported.at(-1)].map(date => Date.parse(date + 'T00:00:00Z'));
-    // a day of the zone can take slots of the UTC day before it and of the one after
-    const all = slotsBetween(timeline, first - DAY, last + DAY);
+    const utc = date => Date.parse(date + 'T00:00:00Z');
+    const [from, to] = fillWeek ? [midnight - 6 * DAY, midnight] : [utc(reported[0]), utc(reported.at(-1))];
+    // a day of the zone also takes slots of the UTC day before or after
+    const all = slotsBetween(timeline, from - DAY, to + DAY);
     const dayOf = s => wallDay(new Date(s.start));
     const wallNow = wall(new Date(now)).getTime();
     const dates = fillWeek
         ? Array.from({ length: 7 }, (_, i) => new Date(wallNow - (6 - i) * DAY).toISOString().slice(0, 10))
-        : [...new Set(all.filter(s => s.start >= first && s.start < last + DAY).map(dayOf))].slice(-7);
+        : [...new Set(all.filter(s => s.start >= from && s.start < to + DAY).map(dayOf))].slice(-7);
     const days = dates.map(date => {
         const label = new Date(date + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
         const hours = all.filter(s => dayOf(s) === date).map(s => slotHTML(s, nativeTooltips)).join('');

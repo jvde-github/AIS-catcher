@@ -12,7 +12,6 @@ import { showNotification } from './dialog.js';
 
 export const urlParams = new URLSearchParams(window.location.search);
 
-// times are written in the zone the setting names
 setTimeZone(() => settings.time_zone);
 
 // ─── defaults and migrations ─────────────────────────────────────────────────

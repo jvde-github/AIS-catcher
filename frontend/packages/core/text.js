@@ -1,6 +1,5 @@
 // Pure text for AIS values: names of statuses, types, message groups, times
-// and counts. Nothing here depends on host settings, the DOM, or units; a time
-// is written in the zone time-zone.js holds.
+// and counts. Nothing here depends on host settings, the DOM, or units.
 
 import { CLASS_A, CLASS_B, BASESTATION, SAR, SARTEPIRB, ATON } from './constants.js';
 import { timeZone } from './time-zone.js';
@@ -33,7 +32,7 @@ export const getEtaVal = (ship) => {
     return date && time ? date + " " + time : (date || time || "-");
 };
 
-// Unix seconds -> wall-clock time in the chosen zone, e.g. "14:03:27".
+// Unix seconds -> wall-clock time, e.g. "14:03:27".
 export const formatTime = (timestamp) =>
     new Date(timestamp * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: timeZone() });
 

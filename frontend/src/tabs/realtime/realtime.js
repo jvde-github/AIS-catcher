@@ -11,6 +11,7 @@ import { register } from '../../actions.js';
 import { showContextMenu } from '../../features/contextmenu/contextmenu.js';
 
 let viewer = null;
+const clock = (t) => new Date(t * 1000).toLocaleTimeString([], { timeZone: timeZone() });
 let savedState = null;
 let keydownHandler = null;
 let pendingFilters = null;
@@ -139,8 +140,6 @@ class RealtimeViewer {
         }
 
         const row = document.createElement('tr');
-        const time = new Date(data.timestamp * 1000).toLocaleTimeString([], { timeZone: timeZone() });
-
         const channelIndicator = document.createElement('div');
         channelIndicator.className = 'channel-indicator';
         ['A', 'B', 'C', 'D'].forEach((ch) => {
@@ -154,7 +153,8 @@ class RealtimeViewer {
         channelCell.appendChild(channelIndicator);
 
         const timeCell = document.createElement('td');
-        timeCell.textContent = time;
+        timeCell.dataset.time = data.timestamp;
+        timeCell.textContent = clock(data.timestamp);
         timeCell.style.fontSize = '0.85em';
 
         row.dataset.mmsi = data.mmsi;
@@ -360,6 +360,10 @@ function handleKeydown(event) {
 }
 
 
+
+export function writeTimes() {
+    document.querySelectorAll('#realtime_nmea_content td[data-time]').forEach((cell) => { cell.textContent = clock(cell.dataset.time); });
+}
 
 export function shown() {
 

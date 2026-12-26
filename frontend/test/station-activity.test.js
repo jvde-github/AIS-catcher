@@ -60,3 +60,16 @@ test("without a week to fill, the days are those the reported slots fall on", ()
     assert.deepEqual([...host.querySelectorAll('.activity-day span')].map(x => x.textContent), ['22 Oct', '23 Oct', '24 Oct']);
     assert.equal(slots(host).length, 36);
 });
+
+test("the week ends on today in the zone, also before today's first slot has started", () => {
+    const host = document.getElementById('host');
+    process.env.TZ = 'Europe/Amsterdam';
+    setTimeZone('local');
+    renderStationActivity(host, {}, { fillWeek: true, now: Date.parse('2026-12-25T23:30:00Z') });
+    setTimeZone('utc');
+    process.env.TZ = 'Australia/Brisbane';
+    const days = [...host.querySelectorAll('.activity-day')];
+    assert.deepEqual(days.map(d => d.querySelector('span').textContent), ['20 Dec', '21 Dec', '22 Dec', '23 Dec', '24 Dec', '25 Dec', '26 Dec']);
+    assert.ok(days.every(d => d.querySelectorAll('i').length === 12));
+    assert.match(days.at(-1).querySelector('i').getAttribute('aria-label'), /^2026-12-26 01:00 /);
+});

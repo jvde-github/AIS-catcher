@@ -277,6 +277,7 @@ wireTabs({
         settingsPanel.close();
     },
     layout: applyPanels,
+    updateReplaycard,
 });
 wireTracks({ changed: updateTrackOption });
 wireFleet({

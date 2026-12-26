@@ -508,6 +508,7 @@ function eventList() {
 
 function draw(history = true) {
     if (!root || root.hidden) return;
+    $("gps-zone").textContent = timeZone() ? "UTC" : "local time";
     // the health is told of any station; its sky and history only when its position may be shown
     const empty = !hidden && !sky && !day && !verdict, bare = hidden || (!sky && !day);
     $("gps-empty").hidden = !empty;

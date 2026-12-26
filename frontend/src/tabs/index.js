@@ -10,7 +10,7 @@ import * as fireworks from '../overlays/fireworks.js';
 import { register } from '../actions.js';
 
 // set once by script.js, so that this module imports no features
-const viewer = { dismiss: () => {}, layout: () => {} };
+const viewer = { dismiss: () => {}, layout: () => {}, updateReplaycard: () => {} };
 export function wire(parts) {
     Object.assign(viewer, parts);
 }
@@ -187,7 +187,13 @@ export async function openRealtimeForMMSI(m) {
 }
 
 // values on the page are written in these: what is on screen is written again
-const rewrite = () => { refresh(); loaded('ships')?.reset(); loaded('plots')?.redrawTimes(); };
+const rewrite = () => {
+    refresh();
+    loaded('ships')?.reset();
+    loaded('plots')?.redrawTimes();
+    loaded('realtime')?.writeTimes();
+    viewer.updateReplaycard();
+};
 effects({ coordinate_format: rewrite, table_shiptype_use_icon: rewrite, metric: rewrite, time_zone: rewrite });
 
 register({

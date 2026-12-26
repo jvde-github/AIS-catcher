@@ -193,7 +193,8 @@ export function updateReplaycard() {
     }
 
     const atSec = hasHistory ? Math.floor(at) : -1;
-    if (shown.atSec !== atSec || shown.start !== start || shown.end !== end) {
+    if (shown.atSec !== atSec || shown.start !== start || shown.end !== end || shown.zone !== timeZone()) {
+        shown.zone = timeZone();
         shown.atSec = atSec;
         shown.start = start;
         shown.end = end;

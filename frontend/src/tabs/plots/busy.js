@@ -30,7 +30,7 @@ const MEASURES = {
     clipping: [(i) => channels("clipping")(i) || null, (v) => compact(v) + "% of samples clipped", "No clipping"],
 };
 
-// dates here are on the wall of the chosen zone (wall()), read with the UTC getters
+// days and hours are read from wall() dates, with the UTC getters
 const day = (d) => d.getUTCFullYear() * 400 + d.getUTCMonth() * 32 + d.getUTCDate();
 const daysAgo = (back) => { const d = wall(new Date()); d.setUTCDate(d.getUTCDate() - back); return d; };
 // counted over the hour, so the hour under way is not whole yet

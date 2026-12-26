@@ -245,17 +245,15 @@ const two = (n) => ":" + String(n).padStart(2, "0");
 
 function wording(ring) {
     const date = (x) => new Date((ring.now + x * ring.interval) * 1000), step = ring.interval;
-    // the fields of the clock on the wall, to tell where the day, the hour or the minute turns
-    const on = (d) => { const w = wall(d); return { day: w.getUTCDate(), hour: w.getUTCHours(), minute: w.getUTCMinutes(), second: w.getUTCSeconds() }; };
     const timed = () => absoluteTime && typeof ring.now === "number" && typeof step === "number";
     return {
         tick: (x, before) => {
             if (!timed()) return x;
-            const d = date(x), at = on(d), b = before === undefined ? null : on(date(before));
+            const d = date(x), w = wall(d), b = before === undefined ? null : wall(date(before));
             if (step >= 86400) return day(d);
-            if (step >= 3600) return !b || b.day !== at.day ? day(d) : clock(d);
-            if (step >= 60) return !b || b.hour !== at.hour ? clock(d) : two(at.minute);
-            return !b || b.minute !== at.minute ? clock(d) : two(at.second);
+            if (step >= 3600) return !b || b.getUTCDate() !== w.getUTCDate() ? day(d) : clock(d);
+            if (step >= 60) return !b || b.getUTCHours() !== w.getUTCHours() ? clock(d) : two(w.getUTCMinutes());
+            return !b || b.getUTCMinutes() !== w.getUTCMinutes() ? clock(d) : two(w.getUTCSeconds());
         },
         title: (x) => {
             if (!timed()) return String(x);
@@ -388,7 +386,6 @@ export async function update() {
     drawOverview(h);
 }
 
-// the times on the charts, written again after the time zone changed
 export function redrawTimes() {
     Object.values(charts).forEach((c) => c.draw());
     busy.draw();
