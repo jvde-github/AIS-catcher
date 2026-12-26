@@ -1,7 +1,9 @@
 // Pure text for AIS values: names of statuses, types, message groups, times
-// and counts. Nothing here depends on host settings, the DOM, or units.
+// and counts. Nothing here depends on host settings, the DOM, or units; a time
+// is written in the zone time-zone.js holds.
 
 import { CLASS_A, CLASS_B, BASESTATION, SAR, SARTEPIRB, ATON } from './constants.js';
+import { timeZone } from './time-zone.js';
 
 // one decimal while it says something (1.0K, 9.9K), none above (34K, 120K)
 export function compactCount(n) {
@@ -31,13 +33,13 @@ export const getEtaVal = (ship) => {
     return date && time ? date + " " + time : (date || time || "-");
 };
 
-// Unix seconds -> local wall-clock time, e.g. "14:03:27".
+// Unix seconds -> wall-clock time in the chosen zone, e.g. "14:03:27".
 export const formatTime = (timestamp) =>
-    new Date(timestamp * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    new Date(timestamp * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: timeZone() });
 
-// Local date and time for events that can span multiple days.
+// Date and time for events that can span multiple days.
 export const formatDateTime = (timestamp) =>
-    new Date(timestamp * 1000).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    new Date(timestamp * 1000).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: timeZone() });
 
 export const getDeltaTimeVal = (s) => {
     // two units (2d 3h, 1m 10s), only seconds under a minute; a second unit of zero still shows (1d 0h)

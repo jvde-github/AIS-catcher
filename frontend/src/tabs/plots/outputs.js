@@ -4,6 +4,7 @@ import { head, figure, tone, cell, wrong } from './head.js';
 import { tooltip } from './tip.js';
 import { WORDS, outputsTitle } from '../../features/status/health-data.js';
 import { compactCount, formatBytes, sanitizeString } from '@aiscatcher/core/text.js';
+import { timeZone } from '@aiscatcher/core/time-zone.js';
 
 const TITLE = { connected: "Connected", sending: "Sending", dropped: "Dropped messages", reconnects: "Reconnects", feed: "Community feed", services: "Services" };
 const HINT = {
@@ -23,7 +24,7 @@ const STATE_WORD = { connected: "Connected", disconnected: "Connecting", listeni
 // online at every reading or dropped messages. Ten minutes the program did not run leave a gap.
 const SLOTS = 144, TALL = 26;
 const share = (p) => (p >= 1 ? "100%" : (Math.floor(p * 1000) / 10).toFixed(1) + "%");
-const hour = (t) => new Date(t * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+const hour = (t) => new Date(t * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", timeZone: timeZone() });
 function day(o, when) {
     if (!o.day.length || !when.slot) return "";
     const first = when.end - (SLOTS - 1) * when.slot, shown = o.day.filter((e) => e[0] >= first);

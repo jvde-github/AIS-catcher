@@ -1,6 +1,7 @@
 import { settings } from '../../core/state.js';
 import { debounce } from '@aiscatcher/ui/components.js';
 import { formatTime } from '@aiscatcher/core/text.js';
+import { timeZone } from '@aiscatcher/core/time-zone.js';
 import { markerLayer, trackLayer, labelLayer, shapeLayer, planeLayer } from '../../map.js';
 import { redraw } from '../../fleet.js';
 import { panels, setPanels } from '../../panels.js';
@@ -106,8 +107,8 @@ async function replayShowAt(at) {
 function replayStamp(unixSec, spanSec) {
     if (spanSec > 86400) {
         const d = new Date(unixSec * 1000);
-        return d.toLocaleDateString(undefined, { month: "short", day: "numeric" }) + " " +
-            d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+        return d.toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: timeZone() }) + " " +
+            d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", timeZone: timeZone() });
     }
     return formatTime(unixSec);
 }
@@ -197,7 +198,7 @@ export function updateReplaycard() {
         shown.start = start;
         shown.end = end;
         ui.elapsed.textContent = hasHistory ? replayStamp(at, end - start) : "--:--";
-        ui.elapsed.title = hasHistory ? new Date(at * 1000).toLocaleString() : "";
+        ui.elapsed.title = hasHistory ? new Date(at * 1000).toLocaleString([], { timeZone: timeZone() }) : "";
         ui.remaining.textContent = hasHistory ? "-" + replayRemain(end - at) : "--:--";
     }
 }

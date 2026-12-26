@@ -1,4 +1,5 @@
 import { settings } from '../../core/state.js';
+import { timeZone } from '@aiscatcher/core/time-zone.js';
 import * as filter from '../../core/filter.js';
 import { ships } from '../../core/store.js';
 import { config } from '../../core/config.js';
@@ -138,7 +139,7 @@ class RealtimeViewer {
         }
 
         const row = document.createElement('tr');
-        const time = new Date(data.timestamp * 1000).toLocaleTimeString();
+        const time = new Date(data.timestamp * 1000).toLocaleTimeString([], { timeZone: timeZone() });
 
         const channelIndicator = document.createElement('div');
         channelIndicator.className = 'channel-indicator';

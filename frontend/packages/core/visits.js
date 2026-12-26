@@ -1,8 +1,9 @@
 import { sanitizeString } from './text.js';
+import { timeZone } from './time-zone.js';
 
 export function visitListHTML(visits, serverTime) {
     if (!Array.isArray(visits) || !visits.length) return '<span class="dim-note">No recorded visits</span>';
-    const stamp = t => t == null ? 'Unknown' : new Date(t * 1000).toLocaleString([], {day:'numeric', month:'short', hour:'2-digit', minute:'2-digit', second:'2-digit'});
+    const stamp = t => t == null ? 'Unknown' : new Date(t * 1000).toLocaleString([], {day:'numeric', month:'short', hour:'2-digit', minute:'2-digit', second:'2-digit', timeZone:timeZone()});
     const duration = seconds => {
         if (seconds == null) return 'Unknown';
         if (seconds < 60) return `${Math.floor(seconds)} sec`;

@@ -2,6 +2,7 @@
 // (receiving), quiet (nothing heard for a while), down (its receivers are lost) or offline (not connected).
 
 import { sanitizeString } from '@aiscatcher/core/text.js';
+import { timeZone } from '@aiscatcher/core/time-zone.js';
 import { decodeHTMLEntities } from './components.js';
 import { hexToRgb } from './color.js';
 import { discCanvas, badgeCanvas } from './binary.js';
@@ -23,7 +24,7 @@ export function stationStatus(o) {
     return 'online';
 }
 
-const clock = (t) => new Date(t * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+const clock = (t) => new Date(t * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', timeZone: timeZone() });
 export function stationStateText(s) {
     if (s.status === 'down') return 'Receiver down';
     if (s.status === 'quiet') return s.heard > 0 ? 'Quiet since ' + clock(s.heard) : 'Quiet';

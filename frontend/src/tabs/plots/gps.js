@@ -6,6 +6,7 @@ import { SYSTEMS, BAND_NAME, SYSTEM, ID, SIGNAL, USED, L2, L5, satellite } from 
 import { tooltip } from './tip.js';
 import { gpsTitle } from '../../features/status/health-data.js';
 import { sanitizeString } from '@aiscatcher/core/text.js';
+import { timeZone, wall, wallDay } from '@aiscatcher/core/time-zone.js';
 
 const ORDER = [1, 2, 3, 4];
 const FIX = { 0: "—", 1: "No fix", 2: "2D", 3: "3D" };
@@ -19,13 +20,13 @@ let stale = true, shown = "";
 const hiddenLines = new Set(), folded = new Set();
 
 const $ = (id) => document.getElementById(id);
-const clock = (t) => new Date(t * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+const clock = (t) => new Date(t * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: timeZone() });
 const dayClock = (t) => {
-    const d = new Date(t * 1000), today = new Date();
-    return (d.toDateString() === today.toDateString() ? "" : d.toLocaleDateString([], { day: "numeric", month: "short" }) + " ") + clock(t);
+    const d = new Date(t * 1000);
+    return (wallDay(d) === wallDay(new Date()) ? "" : d.toLocaleDateString([], { day: "numeric", month: "short", timeZone: timeZone() }) + " ") + clock(t);
 };
-// a sample on a round local time: where an axis draws its line
-const round = (d, i, step) => (d.time(i) - new Date(d.time(i) * 1000).getTimezoneOffset() * 60) % step < d.interval;
+// a sample on a round time on the wall: where an axis draws its line
+const round = (d, i, step) => (wall(new Date(d.time(i) * 1000)).getTime() / 1000) % step < d.interval;
 const minutes = (n) => (n < 90 ? Math.round(n) + " min" : (n / 60).toFixed(1) + " h");
 
 // ---------- data ----------
@@ -191,7 +192,7 @@ function timeline() {
         if (!round(d, i, step)) continue;
         const t = d.time(i);
         g += `<line x1="${X(i)}" x2="${X(i)}" y1="${ln.sig[0]}" y2="${bottom}" stroke="${grid}"/>`;
-        if (X(i) < W - R - 40) g += `<text x="${X(i)}" y="${H - 6}" text-anchor="middle" fill="${ink}">${step === 86400 ? new Date(t * 1000).toLocaleDateString([], { weekday: "short" }) : clock(t)}</text>`;
+        if (X(i) < W - R - 40) g += `<text x="${X(i)}" y="${H - 6}" text-anchor="middle" fill="${ink}">${step === 86400 ? new Date(t * 1000).toLocaleDateString([], { weekday: "short", timeZone: timeZone() }) : clock(t)}</text>`;
     }
     g += `<text x="${W - R}" y="${H - 6}" text-anchor="end" fill="${ink}">now</text>`;
     const path = (vals, y) => {

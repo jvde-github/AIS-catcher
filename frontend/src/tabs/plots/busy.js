@@ -1,5 +1,6 @@
 import { compact } from './chart.js';
 import { tooltip } from './tip.js';
+import { wall } from '@aiscatcher/core/time-zone.js';
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -29,17 +30,15 @@ const MEASURES = {
     clipping: [(i) => channels("clipping")(i) || null, (v) => compact(v) + "% of samples clipped", "No clipping"],
 };
 
-const day = (d) => d.getFullYear() * 400 + d.getMonth() * 32 + d.getDate();
+// dates here are on the wall of the chosen zone (wall()), read with the UTC getters
+const day = (d) => d.getUTCFullYear() * 400 + d.getUTCMonth() * 32 + d.getUTCDate();
+const daysAgo = (back) => { const d = wall(new Date()); d.setUTCDate(d.getUTCDate() - back); return d; };
 // counted over the hour, so the hour under way is not whole yet
 const COUNTED = ["messages", "vessels"];
 
 function trend(cells, word, W) {
-    const at = (back, h) => {
-        const d = new Date();
-        d.setDate(d.getDate() - back);
-        return cells.get(day(d) * 24 + h);
-    };
-    const hours = [...Array(24).keys()], earlier = [1, 2, 3, 4, 5, 6], now = new Date().getHours();
+    const at = (back, h) => cells.get(day(daysAgo(back)) * 24 + h);
+    const hours = [...Array(24).keys()], earlier = [1, 2, 3, 4, 5, 6], now = daysAgo(0).getUTCHours();
     const known = earlier.filter((b) => hours.some((h) => at(b, h) !== undefined)).length >= 3;
     const before = hours.map((h) => (known ? earlier.map((b) => at(b, h)).filter((v) => v !== undefined).sort((a, b) => a - b) : []));
     const band = before.map((v) => (v.length >= 2 ? [v[0], v[Math.floor(v.length / 2)], v[v.length - 1]] : null));
@@ -90,13 +89,13 @@ function point(x, y, target) {
     return { title, rows: tips.get(title), left, right: left + first.width, top: spot.top - box.top, floor: foot.bottom - box.top };
 }
 
-function draw() {
+export function draw() {
     if (!grid || !ring) return;
     const [value, word, none = "Nothing heard"] = MEASURES[measure];
     const cells = new Map();
     ring.time.forEach((x, i) => {
-        const d = new Date((ring.now + x * ring.interval) * 1000), v = value(i);
-        if (v !== null && Number.isFinite(v)) cells.set(day(d) * 24 + d.getHours(), v);
+        const d = wall(new Date((ring.now + x * ring.interval) * 1000)), v = value(i);
+        if (v !== null && Number.isFinite(v)) cells.set(day(d) * 24 + d.getUTCHours(), v);
     });
     const values = [...cells.values()], lo = Math.min(...values), hi = Math.max(...values);
 
@@ -113,16 +112,15 @@ function draw() {
     add("busy-day");
     for (let h = 0; h < 24; h++) add("busy-hour", h % 3 ? "" : String(h).padStart(2, "0"));
     for (let back = 6; back >= 0; back--) {
-        const d = new Date();
-        d.setDate(d.getDate() - back);
-        add("busy-day", DAYS[d.getDay()] + " " + d.getDate());
+        const d = daysAgo(back);
+        add("busy-day", DAYS[d.getUTCDay()] + " " + d.getUTCDate());
         for (let h = 0; h < 24; h++) {
             const v = cells.get(day(d) * 24 + h), cell = add("busy-cell");
             cell.dataset.hour = h;
             if (v === undefined) continue;
             cell.style.opacity = hi > lo ? 0.15 + (0.85 * (v - lo)) / (hi - lo) : 1;
             cell.classList.add("busy-value");
-            cell.dataset.tip = `${DAYS[d.getDay()]} ${d.getDate()}, ${clock(h)}`;
+            cell.dataset.tip = `${DAYS[d.getUTCDay()]} ${d.getUTCDate()}, ${clock(h)}`;
             tips.set(cell.dataset.tip, [[word(v)]]);
         }
     }

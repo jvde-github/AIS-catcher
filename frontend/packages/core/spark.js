@@ -3,6 +3,7 @@
 
 import { shipOutlineLocal } from './geo.js';
 import { CHANGE, CHANGE_LABEL, sanitizeString } from './text.js';
+import { timeZone } from './time-zone.js';
 
 let chartSeq = 0;
 
@@ -94,7 +95,7 @@ export function getChangeListHTML(changes, fields, units) {
     let html = '<ol class="tl">';
     for (const e of events.slice(-24).reverse()) {
         const when = new Date(e.t * 1000).toLocaleString([], {
-            day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+            day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: timeZone() });
         html += '<li class="tl-item">'
              +  '<div class="tl-head"><span class="tl-dot"></span>'
              +  `<span class="tl-title">${CHANGE_LABEL[e.f] || ""}</span>`

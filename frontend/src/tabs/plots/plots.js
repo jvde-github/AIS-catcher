@@ -10,6 +10,7 @@ import * as outputsCard from './outputs.js';
 import * as statistics from './stat.js';
 import { fetchHealth, fetchHealthWithDay, view, aisTitle, gpsTitle, outputsTitle } from '../../features/status/health-data.js';
 import { settings } from '../../core/state.js';
+import { timeZone, wall } from '@aiscatcher/core/time-zone.js';
 import { getDistanceConversion, getDistanceUnit } from '../../core/units.js';
 import { config, stationLabel } from '../../core/config.js';
 import { focus } from '../../data.js';
@@ -238,27 +239,29 @@ export function setAbsoluteTime(on) {
     Object.values(charts).forEach((c) => c.draw());
 }
 
-const clock = (d) => d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-const day = (d) => d.toLocaleDateString([], { day: "numeric", month: "short" });
+const clock = (d) => d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", timeZone: timeZone() });
+const day = (d) => d.toLocaleDateString([], { day: "numeric", month: "short", timeZone: timeZone() });
 const two = (n) => ":" + String(n).padStart(2, "0");
 
 function wording(ring) {
     const date = (x) => new Date((ring.now + x * ring.interval) * 1000), step = ring.interval;
+    // the fields of the clock on the wall, to tell where the day, the hour or the minute turns
+    const on = (d) => { const w = wall(d); return { day: w.getUTCDate(), hour: w.getUTCHours(), minute: w.getUTCMinutes(), second: w.getUTCSeconds() }; };
     const timed = () => absoluteTime && typeof ring.now === "number" && typeof step === "number";
     return {
         tick: (x, before) => {
             if (!timed()) return x;
-            const d = date(x), b = before === undefined ? null : date(before);
+            const d = date(x), at = on(d), b = before === undefined ? null : on(date(before));
             if (step >= 86400) return day(d);
-            if (step >= 3600) return !b || b.getDate() !== d.getDate() ? day(d) : clock(d);
-            if (step >= 60) return !b || b.getHours() !== d.getHours() ? clock(d) : two(d.getMinutes());
-            return !b || b.getMinutes() !== d.getMinutes() ? clock(d) : two(d.getSeconds());
+            if (step >= 3600) return !b || b.day !== at.day ? day(d) : clock(d);
+            if (step >= 60) return !b || b.hour !== at.hour ? clock(d) : two(at.minute);
+            return !b || b.minute !== at.minute ? clock(d) : two(at.second);
         },
         title: (x) => {
             if (!timed()) return String(x);
             const d = date(x);
             if (step >= 86400) return day(d);
-            return day(d) + " " + (step < 60 ? d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : clock(d));
+            return day(d) + " " + (step < 60 ? d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", timeZone: timeZone() }) : clock(d));
         },
     };
 }
@@ -383,6 +386,13 @@ export async function update() {
         range: h.range_hidden || !hours.length ? null : Math.max(...hours.map((s) => s.dist)),
     });
     drawOverview(h);
+}
+
+// the times on the charts, written again after the time zone changed
+export function redrawTimes() {
+    Object.values(charts).forEach((c) => c.draw());
+    busy.draw();
+    gps.repaint();
 }
 
 export function updateColors() {

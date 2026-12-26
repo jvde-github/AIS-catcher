@@ -4,14 +4,15 @@ import { createSideTable } from './side-table.js';
 import { pageSize, pageRail, renderPager, renderVesselRows, vesselNameCell, bindVesselHover, durationHTML } from './table.js';
 import { sanitizeString, compactCount, getCountryName } from '@aiscatcher/core/text.js';
 import { spriteFor, spriteCSS } from '@aiscatcher/core/sprites.js';
+import { timeZone, wallDay } from '@aiscatcher/core/time-zone.js';
 const text = value => sanitizeString(String(value ?? ''));
 function timeHTML(value, now, bound = '') {
     if (!(value > 0)) return 'Unknown';
     const date = new Date(value * 1000);
-    const clock = date.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit', hourCycle:'h23'});
-    const label = date.toDateString() === new Date(now * 1000).toDateString()
-        ? clock : date.toLocaleDateString([], {day:'numeric', month:'short'}) + ' ' + clock;
-    const full = date.toLocaleString([], {year:'numeric', month:'short', day:'numeric', hour:'2-digit', minute:'2-digit', second:'2-digit', hourCycle:'h23', timeZoneName:'short'});
+    const clock = date.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit', hourCycle:'h23', timeZone:timeZone()});
+    const label = wallDay(date) === wallDay(new Date(now * 1000))
+        ? clock : date.toLocaleDateString([], {day:'numeric', month:'short', timeZone:timeZone()}) + ' ' + clock;
+    const full = date.toLocaleString([], {year:'numeric', month:'short', day:'numeric', hour:'2-digit', minute:'2-digit', second:'2-digit', hourCycle:'h23', timeZoneName:'short', timeZone:timeZone()});
     const title = (bound === '<' ? 'Before ' : bound === '>' ? 'After ' : '') + full;
     return `<span class="place-time" title="${text(title)}">${bound ? text(bound) + ' ' : ''}${text(label)}</span>`;
 }

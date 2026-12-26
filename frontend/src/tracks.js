@@ -7,6 +7,7 @@ import {
 } from './core/store.js';
 import { getSpeedVal, getSpeedUnit } from './core/units.js';
 import { ShippingClass } from '@aiscatcher/core/constants.js';
+import { timeZone } from '@aiscatcher/core/time-zone.js';
 import { SPEED_PALETTES, paletteCSS } from '@aiscatcher/core/palette.js';
 import { fetchTracks, trackCutoff, setTrackCutoff, resetTrackCursor, trackWindowStart } from './data.js';
 import { redraw } from './fleet.js';
@@ -192,7 +193,7 @@ async function toggleTrackCutoff() {
 export function trackCutoffLabel() {
     const ago = Math.max(0, (clock || 0) - trackCutoff);
     return new Date(Date.now() - ago * 1000)
-        .toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+        .toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", timeZone: timeZone() });
 }
 
 // ─── the settings panel's Tracks page ────────────────────────────────────────

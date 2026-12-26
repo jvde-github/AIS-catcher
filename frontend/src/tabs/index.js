@@ -187,8 +187,8 @@ export async function openRealtimeForMMSI(m) {
 }
 
 // values on the page are written in these: what is on screen is written again
-const rewrite = () => { refresh(); loaded('ships')?.reset(); };
-effects({ coordinate_format: rewrite, table_shiptype_use_icon: rewrite, metric: rewrite });
+const rewrite = () => { refresh(); loaded('ships')?.reset(); loaded('plots')?.redrawTimes(); };
+effects({ coordinate_format: rewrite, table_shiptype_use_icon: rewrite, metric: rewrite, time_zone: rewrite });
 
 register({
     activateTab: (e, d) => showTab(d.tab),

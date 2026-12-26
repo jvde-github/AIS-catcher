@@ -4,12 +4,16 @@
 import { settings } from './core/state.js';
 import { config } from './core/config.js';
 import { ShippingClass } from '@aiscatcher/core/constants.js';
+import { setTimeZone } from '@aiscatcher/core/time-zone.js';
 import * as settingsStorage from '@aiscatcher/ui/settings.js';
 import { debounce } from '@aiscatcher/ui/components.js';
 import * as markersLib from '@aiscatcher/map/markers.js';
 import { showNotification } from './dialog.js';
 
 export const urlParams = new URLSearchParams(window.location.search);
+
+// times are written in the zone the setting names
+setTimeZone(() => settings.time_zone);
 
 // ─── defaults and migrations ─────────────────────────────────────────────────
 
@@ -42,6 +46,7 @@ const DEFAULT_SETTINGS = {
         kiosk: false,
         welcome: true,
         coordinate_format: "decimal",
+        time_zone: "local",
         icon_scale: 1,
         plane_palette: "classic",
         track_weight: 1,
