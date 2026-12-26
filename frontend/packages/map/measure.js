@@ -32,7 +32,7 @@ export function create(opts) {
     let getMap = typeof opts.map === "function" ? opts.map : function () { return opts.map; };
 
     let measures = [];
-    let measuring = false;   // a start is set, the end is not
+    let open = null;         // the measure whose end is being chosen
     let armed = false;       // the next click starts a measure
     let previewLine = null;
 
@@ -84,13 +84,23 @@ export function create(opts) {
         return feature;
     }
 
+    function listed() { return open ? measures.concat(open) : measures; }
+
+    function available(measure) {
+        if (end(measure.start_type, measure.start_value) &&
+            (!("end_type" in measure) || end(measure.end_type, measure.end_value))) return true;
+        notify("Ship out of range for measurement.", "warning");
+        return false;
+    }
+
     function refresh() {
+        if (open && !available(open)) { cancel(); return; }
+        measures = measures.filter(available);
         source.clear();
         let content = "";
-        measures = measures.filter(function (measure, index) {
+        listed().forEach(function (measure, index) {
             let from = end(measure.start_type, measure.start_value);
             let to = "end_type" in measure ? end(measure.end_type, measure.end_value) : { coord: null, label: "" };
-            if (!from || !to) { notify("Ship out of range for measurement.", "warning"); return false; }
 
             let dist = 0, bearing = 0;
             if (to.coord) {
@@ -104,7 +114,6 @@ export function create(opts) {
                 "<td>" + sanitizeString(String(from.label)) + "</td><td>" + sanitizeString(String(to.label)) + "</td>" +
                 "<td>" + dist + " " + distance.unit() + "</td><td>" + bearing + "°</td>" +
                 '<td style="padding: 2px;"><i style="padding-left:2px; font-size: 15px;" class="delete_icon"></i></td></tr>';
-            return true;
         });
         if (rows) rows.innerHTML = content;
         if (previewLine) { let p = previewLine; previewLine = null; preview(p.pixel); }
@@ -114,8 +123,8 @@ export function create(opts) {
     /* a line from the open measure's start to `pixel`, while the end is chosen */
     function preview(pixel) {
         let map = getMap();
-        if (!measuring || !measures.length || !map) return;
-        let from = end(measures[measures.length - 1].start_type, measures[measures.length - 1].start_value);
+        if (!open || !map) return;
+        let from = end(open.start_type, open.start_value);
         if (!from) return;
         if (previewLine) source.removeFeature(previewLine.feature);
         let feature = lineFeature(from.coord, map.getCoordinateFromPixel(pixel));
@@ -124,41 +133,33 @@ export function create(opts) {
         previewLine = { feature: feature, pixel: pixel };
     }
 
-    function clearPreview() {
-        if (previewLine) source.removeFeature(previewLine.feature);
-        previewLine = null;
-    }
-
     function setArmed(on) {
         armed = on;
         if (mapEl) mapEl.classList.toggle("crosshair_cursor", on);
     }
 
     function start(type, value) {
-        measuring = true;
-        measures.push({ start_value: value, start_type: type, visible: true });
+        open = { start_value: value, start_type: type, visible: true };
+        setArmed(true);
         ensureCard();
         notify("Select end point or object");
         refresh();
-        setArmed(true);
     }
 
     function setEnd(type, value) {
-        let i = measures.length - 1;
-        measures[i] = Object.assign({}, measures[i], { end_value: value, end_type: type });
+        Object.assign(open, { end_value: value, end_type: type });
     }
 
     function finish(type, value) {
-        if (!measuring) return;
-        clearPreview();
         setEnd(type, value);
+        measures.push(open);
         notify("Measurement added.", "success");
         cancel();
     }
 
     function cancel() {
-        measuring = false;
-        clearPreview();
+        open = null;
+        previewLine = null;
         setArmed(false);
         refresh();
     }
@@ -166,8 +167,7 @@ export function create(opts) {
     /* `vesselId` is null for a bare map point; `getLonLat` is lazy because the
        pixel-to-coordinate conversion is only needed in the point case */
     function handleMapClick(vesselId, getLonLat) {
-        armed = false;
-        if (measuring) {
+        if (open) {
             if (vesselId != null) finish("ship", vesselId); else finish("point", getLonLat());
             return;
         }
@@ -175,7 +175,7 @@ export function create(opts) {
     }
 
     function updateEnd(vesselId, getLonLat) {
-        if (!measuring) return;
+        if (!open) return;
         if (vesselId != null) setEnd("ship", vesselId); else setEnd("point", getLonLat());
         refresh();
     }
@@ -185,8 +185,8 @@ export function create(opts) {
             let row = event.target.closest("tr");
             if (!row) return;
             let i = Number(row.getAttribute("data-index"));
-            if (event.target.classList.contains("visibility_icon")) { measures[i].visible = !measures[i].visible; refresh(); }
-            else if (event.target.classList.contains("delete_icon")) { measures.splice(i, 1); refresh(); }
+            if (event.target.classList.contains("visibility_icon")) { let m = listed()[i]; m.visible = !m.visible; refresh(); }
+            else if (event.target.classList.contains("delete_icon")) { if (i < measures.length) { measures.splice(i, 1); refresh(); } else cancel(); }
         });
     }
 
@@ -198,10 +198,10 @@ export function create(opts) {
         cancel: cancel,
         handleMapClick: handleMapClick,
         updateEnd: updateEnd,
-        isActive: function () { return armed || measuring; },
-        isMeasuring: function () { return measuring; },
-        count: function () { return measures.length; },
+        isActive: function () { return armed || !!open; },
+        isMeasuring: function () { return !!open; },
+        count: function () { return listed().length; },
         all: function () { return measures; },
-        load: function (list) { measures = Array.isArray(list) ? list.slice() : []; refresh(); },
+        load: function (list) { measures = Array.isArray(list) ? list.slice() : []; cancel(); },
     };
 }

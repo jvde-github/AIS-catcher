@@ -16,7 +16,9 @@ let evtSource = null;
 let active = false;
 let connected = false;
 let consecutiveErrors = 0;
+let retryTimer = null;
 const MAX_CONSECUTIVE_ERRORS = 5;
+const RETRY_MS = 3000;
 
 export function isRunning() {
     return active;
@@ -70,6 +72,9 @@ function openStream() {
         if (!connected || consecutiveErrors >= MAX_CONSECUTIVE_ERRORS) {
             stop();
             showDialog("Error", "Problem running Firework Mode, cannot reach server. Please ensure that AIS-catcher is running with -N REALTIME on.");
+        } else if (evtSource.readyState === EventSource.CLOSED) {
+            closeStream();
+            retryTimer = setTimeout(openStream, RETRY_MS);
         }
     };
 
@@ -81,6 +86,7 @@ function openStream() {
 }
 
 function closeStream() {
+    clearTimeout(retryTimer);
     if (evtSource != null) {
         evtSource.close();
         evtSource = null;

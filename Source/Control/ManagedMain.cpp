@@ -251,6 +251,7 @@ namespace Managed
 				// a Stop that came since desired() was cleared with the line above
 				if (!supervisor.desired())
 					continue;
+				supervisor.reportOpening();
 				session();
 			}
 

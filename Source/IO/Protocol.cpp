@@ -656,7 +656,7 @@ namespace Protocol
 
 		if (ssl)
 		{
-			if (handshake_complete)
+			if (tls_state == TLS_CONNECTED)
 			{
 				SSL_SESSION_free(session);
 				session = SSL_get1_session(ssl);
@@ -672,14 +672,13 @@ namespace Protocol
 			ssl = nullptr;
 		}
 
-		handshake_complete = false;
 		tls_state = TLS_DISCONNECTED;
 		pending.clear();
 	}
 
 	bool TLS::isConnected()
 	{
-		return prev && prev->isConnected() && handshake_complete;
+		return prev && prev->isConnected() && tls_state == TLS_CONNECTED;
 	}
 
 	void TLS::poll()
@@ -689,14 +688,14 @@ namespace Protocol
 		if (!prev || !prev->isConnected())
 			return;
 
-		if (handshake_complete)
+		if (tls_state == TLS_CONNECTED)
 		{
 			flushPending();
 			return;
 		}
 
 		updateState();
-		if (ssl && !handshake_complete && Net::Clock::now() > handshake_deadline)
+		if (tls_state == TLS_HANDSHAKING && Net::Clock::now() > handshake_deadline)
 		{
 			Error() << "TLS (" << getHost() << ":" << getPort() << "): handshake not finished after " << HANDSHAKE_TIME << " s, disconnecting";
 			disconnect();
@@ -913,7 +912,6 @@ namespace Protocol
 		if (result == 1)
 		{
 			// Handshake completed successfully
-			handshake_complete = true;
 			tls_state = TLS_CONNECTED;
 
 			Debug() << "TLS: Connected to " << getHost() << ":" << getPort() << " using " << SSL_get_version(ssl) << " with " << SSL_get_cipher(ssl);

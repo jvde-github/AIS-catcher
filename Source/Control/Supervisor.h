@@ -34,6 +34,7 @@ public:
 	enum class State
 	{
 		Stopped,
+		Opening,
 		Running
 	};
 
@@ -63,6 +64,7 @@ public:
 			std::lock_guard<std::mutex> lock(mtx);
 			wanted = false;
 			restarting = false;
+			auto_retry = false;
 			resetRetry();
 			epoch++;
 		}
@@ -73,19 +75,19 @@ public:
 	void restart()
 	{
 		command_seq++;
-		bool running;
+		bool active;
 		{
 			std::lock_guard<std::mutex> lock(mtx);
 			wanted = true;
-			running = state_ == State::Running;
-			restarting = running;
+			active = state_ != State::Stopped;
+			restarting = active;
 			resetRetry();
-			auto_retry = running;
+			auto_retry = auto_retry || state_ == State::Running;
 			epoch++;
 		}
 		keep(true);
 
-		if (running)
+		if (active)
 			StopRequest();
 		else
 			cv.notify_all();
@@ -120,6 +122,11 @@ public:
 	}
 
 	// the managed loop's
+	void reportOpening()
+	{
+		std::lock_guard<std::mutex> lock(mtx);
+		state_ = State::Opening;
+	}
 	void reportRunning()
 	{
 		std::lock_guard<std::mutex> lock(mtx);
@@ -199,7 +206,6 @@ private:
 
 	void resetRetry()
 	{
-		auto_retry = false;
 		retry_pending = false;
 		retry_delay = 0;
 	}

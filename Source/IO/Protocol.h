@@ -426,7 +426,6 @@ namespace Protocol
 		SSL_CTX *ctx = nullptr;
 		bool ctx_verifies = true;
 		SSL *ssl = nullptr;
-		bool handshake_complete = false;
 
 		// the last connection's session, offered to the same server for a short handshake
 		SSL_SESSION *session = nullptr;
