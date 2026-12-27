@@ -171,7 +171,6 @@ namespace AIS
 		json.Add(p, &str);
 	}
 
-	// Type 21: a name that fills its 20 characters may go on for up to 14 more, after the fixed 272 bits.
 	void JSONAIS::ATON_NAME(const AIS::Message &msg, int p, std::string &str)
 	{
 		msg.getText(43, 120, str);

@@ -73,10 +73,7 @@ namespace Services
 			.kv_unless("imo", ship.IMO, IMO_UNDEFINED)
 			.kv("callsign", ship.callsign);
 
-		if (ship.getVirtualAid())
-			w.kv("shipname", ship.shipname, " [V]");
-		else
-			w.kv("shipname", ship.shipname);
+		w.kv("shipname", ship.shipname);
 
 		w.kv("destination", ship.destination)
 			.kv("eni", ship.vin)
@@ -171,14 +168,7 @@ namespace Services
 
 	static void compactStatic(JSON::Writer &w, const Ship &ship)
 	{
-		w.beginArray().val(ship.mmsi);
-
-		if (ship.getVirtualAid())
-			w.val(ship.shipname, " [V]");
-		else
-			w.val(ship.shipname);
-
-		w.val(ship.callsign)
+		w.beginArray().val(ship.mmsi).val(ship.shipname).val(ship.callsign)
 			.val(ship.destination)
 			.val(ship.shiptype)
 			.val_unless(ship.IMO, IMO_UNDEFINED)

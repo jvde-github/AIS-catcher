@@ -490,7 +490,6 @@ bool Ship::Load(std::ifstream &file)
 		version != _SHIP_VERSION_LINKED)
 		return false;
 
-	// up to version 10 a name took 21 bytes
 	const std::streamsize name_size = version >= _SHIP_VERSION ? sizeof(shipname) : 21;
 	memset(shipname, 0, sizeof(shipname));
 

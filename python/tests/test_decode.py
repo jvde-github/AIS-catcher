@@ -25,7 +25,6 @@ SAMPLE_TYPE26_MAX = (
 SAMPLE_TYPE26_TOO_LONG = SAMPLE_TYPE26_MAX.replace(b",4*76\r\n", b",0*72\r\n")
 
 
-# Type 21 with a name that goes on in the extension, and with one that ends before it.
 SAMPLES_ATON_NAME = (
     (b"!AIVDM,1,1,,A,EfjHCJBW7a:4@97W0h64ST:47bawjd<d@rReh1088;RP01B,2*28\r\n", "NORTH RONA LIGHTHOUSE"),
     (b"!AIVDM,1,1,,B,E>q7CQL`bPW@=47bh;PW@Jh40Wh4?n8P76BG020@@@RWHQ1CQp1U@0,4*76\r\n",

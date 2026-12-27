@@ -129,7 +129,7 @@ public:
 	{
 		uint32_t time, first;
 		uint8_t field, flags, from, to;
-		char value[24];
+		char value[35];
 	};
 	// a ship's changes, the newest first
 	template <typename F> void forEachEntry(int ptr, F f) const

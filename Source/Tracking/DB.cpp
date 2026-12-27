@@ -1083,7 +1083,7 @@ void DB::Receive(const JSON::JSON *data, int len, TAG &tag)
 
 	tag.shipclass = ship.shipclass;
 	tag.speed = ship.speed;
-	std::memcpy(tag.shipname, ship.shipname, sizeof(tag.shipname));
+	Tracking::copyText(tag.shipname, ship.shipname);
 
 	tag.distance = DISTANCE_UNDEFINED;
 	tag.angle = ANGLE_UNDEFINED;

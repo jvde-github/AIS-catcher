@@ -182,7 +182,7 @@ namespace Tracking
 		// STATUS DRAUGHT DESTINATION NAME CALLSIGN ETA: the old and the new value,
 		// an int, a float or a string in one type · SAFETY: `to` is the message
 		JSON::Value from, to;
-		char from_s[21] = {0}, to_s[21] = {0};
+		char from_s[35] = {0}, to_s[35] = {0};
 
 		// the vessel's name as the record has it, for subscribers that display; the
 		// record's own array, for the duration of Send

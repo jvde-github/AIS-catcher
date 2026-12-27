@@ -62,10 +62,7 @@ namespace Services
 				.kv_unless("imo", ship.IMO, IMO_UNDEFINED)
 				.kv("callsign", ship.callsign);
 
-			if (ship.getVirtualAid())
-				w.kv("shipname", ship.shipname, " [V]");
-			else
-				w.kv("shipname", ship.shipname);
+			w.kv("shipname", ship.shipname);
 
 			w.kv("destination", ship.destination)
 				.kv("last_signal", ship.last_signal)

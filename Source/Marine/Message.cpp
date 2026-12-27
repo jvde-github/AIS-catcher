@@ -364,7 +364,7 @@ namespace AIS
 		if (tag.level != LEVEL_UNDEFINED && tag.ppm != PPM_UNDEFINED)
 			flags |= 0x01;
 		flags |= crc ? 0x02 : 0x00;
-		if (station)
+		if (station > 0)
 			flags |= 0x04;
 		if (tag.quality)
 			flags |= 0x10;

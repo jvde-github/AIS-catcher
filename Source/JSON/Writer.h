@@ -533,19 +533,6 @@ namespace JSON
 			need_sep = true;
 			return *this;
 		}
-		// Writes one JSON string value built from two pieces, no temporary
-		// allocation. Both pieces are escaped into the same "..." literal.
-		Writer &val(StringRef s1, StringRef s2)
-		{
-			reserve_more(1 + (s1.n + s2.n) * 6 + 2);
-			put_sep_raw();
-			*ptr++ = '"';
-			put_string_escaped_body_raw(s1.p, s1.n);
-			put_string_escaped_body_raw(s2.p, s2.n);
-			*ptr++ = '"';
-			need_sep = true;
-			return *this;
-		}
 		Writer &val_null()
 		{
 			reserve_more(5);
@@ -603,20 +590,6 @@ namespace JSON
 			put_sep_raw();
 			put_kvkey_raw(k.p, k.n);
 			put_string_escaped_raw(v.p, v.n);
-			need_sep = true;
-			return *this;
-		}
-		// Two-piece string value, no temporary allocation. Both pieces are
-		// escaped into the same "..." literal.
-		Writer &kv(KeyRef k, StringRef s1, StringRef s2)
-		{
-			reserve_more(k.n + 4 + 1 + (s1.n + s2.n) * 6 + 2);
-			put_sep_raw();
-			put_kvkey_raw(k.p, k.n);
-			*ptr++ = '"';
-			put_string_escaped_body_raw(s1.p, s1.n);
-			put_string_escaped_body_raw(s2.p, s2.n);
-			*ptr++ = '"';
 			need_sep = true;
 			return *this;
 		}
