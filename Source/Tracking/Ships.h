@@ -70,7 +70,8 @@ struct Ship
 	std::time_t last_signal, last_direct_signal, last_static_signal;
 	// when the held position was received, 0 with none
 	std::time_t last_position_signal;
-	char shipname[21], destination[21], callsign[8], country_code[3], vin[9],
+	// 20 characters for a vessel, up to 34 for an aid to navigation
+	char shipname[35], destination[21], callsign[8], country_code[3], vin[9],
 		vendorid[4];
 	std::string msg;
 	uint64_t last_group, group_mask;
@@ -142,7 +143,8 @@ struct Ship
 
 private:
 	static const int _SHIP_MAGIC = 0x53484950;
-	static const int _SHIP_VERSION = 10;
+	static const int _SHIP_VERSION = 11;
+	static const int _SHIP_VERSION_POSITIONED = 10; // the position time, a name of 20 characters
 	static const int _SHIP_VERSION_TURNED = 9; // the rate of turn, no position time
 	static const int _SHIP_VERSION_HEARD = 8; // the station list, no rate of turn
 	static const int _SHIP_VERSION_RESTED = 7; // the rest, no station list

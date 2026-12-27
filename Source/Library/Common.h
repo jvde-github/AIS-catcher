@@ -246,7 +246,7 @@ struct TAG
 	float level = 0;
 	float ppm = 0;
 	uint64_t group = GROUP_OUT_UNDEFINED;
-	char shipname[21] = {0};
+	char shipname[35] = {0};
 
 	// some data flowing from DB downstream
 	int version = VERSION_NUMBER;

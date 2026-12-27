@@ -717,6 +717,10 @@ namespace IO
 			if (val.empty() && !p.Get().isString())
 				continue;
 
+			// an aton's name can run to 34 characters, the shipname column holds 20
+			if (k == AIS::KEY_NAME && val.size() > 20)
+				val.resize(val.find_last_not_of(' ', 19) + 1);
+
 			entry.kvs.push_back({k, std::move(val)});
 		}
 

@@ -171,6 +171,30 @@ namespace AIS
 		json.Add(p, &str);
 	}
 
+	// Type 21: a name that fills its 20 characters may go on for up to 14 more, after the fixed 272 bits.
+	void JSONAIS::ATON_NAME(const AIS::Message &msg, int p, std::string &str)
+	{
+		msg.getText(43, 120, str);
+
+		// '@' ends a name: one inside the 20 characters leaves nothing to go on with
+		int n = 0;
+		while (n < 20 && msg.getUint(43 + n * 6, 6) != 0)
+			n++;
+
+		const int len = MIN(14, (msg.getLength() - 272) / 6) * 6;
+		if (n == 20 && len > 0)
+		{
+			std::string extension;
+			msg.getText(272, len, extension);
+			if (!extension.empty())
+			{
+				str.resize(20, ' ');
+				str += extension;
+			}
+		}
+		json.Add(p, &str);
+	}
+
 	void JSONAIS::D(const AIS::Message &msg, int p, int start, int len, std::string &str)
 	{
 		str = std::to_string(len) + ':';
@@ -1599,7 +1623,7 @@ namespace AIS
 			break;
 		case 21:
 			E(msg, AIS::KEY_AID_TYPE, 38, 5, AIS::KEY_AID_TYPE_TEXT);
-			T(msg, AIS::KEY_NAME, 43, 120, name);
+			ATON_NAME(msg, AIS::KEY_NAME, name);
 			B(msg, AIS::KEY_ACCURACY, 163, 1);
 			SL(msg, AIS::KEY_LON, 164, 28, 1 / 600000.0f, 0, 108600000);
 			SL(msg, AIS::KEY_LAT, 192, 27, 1 / 600000.0f, 0, 54600000);

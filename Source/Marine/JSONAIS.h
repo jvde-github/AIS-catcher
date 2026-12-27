@@ -107,6 +107,7 @@ namespace AIS
 
 		void D(const AIS::Message &msg, int p, int start, int len, std::string &str);
 		void T(const AIS::Message &msg, int p, int start, int len, std::string &str);
+		void ATON_NAME(const AIS::Message &msg, int p, std::string &str);
 		void TIMESTAMP(const AIS::Message &msg, int p, int start, int len, std::string &str);
 		void ETA(const AIS::Message &msg, int p, int start, int len, std::string &str);
 		void seawayName(const AIS::Message &msg, int p, int start, int len, std::string &str);

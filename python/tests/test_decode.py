@@ -25,6 +25,19 @@ SAMPLE_TYPE26_MAX = (
 SAMPLE_TYPE26_TOO_LONG = SAMPLE_TYPE26_MAX.replace(b",4*76\r\n", b",0*72\r\n")
 
 
+# Type 21 with a name that goes on in the extension, and with one that ends before it.
+SAMPLES_ATON_NAME = (
+    (b"!AIVDM,1,1,,A,EfjHCJBW7a:4@97W0h64ST:47bawjd<d@rReh1088;RP01B,2*28\r\n", "NORTH RONA LIGHTHOUSE"),
+    (b"!AIVDM,1,1,,B,E>q7CQL`bPW@=47bh;PW@Jh40Wh4?n8P76BG020@@@RWHQ1CQp1U@0,4*76\r\n",
+     "QUAN ZHOU WAN 5 HAO DENG FU"),
+    (b"!AIVDM,2,1,9,A,E>jMjcwb42h7QRPW@1V2PW:`@Hh;`4qp:kfoCrOGwpev688=d<3H0PDT,0*6A\r\n"
+     b"!AIVDM,2,2,9,A,RADP,0*18\r\n", "THE OCEAN CLEANUP 1   600M BARRIER"),
+    (b"!AIVDM,1,1,,,E>jHCD09b92PVh6WWa4W3h77hHR02u0p>oC0P1088;Rf006H2,2*2F\r\n", "STREAM MOORING NO 1D"),
+    # the second one again, its name ended by a '@' after its first two words
+    (b"!AIVDM,1,1,,B,E>q7CQL`bPW@=47bP;PW@Jh40Wh4?n8P76BG020@@@RWHQ1CQp1U@0,4*4E\r\n", "QUAN ZHOU"),
+)
+
+
 def unescape_binary_packet(packet):
     decoded = bytearray()
     index = 0
@@ -93,6 +106,13 @@ def test_decode_max_length_type26():
     oversized_dec = aiscat.Decoder()
     assert oversized_dec.feed(SAMPLE_TYPE26_TOO_LONG) == 0
     assert oversized_dec.next() is None
+
+
+def test_decode_aton_name_extension():
+    for sentences, name in SAMPLES_ATON_NAME:
+        msg = aiscat.decode(*sentences.split())
+        assert msg["type"] == 21
+        assert msg["name"] == name, f"expected {name!r}, got {msg['name']!r}"
 
 
 # Free-threading: independent Decoders must work on different threads. On GIL builds these pass trivially.
@@ -205,6 +225,7 @@ if __name__ == "__main__":
     test_decode_type1()
     test_decode_two_sentences()
     test_decode_max_length_type26()
+    test_decode_aton_name_extension()
     test_import_does_not_enable_gil()
     test_independent_decoders_from_multiple_threads()
     test_multifragment_decoders_from_multiple_threads()

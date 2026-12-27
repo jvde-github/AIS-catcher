@@ -485,10 +485,14 @@ bool Ship::Load(std::ifstream &file)
 	if (!R(magic) || !R(version) || magic != _SHIP_MAGIC)
 		return false;
 
-	if (version != _SHIP_VERSION && version != _SHIP_VERSION_TURNED && version != _SHIP_VERSION_HEARD && version != _SHIP_VERSION_RESTED && version != _SHIP_VERSION_PREVIOUS &&
+	if (version != _SHIP_VERSION && version != _SHIP_VERSION_POSITIONED && version != _SHIP_VERSION_TURNED && version != _SHIP_VERSION_HEARD && version != _SHIP_VERSION_RESTED && version != _SHIP_VERSION_PREVIOUS &&
 		version != _SHIP_VERSION_MATCHED && version != _SHIP_VERSION_UNMATCHED &&
 		version != _SHIP_VERSION_LINKED)
 		return false;
+
+	// up to version 10 a name took 21 bytes
+	const std::streamsize name_size = version >= _SHIP_VERSION ? sizeof(shipname) : 21;
+	memset(shipname, 0, sizeof(shipname));
 
 	bool ok =
 		(bool)(R(mmsi) && R(count) && R(msg_type) && R(shiptype) &&
@@ -498,7 +502,7 @@ bool Ship::Load(std::ifstream &file)
 			   R(lat) && R(lon) && R(ppm) && R(level) && R(altitude) &&
 			   R(received_stations) && R(distance) && R(draught) && R(speed) &&
 			   R(cog) && R(last_signal) && R(last_direct_signal) &&
-			   R(shipclass) && R(mmsi_type) && R(shipname) && R(destination) &&
+			   R(shipclass) && R(mmsi_type) && file.read(shipname, name_size) && R(destination) &&
 			   R(callsign) && R(country_code) && R(vin) && R(vendorid) &&
 			   R(unit_model) && R(unit_serial) && R(last_group));
 
@@ -520,7 +524,7 @@ bool Ship::Load(std::ifstream &file)
 	if (ok && version >= _SHIP_VERSION_TURNED)
 		ok = (bool)R(turn);
 	last_position_signal = isValidCoord(lat, lon) ? last_signal : 0;
-	if (ok && version >= _SHIP_VERSION)
+	if (ok && version >= _SHIP_VERSION_POSITIONED)
 		ok = (bool)R(last_position_signal);
 	if (ok && version == _SHIP_VERSION_LINKED)
 	{
