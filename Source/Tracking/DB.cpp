@@ -230,7 +230,17 @@ void DB::updateFields(const JSON::Member &p, const AIS::Message *msg,
 		const float d = p.Get().getFloat();
 		const bool inland = isBinary(msg->type());
 
-		if (d != 0 && (inland || !ship.getInlandDraught()))
+		if (d == 0)
+		{
+			// an inland report that says "unknown" withdraws the draught an earlier one gave
+			if (inland && ship.getInlandDraught())
+			{
+				ship.draught = DRAUGHT_UNDEFINED;
+				ship.setInlandDraught(0);
+				staticUpdated = true;
+			}
+		}
+		else if (inland || !ship.getInlandDraught())
 		{
 			const bool first = ship.draught == DRAUGHT_UNDEFINED || ship.draught <= 0;
 			changes.addNumeric(ships.find(ship.mmsi), StaticStore::DRAUGHT,
