@@ -162,6 +162,12 @@ static bool isENI(const std::string &eni)
 	return eni[0] != '9' || isIMO(std::atoi(eni.c_str() + 1));
 }
 
+// the types with a binary payload, which is where an inland static report comes in
+static bool isBinary(int type)
+{
+	return type == 6 || type == 8 || type == 25 || type == 26;
+}
+
 void DB::updateFields(const JSON::Member &p, const AIS::Message *msg,
 					  Ship &ship, bool allowApproximate, bool &positionUpdated,
 					  bool &staticUpdated)
@@ -182,7 +188,7 @@ void DB::updateFields(const JSON::Member &p, const AIS::Message *msg,
 		// the inland static report (DAC 200 FID 10) carries an ERI code: only the table's count (876 is none),
 		// and 8000 ("type unknown") fills an empty type but never replaces one
 		const int t = p.Get().getInt();
-		const bool inland = msg->type() == 6 || msg->type() == 8;
+		const bool inland = isBinary(msg->type());
 		if (ship.getMMSItype() == MMSI_ATON)
 			break;
 		if (t && (!inland || Ship::eriClass(t) >= 0 || (t == 8000 && !ship.shiptype)))
@@ -222,7 +228,7 @@ void DB::updateFields(const JSON::Member &p, const AIS::Message *msg,
 	{
 		// DAC 200 FID 10 gives an inland vessel's draught finer than type 5, which is ignored once it is heard
 		const float d = p.Get().getFloat();
-		const bool inland = msg->type() == 6 || msg->type() == 8;
+		const bool inland = isBinary(msg->type());
 
 		if (d != 0 && (inland || !ship.getInlandDraught()))
 		{
@@ -377,6 +383,18 @@ void DB::updateFields(const JSON::Member &p, const AIS::Message *msg,
 		staticUpdated = true;
 	}
 	break;
+	case AIS::KEY_LOADED:
+		ship.setLoaded(p.Get().getInt());
+		staticUpdated = true;
+		break;
+	case AIS::KEY_HAZARD:
+	{
+		const int h = p.Get().getInt();
+		ship.setBlueCones(h <= 4 ? h + 1 : 0);
+		ship.inland_heard = true;
+		staticUpdated = true;
+		break;
+	}
 	case AIS::KEY_VIN:
 	{
 		// every inland static report carries the ENI, so one that is not an ENI
@@ -1167,7 +1185,11 @@ void DB::tick(std::time_t now)
 		char destination[sizeof(ship.destination)];
 		std::memcpy(destination, ship.destination, sizeof(destination));
 		const bool hadPosition = isValidCoord(ship.lat, ship.lon);
+		const bool hadCargo = ship.inland_flags.getPackedValue() != 0;
 		ship.decayAndExpire();
+		// a poll answers the vessels heard since, so a cargo that expired starts the lists over
+		if (hadCargo && !ship.inland_flags.getPackedValue())
+			full_refresh_at = now;
 		if (hadPosition && !isValidCoord(ship.lat, ship.lon))
 		{
 			visits.refresh(ptr, {}, now, place_markers.index().get(),
@@ -1297,6 +1319,7 @@ bool DB::Load(std::ifstream &file)
 
 		// Not persisted; stale records are left to the sweep
 		temp_ships[i].type_ttl = temp_ships[i].msg_type;
+		temp_ships[i].inland_heard = true;
 
 		if (temp_ships[i].mmsi == 0)
 		{

@@ -357,6 +357,8 @@ namespace Services
 "to_port_m":{"type":["number","null"],"description":"From the position reference to port, metres"},
 "to_starboard_m":{"type":["number","null"],"description":"From the position reference to starboard, metres"},
 "draught_m":{"type":["number","null"],"description":"Its draught, metres"},
+"loaded":{"type":["boolean","null"],"description":"Whether an inland vessel says it is loaded"},
+"blue_cones":{"enum":[0,1,2,3,"b_flag",null],"description":"The blue cones or lights an inland vessel says it carries for dangerous goods, or the B-flag"},
 "eta":{"type":["object","null"],"description":"The ETA it broadcasts, UTC and without a year","properties":{
  "month":{"type":["integer","null"]},"day":{"type":["integer","null"]},"hour":{"type":["integer","null"]},"minute":{"type":["integer","null"]}}},
 "validated":{"enum":@VALIDATED@,"description":"Whether its position checked out against the one before (yes), did not (no), or is not checked yet (pending)"},

@@ -93,6 +93,11 @@ namespace AIS
 		void asm_usa_fid33_environmental(const AIS::Message &msg, int start);
 
 
+		// The bits of a binary report: a type 26 ends in 20 bits of comm state, which are not part of it.
+		static int payload(const AIS::Message &msg) { return msg.getLength() - (msg.type() == 26 ? 20 : 0); }
+		// Whether the report has the bits up to `end`: one cut short would read as zeros, which are values.
+		static bool holds(const AIS::Message &msg, int end) { return payload(msg) >= end; }
+
 		void U(const AIS::Message &msg, int p, int start, int len, unsigned undefined = ~0);
 		void UL(const AIS::Message &msg, int p, int start, int len, float a, float b, unsigned undefined = ~0);
 		void US(const AIS::Message &msg, int p, int start, int len, int b, unsigned undefined = ~0);

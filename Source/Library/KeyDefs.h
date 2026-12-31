@@ -1149,17 +1149,12 @@ X(KEY_AREA_NOTICE_LON, "area_notice_lon", "", "", "", "", "", "degrees",
 X(KEY_AREA_SHAPES, "area_shapes", "", "", "", "", "", "",
   "Sub-areas as shape records: c,lon,lat,radius_m (circle/point), r,lon,lat,east_m,north_m,orientation (rectangle), s,lon,lat,radius_m,left,right (sector), separated by ; (IMO Circ.289 area notice)",
   nullptr)
-X(KEY_CARGO_HAZARD_CLASS, "cargo_hazard_class", "", "", "", "", "", "",
-  "IMDG hazard class (IMO Circ.289 DAC 1 FID 25)", nullptr)
-X(KEY_CARGO_HAZARD_CATEGORY, "cargo_hazard_category", "", "", "", "", "", "",
-  "IMDG sub-class category (IMO Circ.289 DAC 1 FID 25)", nullptr)
-X(KEY_CARGO_HAZARD_ID, "cargo_hazard_id", "", "", "", "", "", "",
-  "UN hazmat ID number (IMO Circ.289 DAC 1 FID 25)", nullptr)
-X(KEY_CARGO_HAZARD_QUANTITY, "cargo_hazard_quantity", "", "", "", "", "",
-  "tonnes", "Total hazard quantity on board (IMO Circ.289 DAC 1 FID 25)",
+X(KEY_CARGO_HAZARD, "cargo_hazard", "", "", "", "", "", "",
+  "Dangerous cargoes as code,value;... (1,IMDG class; 2,UN number; 3,BC class,IMDG class; 4,MARPOL Annex I oil type; 5,MARPOL Annex II category; IMO Circ.289 DAC 1 FID 25)",
   nullptr)
-X(KEY_CARGO_HAZARD_REPORT_TYPE, "cargo_hazard_report_type", "", "", "", "", "",
-  "", "Cargo hazard report type (IMO Circ.289 DAC 1 FID 25)", nullptr)
+X(KEY_CARGO_HAZARD_QUANTITY, "cargo_hazard_quantity", "", "", "", "", "",
+  "tonnes", "Amount of dangerous cargo (IMO Circ.289 DAC 1 FID 25)",
+  nullptr)
 X(KEY_TOPIC, "topic", "", "", "", "", "topic", "",
   "Control line: the payload it carries", nullptr)
 X(KEY_STATION, "station", "", "", "", "", "station", "",

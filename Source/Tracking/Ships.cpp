@@ -41,10 +41,12 @@ void Ship::reset()
 	heard.fill(Heard{0, 0});
 	mmsi = count = msg_type = shiptype = group_mask = 0;
 	type_ttl = 0;
+	inland_heard = false;
 	quiet_until = 0;
 	idle_since = 0;
 	rest_told = false;
 	flags.reset();
+	inland_flags.reset();
 
 	heading = HEADING_UNDEFINED;
 	status = STATUS_UNDEFINED;
@@ -144,8 +146,12 @@ void Ship::decayAndExpire()
 		msg_type = type_ttl;
 		setType();
 	}
+	// other binary messages do not keep the cargo of an inland report
+	if (!inland_heard)
+		inland_flags.reset();
 
 	type_ttl = 0;
+	inland_heard = false;
 }
 
 void Ship::clearFields(uint32_t doomed)
@@ -475,7 +481,8 @@ bool Ship::Save(std::ofstream &file) const
 				  W(mmsi_type) && W(shipname) && W(destination) && W(callsign) &&
 				  W(country_code) && W(vin) && W(vendorid) && W(unit_model) &&
 				  W(unit_serial) && W(last_group) && W(idle_since) && W(rest_told) &&
-				  saveHeardList(file, heard) && W(turn) && W(last_position_signal));
+				  saveHeardList(file, heard) && W(turn) && W(last_position_signal) &&
+				  W(inland_flags));
 }
 
 bool Ship::Load(std::ifstream &file)
@@ -485,12 +492,12 @@ bool Ship::Load(std::ifstream &file)
 	if (!R(magic) || !R(version) || magic != _SHIP_MAGIC)
 		return false;
 
-	if (version != _SHIP_VERSION && version != _SHIP_VERSION_POSITIONED && version != _SHIP_VERSION_TURNED && version != _SHIP_VERSION_HEARD && version != _SHIP_VERSION_RESTED && version != _SHIP_VERSION_PREVIOUS &&
+	if (version != _SHIP_VERSION && version != _SHIP_VERSION_NAMED && version != _SHIP_VERSION_POSITIONED && version != _SHIP_VERSION_TURNED && version != _SHIP_VERSION_HEARD && version != _SHIP_VERSION_RESTED && version != _SHIP_VERSION_PREVIOUS &&
 		version != _SHIP_VERSION_MATCHED && version != _SHIP_VERSION_UNMATCHED &&
 		version != _SHIP_VERSION_LINKED)
 		return false;
 
-	const std::streamsize name_size = version >= _SHIP_VERSION ? sizeof(shipname) : 21;
+	const std::streamsize name_size = version >= _SHIP_VERSION_NAMED ? sizeof(shipname) : 21;
 	memset(shipname, 0, sizeof(shipname));
 
 	bool ok =
@@ -525,6 +532,9 @@ bool Ship::Load(std::ifstream &file)
 	last_position_signal = isValidCoord(lat, lon) ? last_signal : 0;
 	if (ok && version >= _SHIP_VERSION_POSITIONED)
 		ok = (bool)R(last_position_signal);
+	inland_flags.reset();
+	if (ok && version >= _SHIP_VERSION)
+		ok = (bool)R(inland_flags);
 	if (ok && version == _SHIP_VERSION_LINKED)
 	{
 		int discard[3];

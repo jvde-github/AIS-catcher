@@ -167,7 +167,8 @@ namespace AIS
 
 	void JSONAIS::T(const AIS::Message &msg, int p, int start, int len, std::string &str)
 	{
-		msg.getText(start, len, str);
+		// whole characters only: the bits of a last partial one belong to what follows
+		msg.getText(start, len - len % 6, str);
 		json.Add(p, &str);
 	}
 
@@ -196,10 +197,14 @@ namespace AIS
 
 	void JSONAIS::D(const AIS::Message &msg, int p, int start, int len, std::string &str)
 	{
+		if (len < 0)
+			len = 0;
 		str = std::to_string(len) + ':';
 		for (int i = start; i < start + len; i += 4)
 		{
-			char c = msg.getUint(i, 4);
+			// a last digit of fewer than four bits is padded with zeros
+			const int bits = MIN(4, start + len - i);
+			char c = msg.getUint(i, bits) << (4 - bits);
 			str += (char)(c < 10 ? c + '0' : c + 'a' - 10);
 		}
 		json.Add(p, &str);
@@ -257,6 +262,8 @@ namespace AIS
 	// IALA Zeni Lite Buoy Co. proprietary (DAC=0, FID=0) — aid-to-navigation monitor.
 	void JSONAIS::asm_iala_fid0_buoy_monitor(const AIS::Message &msg, int start)
 	{
+		if (!holds(msg, start + 42))
+			return;
 		U(msg, AIS::KEY_ASM_SUB_APP_ID, start, 16);
 		UL(msg, AIS::KEY_ASM_VOLTAGE_DATA, start + 16, 12, 0.1f, 0);
 		UL(msg, AIS::KEY_ASM_CURRENT_DATA, start + 28, 10, 0.1f, 0);
@@ -270,14 +277,18 @@ namespace AIS
 	// ITU-R M.1371 addressed/broadcast text using 6-bit ASCII (DAC=1, FID=0).
 	void JSONAIS::asm_imo_fid0_text(const AIS::Message &msg, int start)
 	{
+		if (!holds(msg, start + 12))
+			return;
 		B(msg, AIS::KEY_ACK_REQUIRED, start, 1);
 		U(msg, AIS::KEY_TEXT_SEQUENCE, start + 1, 11);
-		T(msg, AIS::KEY_TEXT, start + 12, MIN(924, msg.getLength() - (start + 12)), text);
+		T(msg, AIS::KEY_TEXT, start + 12, MIN(924, payload(msg) - (start + 12)), text);
 	}
 
 	// ITU-R M.1371 interrogation for a specified FMS (DAC=1, FID=2).
 	void JSONAIS::asm_imo_fid2_interrogation(const AIS::Message &msg, int start)
 	{
+		if (!holds(msg, start + 16))
+			return;
 		U(msg, AIS::KEY_REQUESTED_DAC, start, 10);
 		U(msg, AIS::KEY_REQUESTED_FID, start + 10, 6);
 	}
@@ -285,6 +296,8 @@ namespace AIS
 	// ITU-R M.1371 interrogation (ext.) for a specified FMS (DAC=1, FID=3).
 	void JSONAIS::asm_imo_fid3_interrogation_ext(const AIS::Message &msg, int start)
 	{
+		if (!holds(msg, start + 10))
+			return;
 		U(msg, AIS::KEY_REQUESTED_DAC, start, 10);
 		X(msg, AIS::KEY_SPARE, start + 10, 6);
 	}
@@ -292,7 +305,7 @@ namespace AIS
 	// ITU-R M.1371 capability reply — 128-bit AI-available bitstring (DAC=1, FID=4).
 	void JSONAIS::asm_imo_fid4_capability_reply(const AIS::Message &msg, int start)
 	{
-		int bits_available = MIN(128, msg.getLength() - start);
+		int bits_available = MIN(128, payload(msg) - start);
 		datastring.clear();
 		for (int i = 0; i < bits_available; i++)
 			datastring += msg.getUint(start + i, 1) ? '1' : '0';
@@ -302,12 +315,16 @@ namespace AIS
 	// ITU-R M.1371 / IMO Circ.236 — number of persons on board (DAC=1, FID=16 or 40, msg 6).
 	void JSONAIS::asm_imo_fid16_persons(const AIS::Message &msg, int start)
 	{
+		if (!holds(msg, start + 13))
+			return;
 		U(msg, AIS::KEY_PERSONS, start, 13, 8191);
 	}
 
 	// ITU-R M.1371-5 — berthing data / port operations (DAC=1, FID=20).
 	void JSONAIS::asm_imo_fid20_berthing_data(const AIS::Message &msg, int start)
 	{
+		if (!holds(msg, start + 187))
+			return;
 		U(msg, AIS::KEY_BERTH_TYPE, start, 4);
 		U(msg, AIS::KEY_BERTH_NUMBER, start + 4, 10, 0);
 		T(msg, AIS::KEY_BERTH_NAME, start + 14, 84, name);
@@ -321,6 +338,8 @@ namespace AIS
 	// ITU-R M.1371-5 — area notice / navigation safety (DAC=1, FID=23).
 	void JSONAIS::asm_imo_fid23_area_notice(const AIS::Message &msg, int start)
 	{
+		if (!holds(msg, start + 55))
+			return;
 		U(msg, AIS::KEY_LINKAGE_ID, start, 10, 0);
 		U(msg, AIS::KEY_AREA_NOTICE_TYPE, start + 10, 7);
 		U(msg, AIS::KEY_MONTH, start + 17, 4, 0);
@@ -333,7 +352,7 @@ namespace AIS
 		datastring.clear();
 		name.clear();
 		char buf[96];
-		for (int i = 0, base = start + 55; i < 10 && base + 87 <= msg.getLength(); i++, base += 87)
+		for (int i = 0, base = start + 55; i < 10 && base + 87 <= payload(msg); i++, base += 87)
 		{
 			unsigned shape = msg.getUint(base, 3);
 			if (shape == 5)
@@ -375,22 +394,42 @@ namespace AIS
 			json.Add(AIS::KEY_AREA_NOTICE_NAME, &name);
 	}
 
-	// ITU-R M.1371-5 — dangerous cargo / IMDG (DAC=1, FID=25).
+	// IMO SN.1/Circ.289 Annex §2 Tables 2.1-2.6 — dangerous cargo indication (DAC=1, FID=25): a unit and an
+	// amount, then up to 28 cargoes of 17 bits, a code and what that code says of the cargo.
 	void JSONAIS::asm_imo_fid25_dangerous_cargo(const AIS::Message &msg, int start)
 	{
-		U(msg, AIS::KEY_CARGO_HAZARD_REPORT_TYPE, start, 8);
-		U(msg, AIS::KEY_CARGO_HAZARD_CLASS, start + 8, 4);
-		U(msg, AIS::KEY_CARGO_HAZARD_CATEGORY, start + 12, 4);
-		U(msg, AIS::KEY_CARGO_HAZARD_ID, start + 16, 13, 0);
-		UL(msg, AIS::KEY_CARGO_HAZARD_QUANTITY, start + 29, 10, 0.1f, 0);
-		X(msg, AIS::KEY_SPARE, start + 39, 1);
+		if (!holds(msg, start + 12))
+			return;
+		static const float TONNES[4] = {0, 0.001f, 1, 1000};
+		const unsigned unit = msg.getUint(start, 2), amount = msg.getUint(start + 2, 10);
+		if (unit && amount)
+			json.Add(AIS::KEY_CARGO_HAZARD_QUANTITY, amount * TONNES[unit]);
+
+		datastring.clear();
+		for (int i = 0, base = start + 12; i < 28 && holds(msg, base + 17); i++, base += 17)
+		{
+			const unsigned code = msg.getUint(base, 4);
+			if (!code)
+				continue;
+			// IMDG class, UN number (IGC), BC class with its IMDG class, oil type, MARPOL Annex II category
+			static const int BITS[6] = {13, 7, 13, 3, 4, 3};
+			char buf[40];
+			int n = snprintf(buf, sizeof(buf), "%s%u,%u", datastring.empty() ? "" : ";", code, msg.getUint(base + 4, code < 6 ? BITS[code] : 13));
+			if (code == 3)
+				snprintf(buf + n, sizeof(buf) - n, ",%u", msg.getUint(base + 7, 7));
+			datastring += buf;
+		}
+		if (!datastring.empty())
+			json.Add(AIS::KEY_CARGO_HAZARD, &datastring);
 	}
 
 	// IMO SN.1/Circ.289 Annex §14 Table 14.3 — text description, addressed (DAC=1, FID=30).
 	void JSONAIS::asm_imo_fid30_text_addressed(const AIS::Message &msg, int start)
 	{
+		if (!holds(msg, start + 10))
+			return;
 		U(msg, AIS::KEY_LINKAGE_ID, start, 10, 0);
-		int text_len = msg.getLength() - (start + 10);
+		int text_len = payload(msg) - (start + 10);
 		if (text_len < 6) text_len = 0;
 		if (text_len > 930) text_len = 930;
 		text_len -= text_len % 6;
@@ -401,6 +440,8 @@ namespace AIS
 	// CCNR VTT 1.2 Table 2.10 — number of persons on board (DAC=200, FID=55).
 	void JSONAIS::asm_inland_fid55_persons(const AIS::Message &msg, int start)
 	{
+		if (!holds(msg, start + 29))
+			return;
 		U(msg, AIS::KEY_CREW_COUNT, start, 8, 255);
 		U(msg, AIS::KEY_PASSENGER_COUNT, start + 8, 13, 8191);
 		U(msg, AIS::KEY_SHIPBOARD_PERSONNEL_COUNT, start + 21, 8, 255);
@@ -409,6 +450,8 @@ namespace AIS
 	// IALA ASM — aid-to-navigation monitoring (DAC=235 UK&NI / DAC=250 ROI, FID=10).
 	void JSONAIS::asm_uk_fid10_aton_monitor(const AIS::Message &msg, int start)
 	{
+		if (!holds(msg, start + 44))
+			return;
 		UL(msg, AIS::KEY_ANA_INT, start, 10, 0.05f, 0);
 		UL(msg, AIS::KEY_ANA_EXT1, start + 10, 10, 0.05f, 0);
 		UL(msg, AIS::KEY_ANA_EXT2, start + 20, 10, 0.05f, 0);
@@ -421,6 +464,8 @@ namespace AIS
 	// IALA ASM — Trinity House buoy position monitoring (DAC=235, FID=20).
 	void JSONAIS::asm_uk_fid20_buoy_position(const AIS::Message &msg, int start)
 	{
+		if (!holds(msg, start + 276))
+			return;
 		T(msg, AIS::KEY_STATION_NAME, start, 204, text);
 		U(msg, AIS::KEY_UTC_DAY, start + 204, 5, 0);
 		U(msg, AIS::KEY_UTC_HOUR, start + 209, 5, 24);
@@ -437,6 +482,8 @@ namespace AIS
 
 	void JSONAIS::asm_usa_fid1_sls_meteo(const AIS::Message &msg, int start)
 	{
+		if (!holds(msg, start + 8))
+			return;
 		U(msg, AIS::KEY_MESSAGE_ID, start + 2, 6);
 		unsigned message_id = msg.getUint(start + 2, 6);
 		int rpt = start + 8;
@@ -460,7 +507,7 @@ namespace AIS
 			SL(msg, AIS::KEY_LAT, rpt + 87, 24, 1 / 60000.0f, 0, 5400000);
 		};
 
-		if (message_id == 1 && msg.getLength() >= rpt + 192)
+		if (message_id == 1 && payload(msg) >= rpt + 192)
 		{
 			emit_common_header();
 			wind_speed(AIS::KEY_WSPEED, rpt + 111);
@@ -472,7 +519,7 @@ namespace AIS
 			UL(msg, AIS::KEY_VISIBILITY_KM, rpt + 174, 8, 0.1f, 0, 255);
 			SL(msg, AIS::KEY_WATERTEMP, rpt + 182, 10, 0.1f, 0, -512);
 		}
-		else if (message_id == 3 && msg.getLength() >= rpt + 144)
+		else if (message_id == 3 && payload(msg) >= rpt + 144)
 		{
 			emit_common_header();
 			U(msg, AIS::KEY_WATER_LEVEL_TYPE, rpt + 111, 1);
@@ -481,7 +528,7 @@ namespace AIS
 			U(msg, AIS::KEY_READING_TYPE, rpt + 130, 2);
 			X(msg, AIS::KEY_SPARE, rpt + 132, 12);
 		}
-		else if (message_id == 2 && msg.getLength() >= rpt + 144)
+		else if (message_id == 2 && payload(msg) >= rpt + 144)
 		{
 			emit_common_header();
 			wind_speed(AIS::KEY_WIND_SPEED_AVG, rpt + 111);
@@ -489,7 +536,7 @@ namespace AIS
 			U(msg, AIS::KEY_WIND_DIRECTION_AVG, rpt + 131, 9, 511);
 			X(msg, AIS::KEY_SPARE, rpt + 140, 4);
 		}
-		else if (message_id == 6 && msg.getLength() >= rpt + 144)
+		else if (message_id == 6 && payload(msg) >= rpt + 144)
 		{
 			emit_common_header();
 			U(msg, AIS::KEY_WATER_FLOW, rpt + 111, 14, 16383);
@@ -539,10 +586,12 @@ namespace AIS
 
 	void JSONAIS::asm_usa_fid2_sls_lock(const AIS::Message &msg, int start)
 	{
+		if (!holds(msg, start + 8))
+			return;
 		U(msg, AIS::KEY_MESSAGE_ID, start + 2, 6);
 		unsigned message_id = msg.getUint(start + 2, 6);
 
-		if (message_id == 1 && msg.getLength() >= start + 128)
+		if (message_id == 1 && payload(msg) >= start + 128)
 		{
 			U(msg, AIS::KEY_MONTH, start + 8, 4, 0);
 			U(msg, AIS::KEY_DAY, start + 12, 5, 0);
@@ -553,7 +602,7 @@ namespace AIS
 			SL(msg, AIS::KEY_LAT, start + 95, 24, 1 / 60000.0f, 0, 5400000);
 			X(msg, AIS::KEY_SPARE, start + 119, 9);
 
-			int n = (msg.getLength() - (start + 128)) / 120;
+			int n = (payload(msg) - (start + 128)) / 120;
 			if (n > 6)
 				n = 6;
 			datastring.clear();
@@ -575,7 +624,7 @@ namespace AIS
 			if (!datastring.empty())
 				json.Add(AIS::KEY_LOCK_SCHEDULE, &datastring);
 		}
-		else if (message_id == 2 && msg.getLength() >= start + 350)
+		else if (message_id == 2 && payload(msg) >= start + 350)
 		{
 			U(msg, AIS::KEY_MONTH, start + 8, 4, 0);
 			U(msg, AIS::KEY_DAY, start + 12, 5, 0);
@@ -595,9 +644,11 @@ namespace AIS
 
 	void JSONAIS::asm_usa_fid32_sls_specific(const AIS::Message &msg, int start)
 	{
+		if (!holds(msg, start + 8))
+			return;
 		U(msg, AIS::KEY_MESSAGE_ID, start + 2, 6);
 		unsigned message_id = msg.getUint(start + 2, 6);
-		if (message_id == 1 && msg.getLength() >= start + 32)
+		if (message_id == 1 && payload(msg) >= start + 32)
 		{
 			U(msg, AIS::KEY_MAJOR_VERSION, start + 8, 8);
 			U(msg, AIS::KEY_MINOR_VERSION, start + 16, 8);
@@ -608,7 +659,7 @@ namespace AIS
 	// IALA ASM — VTS targets by non-AIS means (DAC=1, FID=16, msg 8); in msg 6 this slot is "persons on board".
 	void JSONAIS::asm_imo_fid16_vts_targets(const AIS::Message &msg, int start)
 	{
-		if (msg.getLength() < start + 120) return;
+		if (payload(msg) < start + 120) return;
 		U(msg, AIS::KEY_VTS_TARGET_ID_TYPE, start, 2);
 		unsigned id_type = msg.getUint(start, 2);
 		if (id_type == 2)
@@ -633,6 +684,8 @@ namespace AIS
 	// CCNR VTT 1.2 Table 2.7 — Inland ship static and voyage related data (DAC=200, FID=10).
 	void JSONAIS::asm_inland_fid10_eri_static(const AIS::Message &msg, int start)
 	{
+		if (!holds(msg, start + 104))
+			return;
 		T(msg, AIS::KEY_VIN, start, 48, text);
 		UL(msg, AIS::KEY_LENGTH, start + 48, 13, 0.1f, 0);
 		UL(msg, AIS::KEY_BEAM, start + 61, 10, 0.1f, 0);
@@ -648,6 +701,8 @@ namespace AIS
 	// IMO SN.1/Circ.289 Annex §11 — meteorological/hydrological data (DAC=1, FID=31).
 	void JSONAIS::asm_imo_fid31_meteo_hydro(const AIS::Message &msg, int start)
 	{
+		if (!holds(msg, start + 294))
+			return;
 		SL(msg, AIS::KEY_LON, start, 25, 1 / 60000.0f, 0);
 		SL(msg, AIS::KEY_LAT, start + 25, 24, 1 / 60000.0f, 0);
 		B(msg, AIS::KEY_ACCURACY, start + 49, 1);
@@ -695,6 +750,8 @@ namespace AIS
 	// Inland AIS (CCNR/CESNI) — present bridge clearance (DAC=200, FID=25). 168-bit, 1 slot.
 	void JSONAIS::asm_inland_fid25_bridge_clearance(const AIS::Message &msg, int start)
 	{
+		if (!holds(msg, start + 108))
+			return;
 		U(msg, AIS::KEY_ASM_VERSION, start, 3);
 		T(msg, AIS::KEY_UN_COUNTRY, start + 3, 12, text);
 		U(msg, AIS::KEY_FAIRWAY_SECTION, start + 15, 17, 0);
@@ -717,9 +774,11 @@ namespace AIS
 	// Only variant 0 (non-WMO) is decoded, not variant 1 (WMO BUFR).
 	void JSONAIS::asm_imo_fid21_weather_ship(const AIS::Message &msg, int start)
 	{
+		if (!holds(msg, start + 1))
+			return;
 		unsigned variant = msg.getUint(start, 1);
 		U(msg, AIS::KEY_WEATHER_REPORT_TYPE, start, 1);
-		if (variant != 0) return;
+		if (variant != 0 || !holds(msg, start + 301)) return;
 		T(msg, AIS::KEY_STATION_NAME, start + 1, 120, name);
 		SL(msg, AIS::KEY_LON, start + 121, 25, 1 / 60000.0f, 0, 10860000);
 		SL(msg, AIS::KEY_LAT, start + 146, 24, 1 / 60000.0f, 0, 5460000);
@@ -747,8 +806,10 @@ namespace AIS
 	// IMO SN.1/Circ.289 Annex §14 Table 14.1 — text description, broadcast (DAC=1, FID=29).
 	void JSONAIS::asm_imo_fid29_text_description(const AIS::Message &msg, int start)
 	{
+		if (!holds(msg, start + 10))
+			return;
 		U(msg, AIS::KEY_LINKAGE_ID, start, 10, 0);
-		int text_len = msg.getLength() - (start + 10);
+		int text_len = payload(msg) - (start + 10);
 		if (text_len < 6) text_len = 0;
 		if (text_len > 966) text_len = 966;
 		text_len -= text_len % 6;
@@ -759,6 +820,8 @@ namespace AIS
 	// IMO SN.1/Circ.289 Annex §13 Table 13.1 — route information, broadcast (DAC=1, FID=27).
 	void JSONAIS::asm_imo_fid27_route(const AIS::Message &msg, int start)
 	{
+		if (!holds(msg, start + 61))
+			return;
 		U(msg, AIS::KEY_LINKAGE_ID, start, 10, 0);
 		U(msg, AIS::KEY_SENDER_CLASSIFICATION, start + 10, 3);
 		U(msg, AIS::KEY_ROUTE_TYPE, start + 13, 5);
@@ -770,7 +833,7 @@ namespace AIS
 		U(msg, AIS::KEY_WAYPOINT_COUNT, start + 56, 5, 0);
 		unsigned n_wp = msg.getUint(start + 56, 5);
 		if (n_wp > 16) n_wp = 16;
-		int avail_bits = msg.getLength() - (start + 61);
+		int avail_bits = payload(msg) - (start + 61);
 		if ((int)(n_wp * 55) > avail_bits) n_wp = (avail_bits > 0 ? avail_bits / 55 : 0);
 		datastring.clear();
 		for (unsigned i = 0; i < n_wp; i++)
@@ -796,7 +859,7 @@ namespace AIS
 
 	void JSONAIS::asm_imo_fid26_environmental(const AIS::Message &msg, int start)
 	{
-		if (msg.getLength() < start + 27) return;
+		if (payload(msg) < start + 27) return;
 		U(msg, AIS::KEY_SENSOR_REPORT_TYPE, start, 4);
 		U(msg, AIS::KEY_DAY, start + 4, 5, 0);
 		U(msg, AIS::KEY_HOUR, start + 9, 5, 24);
@@ -811,7 +874,7 @@ namespace AIS
 		};
 
 		unsigned site = msg.getUint(start + 20, 7);
-		for (int rpt = start; rpt + ENV_REPORT_BITS <= msg.getLength(); rpt += ENV_REPORT_BITS)
+		for (int rpt = start; rpt + ENV_REPORT_BITS <= payload(msg); rpt += ENV_REPORT_BITS)
 		{
 			if (msg.getUint(rpt + 20, 7) != site) continue;
 			int body = rpt + 27;
@@ -855,6 +918,8 @@ namespace AIS
 	// Legacy IMO SN/Circ.236 meteo/hydro (DAC=1, FID=11) — superseded by FID=31.
 	void JSONAIS::asm_imo_fid11_meteo_hydro_legacy(const AIS::Message &msg, int start)
 	{
+		if (!holds(msg, start + 290))
+			return;
 		SL(msg, AIS::KEY_LAT, start, 24, 1 / 60000.0f, 0, 8388607);
 		SL(msg, AIS::KEY_LON, start + 24, 25, 1 / 60000.0f, 0, 16777215);
 		U(msg, AIS::KEY_DAY, start + 49, 5, 0);
@@ -896,14 +961,14 @@ namespace AIS
 	// U.S. Environmental Sensor Report (DAC=367, FID=33) — first sensor report only.
 	void JSONAIS::asm_usa_fid33_environmental(const AIS::Message &msg, int start)
 	{
-		if (msg.getLength() < start + 27) return;
+		if (payload(msg) < start + 27) return;
 		int report_type = msg.getUint(start, 4);
 		U(msg, AIS::KEY_REPORT_TYPE, start, 4);
 		U(msg, AIS::KEY_DAY, start + 4, 5, 0);
 		U(msg, AIS::KEY_HOUR, start + 9, 5, 24);
 		U(msg, AIS::KEY_MINUTE, start + 14, 6, 60);
 		U(msg, AIS::KEY_SITE_ID, start + 20, 7);
-		if (msg.getLength() < start + 112) return;
+		if (payload(msg) < start + 112) return;
 		int body = start + 27;
 		if (report_type == 0)
 		{
@@ -944,6 +1009,8 @@ namespace AIS
 	// CCNR VTT 1.2 Table 2.8 — ETA at lock/bridge/terminal (DAC=200, FID=21). 248-bit, msg 6.
 	void JSONAIS::asm_inland_fid21_eta(const AIS::Message &msg, int start)
 	{
+		if (!holds(msg, start + 155))
+			return;
 		T(msg, AIS::KEY_UN_COUNTRY, start + 0, 12, text);
 		T(msg, AIS::KEY_UN_LOCODE, start + 12, 18, name);
 		T(msg, AIS::KEY_FAIRWAY_SECTION, start + 30, 30, shipname);
@@ -957,6 +1024,8 @@ namespace AIS
 	// CCNR VTT 1.2 Table 2.9 — RTA at lock/bridge/terminal (DAC=200, FID=22). 232-bit, msg 6.
 	void JSONAIS::asm_inland_fid22_rta(const AIS::Message &msg, int start)
 	{
+		if (!holds(msg, start + 142))
+			return;
 		T(msg, AIS::KEY_UN_COUNTRY, start + 0, 12, text);
 		T(msg, AIS::KEY_UN_LOCODE, start + 12, 18, name);
 		T(msg, AIS::KEY_FAIRWAY_SECTION, start + 30, 30, shipname);
@@ -969,6 +1038,8 @@ namespace AIS
 	// CCNR VTT 1.2 Table 2.11 — EMMA safety warning, broadcast (DAC=200, FID=23). 256-bit, 2 slots.
 	void JSONAIS::asm_inland_fid23_emma_warning(const AIS::Message &msg, int start)
 	{
+		if (!holds(msg, start + 194))
+			return;
 		unsigned start_year = msg.getUint(start + 0, 8);
 		unsigned start_month = msg.getUint(start + 8, 4);
 		unsigned start_day = msg.getUint(start + 12, 5);
@@ -1025,9 +1096,13 @@ namespace AIS
 	// CCNR VTT 1.2 Table 2.15 — water level data (DAC=200, FID=24). 168-bit, 1 slot.
 	void JSONAIS::asm_inland_fid24_water_level(const AIS::Message &msg, int start)
 	{
+		if (!holds(msg, start + 12))
+			return;
 		T(msg, AIS::KEY_UN_COUNTRY, start + 0, 12, text);
 		for (int i = 0; i < 4; i++) {
 			int offset = start + 12 + (i * 25);
+			if (!holds(msg, offset + 25))
+				break;
 			unsigned station_id = msg.getUint(offset, 11);
 			int sign = msg.getUint(offset + 11, 1) ? 1 : -1;
 			int water_level = sign * (int)msg.getUint(offset + 12, 13);
@@ -1058,6 +1133,8 @@ namespace AIS
 	// Inland AIS (CESNI ES-RIS) — water level (DAC=200, FID=26). 168-bit, 1 slot.
 	void JSONAIS::asm_inland_fid26_water_level(const AIS::Message &msg, int start)
 	{
+		if (!holds(msg, start + 15))
+			return;
 		static const int id_key[] = {AIS::KEY_GAUGE1_ID, AIS::KEY_GAUGE2_ID, AIS::KEY_GAUGE3_ID};
 		static const int reference_key[] = {AIS::KEY_GAUGE1_REFERENCE, AIS::KEY_GAUGE2_REFERENCE, AIS::KEY_GAUGE3_REFERENCE};
 		static const int level_key[] = {AIS::KEY_GAUGE1_LEVEL, AIS::KEY_GAUGE2_LEVEL, AIS::KEY_GAUGE3_LEVEL};
@@ -1066,6 +1143,8 @@ namespace AIS
 		T(msg, AIS::KEY_UN_COUNTRY, start + 3, 12, text);
 		for (int i = 0; i < 3; i++) {
 			int offset = start + 15 + i * 31;
+			if (!holds(msg, offset + 31))
+				break;
 			unsigned gauge = msg.getUint(offset, 11);
 			int level = msg.getInt(offset + 14, 17);
 
@@ -1079,6 +1158,8 @@ namespace AIS
 	// CCNR VTT 1.2 Table 2.16 — signal station status (DAC=200, FID=40). 168-bit, 1 slot.
 	void JSONAIS::asm_inland_fid40_signal_status(const AIS::Message &msg, int start)
 	{
+		if (!holds(msg, start + 101))
+			return;
 		SL(msg, AIS::KEY_LON, start + 0, 28, 1 / 600000.0f, 0);
 		SL(msg, AIS::KEY_LAT, start + 28, 27, 1 / 600000.0f, 0);
 		U(msg, AIS::KEY_SIGNAL_FORM, start + 55, 4);
@@ -1092,7 +1173,7 @@ namespace AIS
 	// https://www.e-navigation.nl/content/route-message-0
 	void JSONAIS::asm_swe_fid1_route(const AIS::Message &msg, int start)
 	{
-		const int len = msg.getLength();
+		const int len = payload(msg);
 		if (len - start < 56)
 			return;
 
@@ -1132,6 +1213,8 @@ namespace AIS
 	// SOLAS equipment status (52 bits) is not decoded.
 	void JSONAIS::asm_imo_fid24_ext_static(const AIS::Message &msg, int start)
 	{
+		if (!holds(msg, start + 113))
+			return;
 		U(msg, AIS::KEY_LINKAGE_ID, start + 0, 10, 0);
 		UL(msg, AIS::KEY_AIR_DRAUGHT, start + 10, 13, 0.1f, 0, 0);
 		T(msg, AIS::KEY_LAST_PORT, start + 23, 30, text);
@@ -1143,6 +1226,8 @@ namespace AIS
 	// Three current-prediction points; per the spec bit total point #2 carries no "to" time (asymmetric offsets).
 	void JSONAIS::asm_imo_fid32_tidal_window(const AIS::Message &msg, int start)
 	{
+		if (!holds(msg, start + 9))
+			return;
 		U(msg, AIS::KEY_MONTH, start + 0, 4, 0);
 		U(msg, AIS::KEY_DAY, start + 4, 5, 0);
 
@@ -1154,6 +1239,8 @@ namespace AIS
 		datastring.clear();
 		for (int i = 0; i < 3; i++)
 		{
+			if (!holds(msg, spd_b[i] + 8))
+				break;
 			int lon_raw = msg.getInt(lon_b[i], 25);
 			int lat_raw = msg.getInt(lat_b[i], 24);
 			if (lon_raw > 10800000 || lon_raw < -10800000 || lat_raw > 5400000 || lat_raw < -5400000)
@@ -1175,6 +1262,8 @@ namespace AIS
 	// IMO SN.1/Circ.289 Annex §8 Table 8.1 — marine traffic signal (DAC=1, FID=19). msg 8.
 	void JSONAIS::asm_imo_fid19_traffic_signal(const AIS::Message &msg, int start)
 	{
+		if (!holds(msg, start + 202))
+			return;
 		U(msg, AIS::KEY_LINKAGE_ID, start + 0, 10, 0);
 		T(msg, AIS::KEY_STATION_NAME, start + 10, 120, text);
 		SL(msg, AIS::KEY_LON, start + 130, 25, 1 / 60000.0f, 0);
@@ -1188,7 +1277,7 @@ namespace AIS
 	// IMO SN.1/Circ.289 Annex §6 Table 6.1/6.2 — VTS/synthetic targets (DAC=1, FID=17, msg 8): 1-4 of 120 bits.
 	void JSONAIS::asm_imo_fid17_vts_targets(const AIS::Message &msg, int start)
 	{
-		int n = (msg.getLength() - start) / 120;
+		int n = (payload(msg) - start) / 120;
 		if (n > 4)
 			n = 4;
 		datastring.clear();
@@ -1247,7 +1336,7 @@ namespace AIS
 		else if ((dac == 316 || dac == 366) && fid == 1)       asm_usa_fid1_sls_meteo(msg, start);
 		else if ((dac == 316 || dac == 366) && fid == 2)       asm_usa_fid2_sls_lock(msg, start);
 		else if ((dac == 316 || dac == 366) && fid == 32)      asm_usa_fid32_sls_specific(msg, start);
-		else                                                   D(msg, AIS::KEY_DATA, start, MIN(920, msg.getLength() - start), datastring);
+		else                                                   D(msg, AIS::KEY_DATA, start, MIN(920, payload(msg) - start), datastring);
 	}
 
 	void JSONAIS::ProcessMsg8Data(const AIS::Message &msg)
@@ -1285,7 +1374,7 @@ namespace AIS
 		else if ((dac == 316 || dac == 366) && fid == 32)      asm_usa_fid32_sls_specific(msg, start);
 		else if (dac == 367 && fid == 33)                      asm_usa_fid33_environmental(msg, start);
 		else if (dac == 265 && fid == 1)                       asm_swe_fid1_route(msg, start);
-		else                                                   D(msg, AIS::KEY_DATA, start, MIN(952, msg.getLength() - start), datastring);
+		else                                                   D(msg, AIS::KEY_DATA, start, MIN(952, payload(msg) - start), datastring);
 	}
 
 
@@ -1714,12 +1803,12 @@ namespace AIS
 			B(msg, AIS::KEY_AI_AVAILABLE, 39, 1);
 			bool addressed = msg.getUint(38, 1);
 			bool structured = msg.getUint(39, 1);
-			if (addressed)
+			if (addressed && holds(msg, 70))
 			{
 				U(msg, AIS::KEY_DEST_MMSI, 40, 30);
 				X(msg, AIS::KEY_SPARE, 70, 2);
 			}
-			if (structured)
+			if (structured && holds(msg, addressed ? 88 : 56))
 			{
 				if (addressed)
 				{

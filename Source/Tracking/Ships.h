@@ -112,6 +112,8 @@ struct Ship
 	}
 	// types heard since the last sweep; not persisted
 	int type_ttl;
+	// an inland static report (DAC 200 FID 10) heard since the last sweep; not persisted
+	bool inland_heard;
 	// until when the vessel makes no events: a destination or status just
 	// changed, or it sent a test; not persisted
 	std::time_t quiet_until;
@@ -120,6 +122,7 @@ struct Ship
 	std::time_t idle_since;
 	bool rest_told;
 	Util::PackedInt flags;
+	Util::PackedInt inland_flags;
 
 	void reset();
 	void markType(int type)
@@ -143,7 +146,8 @@ struct Ship
 
 private:
 	static const int _SHIP_MAGIC = 0x53484950;
-	static const int _SHIP_VERSION = 11;
+	static const int _SHIP_VERSION = 12;
+	static const int _SHIP_VERSION_NAMED = 11; // a name of 34 characters, no inland flags
 	static const int _SHIP_VERSION_POSITIONED = 10; // the position time, a name of 20 characters
 	static const int _SHIP_VERSION_TURNED = 9; // the rate of turn, no position time
 	static const int _SHIP_VERSION_HEARD = 8; // the station list, no rate of turn
@@ -198,6 +202,14 @@ public:
 	{
 		flags.set(30, 1, val);
 	} // 0=type 5, 1=DAC 200 FID 10
+	void setLoaded(int val)
+	{
+		inland_flags.set(0, 2, val);
+	} // 0=unknown, 1=loaded, 2=unloaded, 3=reserved
+	void setBlueCones(int val)
+	{
+		inland_flags.set(2, 3, val);
+	} // 0=unknown, 1-4=0 to 3 cones, 5=B-flag
 
 	// Getters for PackedInt fields
 	int getValidated() const { return flags.get(0, 2); }
@@ -240,4 +252,6 @@ public:
 	{
 		return flags.get(30, 1);
 	}
+	int getLoaded() const { return inland_flags.get(0, 2); }
+	int getBlueCones() const { return inland_flags.get(2, 3); }
 };

@@ -113,6 +113,12 @@ namespace Services
 			w.kv_or_null("to_port_m", s.to_port, s.to_port != DIMENSION_UNDEFINED);
 			w.kv_or_null("to_starboard_m", s.to_starboard, s.to_starboard != DIMENSION_UNDEFINED);
 			w.kv_or_null("draught_m", s.draught, s.draught != DRAUGHT_UNDEFINED);
+			triState(w, "loaded", s.getLoaded(), false);
+			const int cones = s.getBlueCones();
+			if (cones == 5)
+				w.kv("blue_cones", "b_flag");
+			else
+				w.kv_or_null("blue_cones", cones - 1, cones >= 1 && cones <= 4);
 			if (s.month != ETA_MONTH_UNDEFINED || s.day != ETA_DAY_UNDEFINED || s.hour != ETA_HOUR_UNDEFINED || s.minute != ETA_MINUTE_UNDEFINED)
 			{
 				w.key("eta").beginObject();
