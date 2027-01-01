@@ -744,7 +744,9 @@ namespace Services
 				w.key("parameters").beginArray();
 				for (const auto &p : r.params)
 				{
-					w.beginObject().kv("name", p.name).kv("in", p.in).kv("required", p.required).kv("description", p.description);
+					// an area_only server lists markers by their box alone; vessels also by MMSI
+					const bool required = p.required || (area_only && !std::strcmp(r.path, "/api/v1/markers") && !std::strcmp(p.name, "bbox"));
+					w.beginObject().kv("name", p.name).kv("in", p.in).kv("required", required).kv("description", p.description);
 					if (p.list)
 						w.kv("style", "form").kv("explode", false);
 					w.key("schema").raw_val("{" + p.schema + "}");
