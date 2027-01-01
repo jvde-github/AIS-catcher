@@ -225,7 +225,7 @@ Each scalar becomes `{value, unit?, description?, text?}` (the optional fields i
 ### `format="json"` — full JSON, ready to write/send
 
 ```text
-b'{"class":"AIS","device":"AIS-catcher","version":68,...,"channel":"B",
+b'{"class":"AIS","device":"AIS-catcher","version":71,...,"channel":"B",
    "nmea":["!AIVDM,1,1,,B,13`e;R001`PNcD2MH48KQq>P0@;5,0*63"],...,
    "type":1,"repeat":0,"mmsi":244009864,"status":0,
    "status_text":"Under way using engine",...,"speed":10.400001,...,
@@ -237,7 +237,7 @@ b'{"class":"AIS","device":"AIS-catcher","version":68,...,"channel":"B",
 The "passthrough" / relay format — small envelope, the rest is the original NMEA you can hand to another decoder:
 
 ```text
-b'{"class":"AIS","device":"AIS-catcher","version":68,"channel":"B",
+b'{"class":"AIS","device":"AIS-catcher","version":71,"channel":"B",
    "repeat":0,"rxuxtime":1777908449.351,"mmsi":244009864,"type":1,
    "nmea":["!AIVDM,1,1,,B,13`e;R001`PNcD2MH48KQq>P0@;5,0*63"]}'
 ```
@@ -335,4 +335,4 @@ The build pulls a curated subset of AIS-catcher's source (`Marine/`, `JSON/`, `L
 
  The decoder itself is mature — it's the AIS-catcher decoder, battle-tested in shore-station and SDR deployments. The Python surface is new and may evolve — feedback welcome.
 
-Versioning tracks AIS-catcher's: `0.68.x` uses AIS-catcher v0.68's decoder. Patch releases bump independently for binding-only changes.
+The first two numbers follow AIS-catcher: `0.71.x` has the decoder of AIS-catcher v0.71 or later. The last number counts the releases of aiscat in between, which may carry newer decoder fixes.
