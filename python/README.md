@@ -1,10 +1,10 @@
 # aiscat
 
-A fast, complete Python library for decoding AIS NMEA into structured dicts; messages come out compatible with the [AIS-catcher JSON format](https://jvde-github.github.io/AIS-catcher-docs/references/JSON-decoding/).
+A fast, complete Python library for decoding AIS NMEA into structured dicts; messages come out compatible with the [AIS-catcher JSON format](https://docs.aiscatcher.org/references/JSON-decoding/).
 
 ## Why
 
-aiscat is built for fast, complete decoding of AIS NMEA from Python. Output dicts match the [AIS-catcher JSON format](https://jvde-github.github.io/AIS-catcher-docs/references/JSON-decoding/) field-for-field, so anything you've built around AIS-catcher's documented JSON output works the same when the source becomes a Python iterator.
+aiscat is built for fast, complete decoding of AIS NMEA from Python. Output dicts match the [AIS-catcher JSON format](https://docs.aiscatcher.org/references/JSON-decoding/) field-for-field, so anything you've built around AIS-catcher's documented JSON output works the same when the source becomes a Python iterator.
 
 Coverage is meant to be exhaustive: all standard message types (1–28), multi-part AIVDM reassembly, country-code resolution from MMSI prefix, lookup-table text fields (`status_text`, `shiptype_text`, …) populated from the same tables AIS-catcher uses, and **decoding of binary application messages** — type 6 and 8 ASMs across IMO, IALA, USA, and inland-waterway DAC/FID payloads (AtoN monitoring, meteo/hydro, route info, persons-on-board, and others).
 
@@ -194,7 +194,7 @@ The [`examples/`](examples/) directory has runnable scripts for the common patte
 
 ## Format examples
 
-The same NMEA sentence — `!AIVDM,1,1,,B,13`e;R001`PNcD2MH48KQq>P0@;5,0*63` — through each format. Lookup-table fields (`status_text`, `shiptype_text`, `aid_type_text`, etc.) are populated from the same tables AIS-catcher's CLI uses. Full field reference: [AIS-catcher JSON decoding docs](https://jvde-github.github.io/AIS-catcher-docs/references/JSON-decoding/).
+The same NMEA sentence — `!AIVDM,1,1,,B,13`e;R001`PNcD2MH48KQq>P0@;5,0*63` — through each format. Lookup-table fields (`status_text`, `shiptype_text`, `aid_type_text`, etc.) are populated from the same tables AIS-catcher's CLI uses. Full field reference: [AIS-catcher JSON decoding docs](https://docs.aiscatcher.org/references/JSON-decoding/).
 
 ### `format="dictionary"` (default) — Python `dict`
 
