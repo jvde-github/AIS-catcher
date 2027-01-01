@@ -110,7 +110,7 @@ namespace Services
 
 		std::vector<Route> make()
 		{
-			const Param LIMIT = query("limit", integer(1, 1000, 100), "Rows on a page. A limited server gives 100 unless asked for more, 1000 at most, or 300 if area_only; every 100 rows of a page count as one call, and a page larger than the hour has left is cut to what is left");
+			const Param LIMIT = query("limit", integer(1, 1000, 100), "Rows on a page. A limited server gives 100 unless asked for more, 1000 at most, or 300 if area_only; every 100 rows asked for count as one call, however many come back, and a page larger than the hour has left is cut to what is left");
 			const Param CURSOR = query("cursor", TEXT, "What meta.next or meta.poll gave; without one a listing starts");
 			const Param VIEW = query("view", oneOf({"brief", "full"}) + ",\"default\":\"full\"", "brief answers a short form with only the main fields, and says how to get the rest; a limited server answers short rows and refuses full");
 			const Param EVENT_CURSOR = query("cursor", TEXT, "An event's id, or what meta.next or meta.poll gave: the events after it. Without one, the newest page");
@@ -166,7 +166,7 @@ namespace Services
 				area(get("/api/v1/markers", "api", "listMarkers", "Markers",
 					"What ships and shore stations report about a spot rather than about themselves, one row a site, newest first. For now the weather and water "
 					"reports that say where they were measured; meta.expire_s says how long a report is kept.",
-					{LIMIT, CURSOR,
+					{LIMIT, query("cursor", TEXT, "What meta.next gave; without one a listing starts"),
 					 query("bbox", TEXT, "west,south,east,north in degrees: markers inside the box"),
 					 query("kind", oneOf({"meteo"}), "Only markers of this kind")},
 					"MarkerList")),
@@ -224,7 +224,7 @@ namespace Services
 "complete":{"type":"boolean","description":"True on the last page of a listing, where next is null"},
 "next":{"type":["string","null"],"description":"The request for the next page; null on the last"},
 "more":{"type":"integer","description":"The vessels after this page"},
-"note":{"type":"string","description":"With view=brief: what was left out and how to get it"},
+"note":{"type":"string","description":"With short rows: what was left out and how to get it"},
 "poll":{"type":"string","description":"The request for what changed since this listing began, to send again later; it lists only the vessels heard since"},
 "full":{"type":"boolean","description":"True when the listing is the whole picture: a client that follows poll drops what it holds and keeps what follows"},
 "time":{"type":"string","format":"date-time","description":"When this page was taken"},

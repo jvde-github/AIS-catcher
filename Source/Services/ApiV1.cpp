@@ -25,6 +25,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -70,6 +71,9 @@ namespace Services
 		const char *mmsiTypeOf(const Ship &s) { return s.mmsi_type >= 0 && s.mmsi_type < N_MMSI_TYPES ? MMSI_TYPES[s.mmsi_type] : "other"; }
 		int validatedOf(const Ship &s) { return s.getValidated() == 1 || s.getValidated() == 2 ? s.getValidated() : 0; }
 
+		// AIS gives a course in tenths of a degree; as a float, 267.6 would be written 267.600006
+		double courseOf(const Ship &s) { return std::round(s.cog * 10.0) / 10.0; }
+
 		// a two-bit field as the ship keeps it: 0 unknown, 1 one way, 2 the other
 		void triState(JSON::Writer &w, const char *key, int v, bool when2)
 		{
@@ -101,7 +105,7 @@ namespace Services
 			w.kv_or_null("distance_nm", s.distance, measured && placed && s.distance != DISTANCE_UNDEFINED);
 			w.kv_or_null("bearing_deg", s.angle, measured && placed && s.distance != DISTANCE_UNDEFINED && s.angle != ANGLE_UNDEFINED);
 			w.kv_or_null("speed_kn", s.speed, s.speed != SPEED_UNDEFINED);
-			w.kv_or_null("course_deg", s.cog, s.cog != COG_UNDEFINED);
+			w.kv_or_null("course_deg", courseOf(s), s.cog != COG_UNDEFINED);
 			w.kv_or_null("heading_deg", s.heading, s.heading != HEADING_UNDEFINED);
 			const float rate = (s.turn / 4.733f) * (s.turn / 4.733f);
 			w.kv_or_null("rate_of_turn_deg_min", s.turn < 0 ? -rate : rate, s.turn != TURN_UNDEFINED && s.turn > -127 && s.turn < 127);
@@ -228,7 +232,7 @@ namespace Services
 			if (s.speed != SPEED_UNDEFINED)
 				w.kv("speed_kn", s.speed);
 			if (s.cog != COG_UNDEFINED)
-				w.kv("course_deg", s.cog);
+				w.kv("course_deg", courseOf(s));
 			if (s.heading != HEADING_UNDEFINED)
 				w.kv("heading_deg", s.heading);
 			if (s.status >= 0 && s.status < N_NAV_STATUSES)
