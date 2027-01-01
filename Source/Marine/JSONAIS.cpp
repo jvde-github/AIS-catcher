@@ -371,6 +371,7 @@ namespace AIS
 		datastring.clear();
 		name.clear();
 		char buf[96];
+		bool skipped = false;
 		const int lon_bits = fine ? 28 : 25, lat_bits = fine ? 27 : 24, size = fine ? 90 : 87;
 		const float unit = fine ? 600000.0f : 60000.0f;
 		for (int i = 0, base = start + 55; i < 10 && base + size <= payload(msg); i++, base += size)
@@ -386,7 +387,10 @@ namespace AIS
 				continue;
 			}
 			if (shape > 2)
+			{
+				skipped = true;
 				continue;
+			}
 			float factor = SCALE[msg.getUint(base + 3, 2)];
 			float lon = msg.getInt(base + 5, lon_bits) / unit, lat = msg.getInt(base + 5 + lon_bits, lat_bits) / unit;
 			if (lat < -90 || lat > 90 || lon < -180 || lon > 180)
@@ -415,6 +419,9 @@ namespace AIS
 			json.Add(AIS::KEY_AREA_SHAPES, &datastring);
 		if (!name.empty())
 			json.Add(AIS::KEY_AREA_NOTICE_NAME, &name);
+		// lines and polygons are not decoded: the payload goes along
+		if (skipped)
+			D(msg, AIS::KEY_DATA, start, payload(msg) - start, text);
 	}
 
 	// IMO SN.1/Circ.289 Annex §2 Tables 2.1-2.6 — dangerous cargo indication (DAC=1, FID=25): a unit and an

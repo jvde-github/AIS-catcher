@@ -184,6 +184,7 @@ def test_decode_us_area_notice_samples():
         assert (msg["month"], msg["day"], msg["hour"], msg["minute"]) == (9, 4, 15, 25)
         assert (msg["area_notice_type"], msg["area_notice_duration"]) == (kind, duration)
         assert msg.get("area_notice_name") == text
+        assert ("data" in msg) == (kind == 120)  # its two polylines are only in the payload
         got, want = msg["area_shapes"].split(","), shapes.split(",")
         assert got[0] == want[0] and len(got) == len(want)
         assert all(abs(float(a) - float(b)) < 2e-5 for a, b in zip(got[1:], want[1:]))
