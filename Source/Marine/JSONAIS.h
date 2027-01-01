@@ -61,8 +61,9 @@ namespace AIS
 		void asm_imo_fid3_interrogation_ext(const AIS::Message &msg, int start);
 		void asm_imo_fid4_capability_reply(const AIS::Message &msg, int start);
 		void asm_imo_fid16_persons(const AIS::Message &msg, int start);
+		void asm_imo_fid18_clearance_time(const AIS::Message &msg, int start);
 		void asm_imo_fid20_berthing_data(const AIS::Message &msg, int start);
-		void asm_imo_fid23_area_notice(const AIS::Message &msg, int start);
+		void asm_imo_fid23_area_notice(const AIS::Message &msg, int start, bool fine = false);
 		void asm_imo_fid25_dangerous_cargo(const AIS::Message &msg, int start);
 		void asm_imo_fid30_text_addressed(const AIS::Message &msg, int start);
 		void asm_inland_fid21_eta(const AIS::Message &msg, int start);
@@ -77,6 +78,7 @@ namespace AIS
 		// Msg 8 only:
 		void asm_imo_fid16_vts_targets(const AIS::Message &msg, int start);
 		void asm_inland_fid10_eri_static(const AIS::Message &msg, int start);
+		void asm_inland_fid11_convoy(const AIS::Message &msg, int start);
 		void asm_imo_fid31_meteo_hydro(const AIS::Message &msg, int start);
 		void asm_inland_fid25_bridge_clearance(const AIS::Message &msg, int start);
 		void asm_inland_fid40_signal_status(const AIS::Message &msg, int start);

@@ -231,6 +231,8 @@ namespace AIS
 				mid /= 10;
 			mid %= 1000;
 		}
+		else if (mid / 100 == 8) // handheld VHF, 8MIDXXXXX (ITU-R M.585)
+			mid = msg.mmsi() / 100000 % 1000;
 
 		if (mid > 100)
 		{
@@ -320,6 +322,22 @@ namespace AIS
 		U(msg, AIS::KEY_PERSONS, start, 13, 8191);
 	}
 
+	// IMO SN.1/Circ.289 Annex §7 Table 7.1 — clearance time to enter port (DAC=1, FID=18).
+	void JSONAIS::asm_imo_fid18_clearance_time(const AIS::Message &msg, int start)
+	{
+		if (!holds(msg, start + 229))
+			return;
+		U(msg, AIS::KEY_LINKAGE_ID, start, 10, 0);
+		U(msg, AIS::KEY_MONTH, start + 10, 4, 0);
+		U(msg, AIS::KEY_DAY, start + 14, 5, 0);
+		U(msg, AIS::KEY_HOUR, start + 19, 5, 24);
+		U(msg, AIS::KEY_MINUTE, start + 24, 6, 60);
+		T(msg, AIS::KEY_BERTH_NAME, start + 30, 120, name);
+		T(msg, AIS::KEY_PORT_LOCODE, start + 150, 30, text);
+		SL(msg, AIS::KEY_BERTH_LON, start + 180, 25, 1 / 60000.0f, 0, 10860000);
+		SL(msg, AIS::KEY_BERTH_LAT, start + 205, 24, 1 / 60000.0f, 0, 5460000);
+	}
+
 	// ITU-R M.1371-5 — berthing data / port operations (DAC=1, FID=20).
 	void JSONAIS::asm_imo_fid20_berthing_data(const AIS::Message &msg, int start)
 	{
@@ -336,7 +354,8 @@ namespace AIS
 	}
 
 	// ITU-R M.1371-5 — area notice / navigation safety (DAC=1, FID=23).
-	void JSONAIS::asm_imo_fid23_area_notice(const AIS::Message &msg, int start)
+	// USCG area notice 2.3 (DAC=366, FID=22): the same, but `fine` positions in 1/10000 minute make a sub-area 90 bits.
+	void JSONAIS::asm_imo_fid23_area_notice(const AIS::Message &msg, int start, bool fine)
 	{
 		if (!holds(msg, start + 55))
 			return;
@@ -352,7 +371,9 @@ namespace AIS
 		datastring.clear();
 		name.clear();
 		char buf[96];
-		for (int i = 0, base = start + 55; i < 10 && base + 87 <= payload(msg); i++, base += 87)
+		const int lon_bits = fine ? 28 : 25, lat_bits = fine ? 27 : 24, size = fine ? 90 : 87;
+		const float unit = fine ? 600000.0f : 60000.0f;
+		for (int i = 0, base = start + 55; i < 10 && base + size <= payload(msg); i++, base += size)
 		{
 			unsigned shape = msg.getUint(base, 3);
 			if (shape == 5)
@@ -367,7 +388,7 @@ namespace AIS
 			if (shape > 2)
 				continue;
 			float factor = SCALE[msg.getUint(base + 3, 2)];
-			float lon = msg.getInt(base + 5, 25) / 60000.0f, lat = msg.getInt(base + 30, 24) / 60000.0f;
+			float lon = msg.getInt(base + 5, lon_bits) / unit, lat = msg.getInt(base + 5 + lon_bits, lat_bits) / unit;
 			if (lat < -90 || lat > 90 || lon < -180 || lon > 180)
 				continue;
 			if (datastring.empty())
@@ -376,15 +397,17 @@ namespace AIS
 				json.Add(AIS::KEY_AREA_NOTICE_LON, lon);
 			}
 			const char *sep = datastring.empty() ? "" : ";";
+			// three bits of precision follow the position, but not in the US rectangle and sector
+			const int dims = base + 5 + lon_bits + lat_bits + (fine && shape != 0 ? 0 : 3);
 			int n;
 			if (shape == 0)
-				n = snprintf(buf, sizeof(buf), "%sc,%.5f,%.5f,%.0f", sep, lon, lat, msg.getUint(base + 57, 12) * factor);
+				n = snprintf(buf, sizeof(buf), "%sc,%.5f,%.5f,%.0f", sep, lon, lat, msg.getUint(dims, 12) * factor);
 			else if (shape == 1)
 				n = snprintf(buf, sizeof(buf), "%sr,%.5f,%.5f,%.0f,%.0f,%u", sep, lon, lat,
-							 msg.getUint(base + 57, 8) * factor, msg.getUint(base + 65, 8) * factor, msg.getUint(base + 73, 9));
+							 msg.getUint(dims, 8) * factor, msg.getUint(dims + 8, 8) * factor, msg.getUint(dims + 16, 9));
 			else
 				n = snprintf(buf, sizeof(buf), "%ss,%.5f,%.5f,%.0f,%u,%u", sep, lon, lat,
-							 msg.getUint(base + 57, 12) * factor, msg.getUint(base + 69, 9), msg.getUint(base + 78, 9));
+							 msg.getUint(dims, 12) * factor, msg.getUint(dims + 12, 9), msg.getUint(dims + 21, 9));
 			if (n > 0)
 				datastring += buf;
 		}
@@ -696,6 +719,28 @@ namespace AIS
 		B(msg, AIS::KEY_SPEED_Q, start + 101, 1);
 		B(msg, AIS::KEY_COURSE_Q, start + 102, 1);
 		B(msg, AIS::KEY_HEADING_Q, start + 103, 1);
+	}
+
+	// EU convoy message, version 0 (DAC=200, FID=11): a formation code, then up to ten barges of 29 bits.
+	void JSONAIS::asm_inland_fid11_convoy(const AIS::Message &msg, int start)
+	{
+		if (!holds(msg, start + 12))
+			return;
+		U(msg, AIS::KEY_ASM_VERSION, start, 3);
+		U(msg, AIS::KEY_CONVOY_FORMATION, start + 3, 9);
+
+		datastring.clear();
+		for (int i = 0, base = start + 12; i < 10 && holds(msg, base + 29); i++, base += 29)
+		{
+			const unsigned eni = msg.getUint(base, 27);
+			if (!eni)
+				continue;
+			char buf[24];
+			snprintf(buf, sizeof(buf), "%s%08u,%u", datastring.empty() ? "" : ";", eni, msg.getUint(base + 27, 2));
+			datastring += buf;
+		}
+		if (!datastring.empty())
+			json.Add(AIS::KEY_CONVOY_BARGES, &datastring);
 	}
 
 	// IMO SN.1/Circ.289 Annex §11 — meteorological/hydrological data (DAC=1, FID=31).
@@ -1321,6 +1366,7 @@ namespace AIS
 		else if (dac == 1 && fid == 3)                         asm_imo_fid3_interrogation_ext(msg, start);
 		else if (dac == 1 && fid == 4)                         asm_imo_fid4_capability_reply(msg, start);
 		else if (dac == 1 && (fid == 16 || fid == 40))         asm_imo_fid16_persons(msg, start);
+		else if (dac == 1 && fid == 18)                        asm_imo_fid18_clearance_time(msg, start);
 		else if (dac == 1 && fid == 20)                        asm_imo_fid20_berthing_data(msg, start);
 		else if (dac == 1 && fid == 23)                        asm_imo_fid23_area_notice(msg, start);
 		else if (dac == 1 && fid == 25)                        asm_imo_fid25_dangerous_cargo(msg, start);
@@ -1354,6 +1400,7 @@ namespace AIS
 		else if (dac == 1 && fid == 25)                        asm_imo_fid25_dangerous_cargo(msg, start);
 		else if ((dac == 210 || dac == 248 || dac == 353) && fid == 0) asm_imo_fid0_text(msg, start);
 		else if (dac == 200 && fid == 10)                      asm_inland_fid10_eri_static(msg, start);
+		else if (dac == 200 && fid == 11)                      asm_inland_fid11_convoy(msg, start);
 		else if (dac == 200 && fid == 23)                      asm_inland_fid23_emma_warning(msg, start);
 		else if (dac == 200 && fid == 24)                      asm_inland_fid24_water_level(msg, start);
 		else if (dac == 200 && fid == 40)                      asm_inland_fid40_signal_status(msg, start);
@@ -1372,6 +1419,7 @@ namespace AIS
 		else if ((dac == 316 || dac == 366) && fid == 1)       asm_usa_fid1_sls_meteo(msg, start);
 		else if ((dac == 316 || dac == 366) && fid == 2)       asm_usa_fid2_sls_lock(msg, start);
 		else if ((dac == 316 || dac == 366) && fid == 32)      asm_usa_fid32_sls_specific(msg, start);
+		else if (dac == 366 && fid == 22)                      asm_imo_fid23_area_notice(msg, start, true);
 		else if (dac == 367 && fid == 33)                      asm_usa_fid33_environmental(msg, start);
 		else if (dac == 265 && fid == 1)                       asm_swe_fid1_route(msg, start);
 		else                                                   D(msg, AIS::KEY_DATA, start, MIN(952, payload(msg) - start), datastring);
@@ -2072,6 +2120,7 @@ namespace AIS
 		{544, "Nauru", "NR"},
 		{546, "French Polynesia", "PF"},
 		{548, "Philippines", "PH"},
+		{550, "Timor-Leste", "TL"},
 		{553, "Papua New Guinea", "PG"},
 		{555, "Pitcairn Is", "PN"},
 		{557, "Solomon Is", "SB"},
@@ -2092,7 +2141,7 @@ namespace AIS
 		{603, "Angola", "AO"},
 		{605, "Algeria", "DZ"},
 		{607, "St Paul Amsterdam Is", "TF"},
-		{608, "Ascension Is", "IO"},
+		{608, "Ascension Is", "SH"},
 		{609, "Burundi", "BI"},
 		{610, "Benin", "BJ"},
 		{611, "Botswana", "BW"},
@@ -2101,7 +2150,7 @@ namespace AIS
 		{615, "Congo", "CG"},
 		{616, "Comoros", "KM"},
 		{617, "Cape Verde", "CV"},
-		{618, "Antarctica", "AQ"},
+		{618, "Crozet Is", "TF"},
 		{619, "Ivory Coast", "CI"},
 		{620, "Comoros", "KM"},
 		{621, "Djibouti", "DJ"},
@@ -2116,9 +2165,10 @@ namespace AIS
 		{632, "Guinea", "GN"},
 		{633, "Burkina Faso", "BF"},
 		{634, "Kenya", "KE"},
-		{635, "Antarctica", "AQ"},
+		{635, "Kerguelen Is", "TF"},
 		{636, "Liberia", "LR"},
 		{637, "Liberia", "LR"},
+		{638, "South Sudan", "SS"},
 		{642, "Libya", "LY"},
 		{644, "Lesotho", "LS"},
 		{645, "Mauritius", "MU"},

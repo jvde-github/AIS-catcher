@@ -1126,15 +1126,15 @@ X(KEY_BERTH_TYPE, "berth_type", "", "", "", "", "", "",
 X(KEY_BERTH_NUMBER, "berth_number", "", "", "", "", "", "",
   "Berth/mooring number (IMO Circ.289 DAC 1 FID 20)", nullptr)
 X(KEY_BERTH_NAME, "berth_name", "", "", "", "", "", "",
-  "Berth/mooring name (IMO Circ.289 DAC 1 FID 20)", nullptr)
+  "Berth/mooring name (IMO Circ.289 DAC 1 FID 20; FID 18: port and berth)", nullptr)
 X(KEY_BERTH_ARRIVAL_TIME, "berth_arrival_time", "", "", "", "", "", "UTC",
   "Estimated arrival time (IMO Circ.289 DAC 1 FID 20)", nullptr)
 X(KEY_BERTH_DEPARTURE_TIME, "berth_departure_time", "", "", "", "", "", "UTC",
   "Expected departure time (IMO Circ.289 DAC 1 FID 20)", nullptr)
 X(KEY_BERTH_LON, "berth_lon", "", "", "", "", "", "degrees",
-  "Berth longitude (IMO Circ.289 DAC 1 FID 20)", nullptr)
+  "Berth longitude (IMO Circ.289 DAC 1 FID 18/20)", nullptr)
 X(KEY_BERTH_LAT, "berth_lat", "", "", "", "", "", "degrees",
-  "Berth latitude (IMO Circ.289 DAC 1 FID 20)", nullptr)
+  "Berth latitude (IMO Circ.289 DAC 1 FID 18/20)", nullptr)
 X(KEY_AREA_NOTICE_TYPE, "area_notice_type", "", "", "", "", "", "",
   "Area notice type (IMO Circ.289 DAC 1 FID 22/23; notice description code, 127=undefined)", nullptr)
 X(KEY_AREA_NOTICE_NAME, "area_notice_name", "", "", "", "", "", "",
@@ -1154,6 +1154,13 @@ X(KEY_CARGO_HAZARD, "cargo_hazard", "", "", "", "", "", "",
   nullptr)
 X(KEY_CARGO_HAZARD_QUANTITY, "cargo_hazard_quantity", "", "", "", "", "",
   "tonnes", "Amount of dangerous cargo (IMO Circ.289 DAC 1 FID 25)",
+  nullptr)
+X(KEY_PORT_LOCODE, "port_locode", "", "", "", "", "", "",
+  "Port a ship is cleared to enter (UN/LOCODE, 5 characters; IMO Circ.289 DAC 1 FID 18)", nullptr)
+X(KEY_CONVOY_FORMATION, "convoy_formation", "", "", "", "", "", "",
+  "Convoy formation code (Inland AIS DAC 200 FID 11)", nullptr)
+X(KEY_CONVOY_BARGES, "convoy_barges", "", "", "", "", "", "",
+  "Barges of a convoy as ENI,load;... (load 0=unknown, 1=loaded, 2=unloaded, 3=loaded with dangerous cargo; Inland AIS DAC 200 FID 11)",
   nullptr)
 X(KEY_TOPIC, "topic", "", "", "", "", "topic", "",
   "Control line: the payload it carries", nullptr)
